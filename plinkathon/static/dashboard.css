@@ -197,6 +197,7 @@ div:has(> .slotTable) { container-type: inline-size; }
 .slotDetailBox { background: var(--plum); border-radius: 12px; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px 24px; position: sticky; left: 0; width: min(100%, calc(100cqw - 16px)); box-sizing: border-box; }
 .slotDetailBox select { max-width: none; }
 .slotDetailBox .inline button { flex: none; white-space: nowrap; }
+.soundControl button:disabled, .slotDetailBox button:disabled { opacity: 0.65; }
 .slotDetailBox .inline input:not([type="color"]) { min-width: 0; }
 .slotDetailBox .hint { grid-column: 1 / -1; margin: 0; }
 .slotTools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
