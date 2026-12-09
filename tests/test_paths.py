@@ -120,7 +120,7 @@ def testFolderProblemNamesTheFolderAndTheSetting(tmp_path):
     assert "PLINKATHON_DATA" in message
 
 
-@pytest.mark.parametrize("host", ["127.0.0.1", "0.0.0.0", "::1"])
+@pytest.mark.parametrize("host", ["127.0.0.1", "0.0.0.0", "::1", "::"])
 def testClaimPortHoldsAFreePort(host):
     if ":" in host and not socket.has_ipv6:
         pytest.skip("no IPv6 on this machine")
@@ -132,6 +132,32 @@ def testClaimPortHoldsAFreePort(host):
         again, message = claimPort(host, port)
     assert again is None
     assert f"Port {port} is already in use" in message
+
+
+@pytest.mark.parametrize("host, wantsDualStack", [("::", True), ("::1", False), ("127.0.0.1", False), ("0.0.0.0", False)])
+def testOnlyTheWildcardIPv6HostAsksForDualStack(monkeypatch, host, wantsDualStack):
+    asked = {}
+
+    def fakeCreateServer(address, **options):
+        asked.update(options)
+        return socket.socket()
+
+    monkeypatch.setattr(socket, "create_server", fakeCreateServer)
+    listener, problem = claimPort(host, 1)
+    listener.close()
+    assert problem is None
+    assert asked["dualstack_ipv6"] == (wantsDualStack and socket.has_dualstack_ipv6())
+
+
+@pytest.mark.skipif(not socket.has_dualstack_ipv6(), reason="this machine has no dual-stack IPv6")
+def testWildcardIPv6HostStillTakesIPv4Clients():
+    port = freePort()
+    listener, problem = claimPort("::", port)
+    assert problem is None
+    with listener:
+        assert listener.getsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY) == 0
+        with socket.create_connection(("127.0.0.1", port), timeout=5):
+            pass
 
 
 def testClaimPortNamesAPortThatIsInUse():

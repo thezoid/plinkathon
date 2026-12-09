@@ -28,7 +28,8 @@ def claimPort(host: str, port: int) -> tuple[socket.socket | None, str | None]:
     get past this check, and a second copy never loads or rewrites the first copy's queue."""
     family = socket.AF_INET6 if ":" in host else socket.AF_INET
     try:
-        return socket.create_server((host, port), family=family), None
+        dualStack = host == "::" and socket.has_dualstack_ipv6()  # keep "::" taking IPv4 clients too, as uvicorn's own bind did on Linux
+        return socket.create_server((host, port), family=family, dualstack_ipv6=dualStack), None
     except OSError:
         return None, (
             f"Port {port} is already in use or not allowed. "
