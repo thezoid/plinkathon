@@ -556,6 +556,7 @@ function renderSlotEditor(prop) {
     tbody,
   ]);
   const oddsBar = el("div", { class: "oddsBar", "aria-hidden": "true" });
+  const openEffects = new Set();
 
   const refreshOdds = () => {
     const slots = ui.draft.board.slots;
@@ -569,7 +570,7 @@ function renderSlotEditor(prop) {
 
   const redraw = () => {
     const slots = ui.draft.board.slots;
-    tbody.replaceChildren(...slots.map((slot, i) => {
+    tbody.replaceChildren(...slots.flatMap((slot, i) => {
       const update = (field, cast = (v) => v) => (e) => { slot[field] = cast(e.target.value); markDirty(); refreshOdds(); };
       const mode = el("select", { "aria-label": `Slot ${i + 1} mode`, onchange: update("mode") }, [el("option", { value: "multiply", text: "multiply" }), el("option", { value: "add", text: "add seconds" })]);
       mode.value = slot.mode;
@@ -577,15 +578,23 @@ function renderSlotEditor(prop) {
       const picker = el("input", { type: "color", value: /^#[0-9a-f]{6}$/i.test(slot.color) ? slot.color : "#5BC0EB", "aria-label": `Slot ${i + 1} color picker` });
       picker.addEventListener("input", () => { slot.color = picker.value.toUpperCase(); colorText.value = slot.color; markDirty(); refreshOdds(); });
       colorText.addEventListener("input", () => { slot.color = colorText.value.trim(); if (/^#[0-9a-f]{6}$/i.test(slot.color)) picker.value = slot.color; markDirty(); refreshOdds(); });
-      return el("tr", {}, [
+      const toggle = slotToggleButton(i, openEffects.has(i), () => {
+        if (openEffects.has(i)) openEffects.delete(i);
+        else openEffects.add(i);
+        redraw();
+        tbody.querySelector(`[aria-controls="slotDetail-${i}"]`)?.focus();
+      });
+      const remove = el("button", { type: "button", class: "small ghost dangerText", text: "Remove", "aria-label": `Remove slot ${i + 1}`, disabled: slots.length <= 2, onclick: () => { slots.splice(i, 1); openEffects.clear(); markDirty(); redraw(); } });
+      const row = el("tr", {}, [
         el("td", {}, el("input", { class: "labelInput", value: slot.label, maxlength: 12, "aria-label": `Slot ${i + 1} label`, oninput: update("label") })),
         el("td", {}, mode),
         el("td", {}, el("input", { type: "number", step: "any", value: slot.value, "aria-label": `Slot ${i + 1} value`, oninput: update("value", Number) })),
         el("td", {}, el("input", { type: "number", step: "any", min: 0, value: slot.weight, "aria-label": `Slot ${i + 1} weight`, oninput: update("weight", Number) })),
         el("td", { class: "odds", "data-odds": i }),
         el("td", {}, el("div", { class: "swatchCell" }, [picker, colorText])),
-        el("td", {}, el("button", { type: "button", class: "small ghost dangerText", text: "Remove", "aria-label": `Remove slot ${i + 1}`, disabled: slots.length <= 2, onclick: () => { slots.splice(i, 1); markDirty(); redraw(); } })),
+        el("td", {}, el("div", { class: "slotActions" }, [toggle, remove])),
       ]);
+      return openEffects.has(i) ? [row, slotDetailRow(slot, i)] : [row];
     }));
     refreshOdds();
   };
@@ -594,7 +603,8 @@ function renderSlotEditor(prop) {
   presetSelect.addEventListener("change", () => {
     const preset = slotPresets[presetSelect.value];
     if (!preset) return;
-    ui.draft.board.slots = preset.slots.map(([label, value, weight, color, mode]) => ({ label, value, weight, color, mode: mode || "multiply" }));
+    ui.draft.board.slots = preset.slots.map(([label, value, weight, color, mode]) => ({ label, value, weight, color, mode: mode || "multiply", landSound: "", confetti: "auto", floaterColor: "" }));
+    openEffects.clear();
     presetSelect.value = "";
     markDirty();
     redraw();

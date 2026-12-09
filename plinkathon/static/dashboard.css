@@ -190,6 +190,12 @@ input[type="range"] { padding: 0; accent-color: var(--candy); }
 .slotTable input[type="number"] { max-width: 120px; }
 .slotTable select { max-width: 160px; }
 .slotTable .swatchCell input:not([type="color"]) { max-width: 110px; }
+.slotActions { display: flex; gap: 8px; }
+.slotActions button { white-space: nowrap; }
+.slotTable .slotDetail td { padding: 8px 8px 16px; }
+.slotDetailBox { background: var(--plum); border-radius: 12px; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px 24px; }
+.slotDetailBox select { max-width: none; }
+.slotDetailBox .hint { grid-column: 1 / -1; margin: 0; }
 .slotTools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
 .slotTools select { width: auto; }
 
