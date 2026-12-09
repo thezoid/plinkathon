@@ -68,3 +68,60 @@ Ran in the main checkout (the repo's `.venv` and the browser scripts need it), o
 _Fixed: 2026-12-09_
 _Fixer: gsd-code-fixer_
 _Iteration: 1_
+
+## Iteration 2
+
+**Fixed at:** 2026-12-09
+**Source review:** .planning/phases/05-timer-presets/05-REVIEW.md (iteration 2)
+**Iteration:** 2
+
+**Summary:**
+- Findings in scope: 4 (fix scope: all)
+- Fixed: 4
+- Skipped: 0
+- Status: all_fixed
+
+### Fixed Issues
+
+#### WR-01: A resend that fails before sending erases the "may have applied" flag from the earlier try
+
+**Files modified:** `plinkathon/engine.py`, `tests/conftest.py`, `tests/test_delivery.py`, `docs/architecture.md`
+**Commit:** 71eb90a
+**Status:** fixed: requires human verification (state handling)
+**Applied fix:** `Engine.sendTo` reads the record it is about to replace. When that record was a failure whose `mayHaveApplied` is not false (a missing flag counts as maybe) and the new record also failed, the new record keeps `mayHaveApplied` true. A success still clears everything. The `Receiver` test double gained a `raises` attribute so a test can switch from a 500 answer to a refused connection. Two new tests: a 500 followed by a refused resend keeps the flag (checked live and after a restart, and it fails without the engine change), and a refused try followed by a refused resend stays false.
+
+#### WR-02: `deliver` raises for a bad URL or a non-ASCII header value, breaking "outputs never raise"
+
+**Files modified:** `plinkathon/outputs.py`, `tests/test_delivery.py`, `docs/architecture.md`
+**Commit:** 7265fa4
+**Status:** fixed: requires human verification (error handling)
+**Applied fix:** `attempt` now catches `httpx.InvalidURL` and `ValueError` (which covers `UnicodeError`) first and returns a final record with `mayHaveApplied` false and the text "the request could not be built: ... Check the URL and Headers." Tests cover `http://[::1/x`, `http://` and a header with an accented letter through `deliver`, plus `POST /api/outputs/test` with the accented header returning a record instead of a 500. All four fail without the change. The `http://` case fails only after `MockTransport` has answered (httpx extracts cookies afterwards), so that case does not assert the handler was never called.
+
+#### IN-01: Failures raised before any byte is sent are classed as "may have applied"
+
+**Files modified:** `plinkathon/outputs.py`, `tests/test_delivery.py`, `docs/architecture.md`
+**Commit:** 872aae5
+**Applied fix:** `httpx.LocalProtocolError` and `httpx.UnsupportedProtocol` get their own clause: final, `mayHaveApplied` false, and the text "the request was refused before it was sent. Check the URL and Headers for stray characters." The exception text is deliberately left out of the record because h11 can quote the offending header value, which may be a pasted key. Tests cover both classes and fail without the change.
+
+#### IN-02: The Retries field description does not mention dropped connections
+
+**Files modified:** `plinkathon/config.py`, `tests/test_delivery.py`, `.planning/phases/05-timer-presets/05-UI-SPEC.md`
+**Commit:** e859622
+**Applied fix:** Description now reads "After no answer in time, or a dropped or reset connection, it tries again only when Safe to resend is on, since the first try may have added the time." The pinned sentence in `testOutputCardFieldOrderAndCopy` and the copy row in the UI spec were updated to match. No check script pinned the old text.
+
+### Skipped Issues
+
+None. No Tier 3 finding was in this review.
+
+### Verification
+
+Ran in the main checkout (the repo's `.venv` and the browser scripts need it), on branch `gsd/phase-05-timer-presets`, not an isolated worktree. No temp branch or recovery sentinel was created.
+
+* `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider`: 417 passed, 2 skipped (409 passed at the start of this iteration, plus 8 new test cases).
+* `python tests/checkResend.py` (system Python, which also runs `checkResendKit.py` and `checkResendCopy.py`): all checks passed.
+* `python tests/checkPresets.py` (system Python): all checks passed.
+* No em dashes in touched files. Scripts used scratch data folders and free ports; the owner's copy on port 8777 was not touched.
+
+_Fixed: 2026-12-09_
+_Fixer: gsd-code-fixer_
+_Iteration: 2_
