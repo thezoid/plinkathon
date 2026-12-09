@@ -11,7 +11,9 @@ from plinkathon.__main__ import main
 
 
 def testRealServerJudgesEachRequest(startServer, tmp_path):
-    # FORWARDED_ALLOW_IPS=* would let uvicorn rewrite the client address from X-Forwarded-For; the server must not.
+    # A real process with FORWARDED_ALLOW_IPS=* set. This checks that each request on a kept-open connection is
+    # judged on its own. The proxy_headers=False setting itself is guarded by testMainHandsUvicornTheAppWithProxyHeadersOff,
+    # because isLocal refuses any X-Forwarded-* header, so no loopback probe can tell proxy headers on from off.
     process, port = startServer(tmp_path / "data", FORWARDED_ALLOW_IPS="*")
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
 
