@@ -461,7 +461,7 @@ class Engine:
                         self.byId[entry["dropId"]] = entry
                         self.countStats(entry)
                     elif line.get("kind") == "delivery" and line.get("dropId") in self.byId:
-                        record = {k: line.get(k) for k in ("ok", "status", "error", "attempts", "ms", "at")}
+                        record = {k: line.get(k) for k in ("ok", "status", "error", "attempts", "ms", "at", "mayHaveApplied")}
                         if line.get("skipped"):
                             record["skipped"] = True
                         self.byId[line["dropId"]]["deliveries"][line["target"]] = record

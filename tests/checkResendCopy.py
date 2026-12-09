@@ -17,8 +17,8 @@ def judgeSkipped(page, user, when):
     report(f"{when}: a 0 second result shows a neutral skipped badge with its reason, no Resend failed button and no failure toast", isRight, f"badge={badge} buttons={buttons} toast={toast}")
 
 
-def checkSkipped(page, port, closedUrl):
-    setUp(port, [target("Zero timer", closedUrl, skipZero=True)], zeroBalls=True)
+def checkSkipped(page, port, failingUrl):
+    setUp(port, [target("Zero timer", failingUrl, skipZero=True)], zeroBalls=True)
     reloadAndSend(page, port, "zerouser", "#activity li:has-text('zerouser') .badge.skipped")
     page.wait_for_timeout(600)
     judgeSkipped(page, "zerouser", "live")
@@ -45,8 +45,8 @@ def checkCopyHelpers(page):
     report("the dialog title names one, two or many outputs and joinNames reads A, B and C", got == ["Resend to A?", "Resend to A and B?", "Resend to 3 outputs?", "A, B and C"], f"got={got}")
 
 
-def checkMixedRow(page, port, closedUrl, shotsDir):
-    setUp(port, [target("Zero timer", closedUrl, skipZero=True), target("Plain timer", closedUrl)], zeroBalls=True)
+def checkMixedRow(page, port, failingUrl, shotsDir):
+    setUp(port, [target("Zero timer", failingUrl, skipZero=True), target("Plain timer", failingUrl)], zeroBalls=True)
     reloadAndSend(page, port, "mixeduser", "#activity li:has-text('mixeduser') .badge.failed")
     row = rowFor(page, "mixeduser")
     isRight = row.locator(".badge.skipped").count() == 1 and row.locator("button:has-text('Resend failed')").count() == 1
@@ -54,8 +54,8 @@ def checkMixedRow(page, port, closedUrl, shotsDir):
     return shoot(page.locator("#activity"), shotsDir / "recentSkippedAndFailed1280.png")
 
 
-def checkTwoOutputs(page, port, closedUrl):
-    setUp(port, [target("Alpha timer", closedUrl, resendSafe=True), target("Beta timer", closedUrl)])
+def checkTwoOutputs(page, port, failingUrl):
+    setUp(port, [target("Alpha timer", failingUrl, resendSafe=True), target("Beta timer", failingUrl)])
     reloadAndSend(page, port, "pairuser", "#activity li:has-text('pairuser') .badge.failed")
     waitUntil(page, lambda: rowFor(page, "pairuser").locator(".badge.failed").count() == 2, 15000)
     openDialog(page, "pairuser")

@@ -71,9 +71,9 @@ class OutputDispatcher:
         if target.skipZero and values.get("resultSeconds") == 0:
             return skippedRecord()
         if not target.url.strip().startswith(("http://", "https://")):
-            return {"ok": False, "status": None, "error": "URL must start with http:// or https://", "attempts": 0, "ms": 0}
+            return {"ok": False, "status": None, "error": "URL must start with http:// or https://", "attempts": 0, "ms": 0, "mayHaveApplied": False}
         request = buildRequest(target, values, secret)
-        attempts, error, status = 0, None, None
+        attempts, error, status, mayHaveApplied = 0, None, None, False
         for attempt in range(target.retries + 1):
             attempts = attempt + 1
             outcome = await self.attempt(target, request)
@@ -81,11 +81,12 @@ class OutputDispatcher:
             if outcome["ok"]:
                 return {"ok": True, "status": status, "error": None, "attempts": attempts, "ms": int((time.time() - started) * 1000)}
             error = outcome["error"]
+            mayHaveApplied = mayHaveApplied or outcome["maybeApplied"]
             if outcome["final"]:
                 break
             if attempt < target.retries:
                 await asyncio.sleep(0.5 * (3**attempt))
-        return {"ok": False, "status": status, "error": error, "attempts": attempts, "ms": int((time.time() - started) * 1000)}
+        return {"ok": False, "status": status, "error": error, "attempts": attempts, "ms": int((time.time() - started) * 1000), "mayHaveApplied": mayHaveApplied}
 
     async def attempt(self, target: OutputTarget, request: dict) -> dict:
         """One try. `final` means retrying cannot help or could add the time twice.
@@ -93,6 +94,7 @@ class OutputDispatcher:
         A refused connection and a connect or pool timeout never sent anything. Any other transport failure (a timeout
         waiting for an answer, a reset, a dropped connection) may have reached the timer. An HTTP status is retried per
         the rules below, as decided in docs/decisions.md item 20.
+        `maybeApplied` is True for a failure the timer may have acted on, and `deliver` keeps it as `mayHaveApplied`.
         """
         try:
             resp = await self.client.request(
@@ -100,19 +102,19 @@ class OutputDispatcher:
                 content=request["body"] or None, timeout=target.timeoutMs / 1000,
             )
         except (httpx.ConnectTimeout, httpx.PoolTimeout):
-            return {"ok": False, "error": timeoutText(target), "final": False}  # never connected, so nothing was applied
+            return {"ok": False, "error": timeoutText(target), "final": False, "maybeApplied": False}  # never connected, so nothing was applied
         except httpx.TimeoutException:
             # The request went out and nothing came back: the timer may have applied it.
-            return {"ok": False, "error": timeoutText(target) + ("" if target.resendSafe else notRetriedText), "final": not target.resendSafe}
+            return {"ok": False, "error": timeoutText(target) + ("" if target.resendSafe else notRetriedText), "final": not target.resendSafe, "maybeApplied": True}
         except httpx.ConnectError as err:
-            return {"ok": False, "error": describeHttpError(err), "final": False}  # never connected, so nothing was applied
+            return {"ok": False, "error": describeHttpError(err), "final": False, "maybeApplied": False}  # never connected, so nothing was applied
         except httpx.HTTPError as err:
             # A dropped connection or a reset after sending: the timer may have applied the request.
-            return {"ok": False, "error": describeHttpError(err) + ("" if target.resendSafe else notRetriedText), "final": not target.resendSafe}
+            return {"ok": False, "error": describeHttpError(err) + ("" if target.resendSafe else notRetriedText), "final": not target.resendSafe, "maybeApplied": True}
         if resp.status_code < 400:
-            return {"ok": True, "status": resp.status_code}
+            return {"ok": True, "status": resp.status_code, "maybeApplied": False}
         retryable = resp.status_code >= 500 or resp.status_code == 429  # a 4xx won't fix itself on retry
-        return {"ok": False, "status": resp.status_code, "error": f"HTTP {resp.status_code}: {resp.text[:160].strip()}", "final": not retryable}
+        return {"ok": False, "status": resp.status_code, "error": f"HTTP {resp.status_code}: {resp.text[:160].strip()}", "final": not retryable, "maybeApplied": resp.status_code >= 500}
 
 
 notRetriedText = ". Not retried, because the first try may have added the time. Check your timer, then resend if it's missing."

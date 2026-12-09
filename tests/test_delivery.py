@@ -206,6 +206,45 @@ def testNoConnectionIsStillRetried(raises):
     assert handler.calls == 2
 
 
+@pytest.mark.parametrize("raises, status, expected", [
+    (httpx.ReadTimeout, 200, True),
+    (httpx.RemoteProtocolError, 200, True),
+    (None, 502, True),
+    (httpx.ConnectError, 200, False),
+    (httpx.ConnectTimeout, 200, False),
+    (None, 400, False),
+    (None, 429, False),
+])
+def testFailureSaysWhetherTheTimerMayHaveActed(raises, status, expected):
+    if raises is None:
+        record = deliverThrough(Counter(status=status), targetWith(retries=0))
+    else:
+        record = deliverThrough(Counter(raises), targetWith(retries=0))
+    assert (record["ok"], record["mayHaveApplied"]) == (False, expected)
+
+
+def testMayHaveAppliedStaysTrueWhenALaterTryIsRefused():
+    answers = iter([httpx.Response(503, text="x"), httpx.ConnectError("refused")])
+
+    def handler(request):
+        answer = next(answers)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    record = deliverThrough(handler, targetWith(retries=1))
+    assert (record["attempts"], record["mayHaveApplied"]) == (2, True)
+
+
+def testMayHaveAppliedSurvivesARestart(client, receiver, tmp_path):
+    receiver.status = 500
+    setUp(client, value=1, retries=0)
+    sendSub(client)
+    assert waitFor(lambda: results(client) and results(client)[0]["deliveries"].get("Timer"))
+    dropId = results(client)[0]["dropId"]
+    assert Engine(tmp_path).byId[dropId]["deliveries"]["Timer"]["mayHaveApplied"] is True
+
+
 def testServerErrorsRetryAndOtherClientErrorsDoNot():
     server = Counter(status=500)
     deliverThrough(server, targetWith(retries=1))

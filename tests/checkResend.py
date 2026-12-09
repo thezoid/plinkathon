@@ -13,7 +13,8 @@ follows the saved settings and not unsaved edits, and an output marked Safe to r
 A 0 second result shows a neutral skipped badge (never a Resend failed button or a failure toast) and a
 skipped Send test says why. The dialog names one, two or many outputs, only the unsafe ones in its text,
 and wraps 40 character names and long errors at 560 px.
-Every output URL points at a closed local port or at this script's own long-error server, so nothing
+A failure the timer may have acted on (a 500) asks first; a refused connection resends at once.
+Every output URL points at a closed local port or at this script's own error servers, so nothing
 is ever sent to a real timer.
 Screenshots for the owner's visual check go in the shots folder.
 """
@@ -28,14 +29,14 @@ from pathlib import Path
 
 from checkHarness import finish, freePort, launchBrowser, portIsClosed, report, startServer, stopServer
 from checkResendCopy import checkCopyHelpers, checkLongText, checkMixedRow, checkSkipped, checkSkippedTest, checkTwoOutputs
-from checkResendKit import LongError, dialogState, openDashboard, openDialog, resendButton, sendSub, setUp, target, waitUntil
+from checkResendKit import LongError, ShortError, dialogState, openDashboard, openDialog, reloadAndSend, resendButton, rowFor, sendSub, setUp, target, waitUntil
 warning = "Slow timer may already have added this time, even though the send looked like it failed. Resending could add it twice, so check your timer first."
 
 
 def checkDialog(page):
     openDialog(page)
     state = dialogState(page)
-    isRight = state["title"] == "Resend to Slow timer?" and state["text"].startswith(warning) and "Slow timer, last try: could not connect" in state["text"]
+    isRight = state["title"] == "Resend to Slow timer?" and state["text"].startswith(warning) and "Slow timer, last try: HTTP 500: down" in state["text"]
     report("Resend failed on an output that is not Safe to resend opens the warning with the output and its last error", isRight, f"state={state}")
     report("Don't resend has the focus and the buttons read Don't resend and Resend result", state["focus"] == "confirmCancel" and state["cancel"] == "Don't resend" and state["ok"] == "Resend result", f"state={state}")
 
@@ -46,12 +47,21 @@ def checkNothingSent(page, resends, count, label):
     report(label, isClosed and len(resends) == count, f"open={not isClosed} requests={len(resends)}")
 
 
+def recordToasts(page):
+    """The 500 server answers in milliseconds and its failure toast replaces the Resending one, so record every toast text."""
+    page.evaluate("""() => {
+      window.toastTexts = [];
+      new MutationObserver(() => window.toastTexts.push(document.getElementById('toast').textContent)).observe(document.getElementById('toast'), { childList: true, characterData: true, subtree: true });
+    }""")
+
+
 def checkResendConfirmed(page, resends):
+    recordToasts(page)
     page.click("#confirmOk")
     report("Resend result sends one request", waitUntil(page, lambda: len(resends) == 1) and len(resends) == 1, f"requests={len(resends)}")
-    toast = page.text_content("#toast")
-    report("Resend result shows the Resending toast", toast == "Resending to Slow timer", f"toast={toast}")
-    page.wait_for_timeout(3500)  # the resend fails again once the closed port refuses it
+    toasts = page.evaluate("window.toastTexts")
+    report("Resend result shows the Resending toast", "Resending to Slow timer" in toasts, f"toasts={toasts}")
+    page.wait_for_timeout(3500)  # the resend fails again once the server answers 500 again
 
 
 def checkEscapeAfterConfirm(page, resends):
@@ -81,17 +91,18 @@ def checkUnsavedEdit(page, resends):
     checkNothingSent(page, resends, 1, "Escape closes the unsaved-edit warning with nothing sent")
 
 
-def checkSafeResend(page, port, resends, closedUrl):
-    setUp(port, [target("Slow timer", closedUrl, resendSafe=True)])
+def checkSafeResend(page, port, resends, failingUrl):
+    setUp(port, [target("Slow timer", failingUrl, resendSafe=True)])
     page.reload()
     page.wait_for_selector(resendButton)
+    recordToasts(page)
     page.click(resendButton)
     page.wait_for_timeout(500)
     isOpen = page.evaluate("document.getElementById('confirmDialog').open")
     report("with Safe to resend saved on, Resend failed asks nothing and sends one request", not isOpen and waitUntil(page, lambda: len(resends) == 2) and len(resends) == 2, f"open={isOpen} requests={len(resends)}")
-    toast = page.text_content("#toast")
-    report("the Safe to resend resend toast names the output", toast == "Resending to Slow timer", f"toast={toast}")
-    page.wait_for_timeout(3000)  # let this resend fail against the closed port, so its failure toast cannot land in a later check
+    toasts = page.evaluate("window.toastTexts")
+    report("the Safe to resend resend toast names the output", "Resending to Slow timer" in toasts, f"toasts={toasts}")
+    page.wait_for_timeout(3000)  # let this resend fail against the 500 server, so its failure toast cannot land in a later check
 
 
 def checkRemoveDialog(page):
@@ -103,23 +114,39 @@ def checkRemoveDialog(page):
     page.click("#confirmCancel")
 
 
+def checkRefusedConnection(page, port, resends, refusedUrl):
+    """A refused connection sent nothing, so Resend failed goes straight out with no warning."""
+    setUp(port, [target("Refused timer", refusedUrl)])
+    reloadAndSend(page, port, "refuseduser", "#activity li:has-text('refuseduser') .badge.failed")
+    before = len(resends)
+    rowFor(page, "refuseduser").locator("button:has-text('Resend failed')").click()
+    page.wait_for_timeout(500)
+    isOpen = page.evaluate("document.getElementById('confirmDialog').open")
+    sent = waitUntil(page, lambda: len(resends) == before + 1)
+    report("a failure that could not have reached the timer (connection refused) resends at once with no warning", not isOpen and sent, f"open={isOpen} sent={sent}")
+    page.wait_for_timeout(1000)
+
+
 def runChecks(port, shotsDir):
-    """Start the long-error server (the only one this script listens on besides Plinkathon) and stop it in finally."""
-    closedUrl = f"http://127.0.0.1:{freePort()}/"
-    longServer = ThreadingHTTPServer(("127.0.0.1", 0), LongError)
-    threading.Thread(target=longServer.serve_forever, daemon=True).start()
+    """Start the two error servers (the only ones this script listens on besides Plinkathon) and stop them in finally."""
+    refusedUrl = f"http://127.0.0.1:{freePort()}/"
+    servers = [ThreadingHTTPServer(("127.0.0.1", 0), handler) for handler in (LongError, ShortError)]
+    for server in servers:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+    longUrl, failingUrl = (f"http://127.0.0.1:{server.server_address[1]}/" for server in servers)
     try:
-        runBrowser(port, shotsDir, closedUrl, f"http://127.0.0.1:{longServer.server_address[1]}/")
+        runBrowser(port, shotsDir, refusedUrl, failingUrl, longUrl)
     finally:
-        longServer.shutdown()
-        longServer.server_close()
+        for server in servers:
+            server.shutdown()
+            server.server_close()
 
 
-def runBrowser(port, shotsDir, closedUrl, longUrl):
+def runBrowser(port, shotsDir, refusedUrl, failingUrl, longUrl):
     from playwright.sync_api import sync_playwright
 
     pageErrors, resends = [], []
-    setUp(port, [target("Slow timer", closedUrl)])
+    setUp(port, [target("Slow timer", failingUrl)])
     sendSub(port, "viewer1")
     with sync_playwright() as playwright:
         browser = launchBrowser(playwright)
@@ -136,13 +163,14 @@ def runBrowser(port, shotsDir, closedUrl, longUrl):
         checkEscapeAfterConfirm(page, resends)
         checkStaleReturnValue(page)
         checkUnsavedEdit(page, resends)
-        checkSafeResend(page, port, resends, closedUrl)
+        checkSafeResend(page, port, resends, failingUrl)
         checkRemoveDialog(page)
-        checkSkipped(page, port, closedUrl)
+        checkSkipped(page, port, failingUrl)
         checkSkippedTest(page)
         checkCopyHelpers(page)
-        shots = [checkMixedRow(page, port, closedUrl, shotsDir)]
-        checkTwoOutputs(page, port, closedUrl)
+        shots = [checkMixedRow(page, port, failingUrl, shotsDir)]
+        checkTwoOutputs(page, port, failingUrl)
+        checkRefusedConnection(page, port, resends, refusedUrl)
         shots += checkLongText(page, port, longUrl, shotsDir)
         report("screenshots of the long-text dialog and the skipped and failed badges saved for the owner", all(p.exists() and p.stat().st_size > 0 for p in shots), "; ".join(p.name for p in shots))
         browser.close()

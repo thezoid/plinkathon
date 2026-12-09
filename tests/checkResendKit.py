@@ -24,6 +24,18 @@ class LongError(BaseHTTPRequestHandler):
         pass
 
 
+class ShortError(LongError):
+    """Answers every request with a 500 and a short plain text body: a failure the timer may have acted on."""
+
+    def do_POST(self):
+        body = b"down"
+        self.send_response(500)
+        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
 def target(name, url, **extra):
     return {"name": name, "url": url, "retries": 0, "timeoutMs": 5000, "sign": False, **extra}
 

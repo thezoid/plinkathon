@@ -10,10 +10,13 @@ function isFailedRecord(record) {
 }
 
 // Mirrors Engine.resend with no target name: every saved target (on or off) whose record failed.
-// "caution" is those where Safe to resend is off, so a resend could add the time twice.
+// "caution" is those where Safe to resend is off and the failed try may have reached the timer (a timeout waiting
+// for an answer, a dropped connection, a 5xx), so a resend could add the time twice. A refused connection or a 4xx
+// cannot have, so it resends without asking. A record saved before mayHaveApplied existed is treated as maybe.
 function resendTargets(entry, savedTargets) {
   const targets = savedTargets.filter((target) => isFailedRecord(entry.deliveries[target.name]));
-  return { targets, caution: targets.filter((target) => !target.resendSafe) };
+  const caution = targets.filter((target) => !target.resendSafe && entry.deliveries[target.name].mayHaveApplied !== false);
+  return { targets, caution };
 }
 
 function joinNames(names) {
