@@ -1,128 +1,105 @@
 ---
 phase: 01-foundations-and-windows-download
-reviewed: 2026-12-08T00:00:00Z
+reviewed: 2026-12-09T00:00:00Z
 depth: standard
-files_reviewed: 29
+iteration: 3
+files_reviewed: 7
 files_reviewed_list:
-  - README.md
-  - SECURITY.md
   - docs/architecture.md
-  - docs/customizing.md
-  - docs/decisions.md
   - docs/handoff.md
-  - packaging/build.ps1
-  - packaging/checkRunScripts.ps1
-  - packaging/entry.py
-  - packaging/nativeNotices.txt
-  - packaging/plinkathon.spec
-  - packaging/requirements.lock
-  - packaging/smokeTest.ps1
-  - packaging/startHere.txt
   - plinkathon/__main__.py
-  - plinkathon/app.py
-  - plinkathon/config.py
-  - plinkathon/engine.py
-  - plinkathon/paths.py
-  - plinkathon/redact.py
-  - plinkathon/security.py
-  - plinkathon/static/dashboard.html
   - plinkathon/static/dashboard.js
   - tests/checkExport.py
-  - tests/conftest.py
-  - tests/test_api.py
   - tests/test_paths.py
-  - tests/test_secrets.py
   - tests/test_trust.py
 findings:
   critical: 0
-  warning: 1
-  info: 7
-  total: 8
+  warning: 0
+  info: 5
+  total: 5
 status: issues_found
 ---
 
-# Phase 1: Code Review Report
+# Phase 1: Code Review Report (iteration 3, final)
 
-**Reviewed:** 2026-12-08
+**Reviewed:** 2026-12-09
 **Depth:** standard
-**Files Reviewed:** 29
-**Status:** issues_found
+**Files Reviewed:** 7
+**Status:** issues_found (Info only)
 
 ## Summary
 
-This report merges the three reviewer passes and three skeptic passes over the diff `5702e43..HEAD` (planning files excluded). Duplicates are merged. I checked each kept finding against the current source once, as noted per item. I agree with every kept verdict and severity. No finding was downgraded or upgraded, and I found nothing that rises to Critical.
+This pass re-reviews `35a0bb6..20e2b81` (planning files excluded). All three iteration 2 findings are fixed, and I found no Critical or Warning problem in the round 2 changes. Five Info items remain, none of which changes behaviour on the normal paths: a camelCase rule deviation, a Windows side effect of the dual-stack fix, a partial gap in the import fix, a narrow Ctrl+C window before uvicorn starts, and a test that aborts the whole pytest run when it regresses.
 
-There is one Warning (a start-up race between two copies) and seven Info items. Most of the Info items are tests or docs that claim more than they check, plus two small input-handling gaps.
+History:
+
+* Iteration 1 (diff `7f8b6b1..`): 8 findings (two copies on one port, bad `PLINKATHON_PORT`, non-array `outputs.targets`, weak port assertion, orphan server in `checkExport.py`, overstated proxy test, stale notice versions, README py launcher). All fixed.
+* Iteration 2 (diff `7f8b6b1..35a0bb6`): WR-01 Ctrl+C traceback and failed-start exit code, WR-02 `::` not dual-stack, IN-01 import of a targets array with no objects. All three fixed, confirmed below.
+
+What I ran (scratch folders under the session scratchpad, free ports, nothing written in the repo, the owner's copy and OBS untouched):
+
+* Full suite with the project `.venv` (uvicorn 0.56.0, FastAPI 0.165.2), run from a scratch working directory: 112 passed, matching `docs/handoff.md`.
+* Mutation check on a scratch copy of HEAD, running `test_paths.py` and `test_trust.py`:
+  * Old `__main__.py` from `35a0bb6`: the dual-stack tests, the failed-start exit code tests and the real Ctrl+C test all fail.
+  * `except KeyboardInterrupt` removed: the fake Ctrl+C test aborts the whole pytest session (see IN-05) and the real Ctrl+C test fails (child exit `0xC000013A`).
+  * `dualStack` forced to False: `testOnlyTheWildcardIPv6HostAsksForDualStack[::-True]` and `testWildcardIPv6HostStillTakesIPv4Clients` fail.
+  * `if not server.started` disabled: both never-finished-start tests fail.
+* `python tests/checkExport.py` (Playwright, scratch data folder, free port, server stopped by the script): all 13 checks ok, including both new bad-outputs cases and `server stopped`.
+* Read the installed uvicorn `Server.startup`, `capture_signals` and `uvicorn.run` to check the new code against them.
 
 Coverage notes:
 
-* Angles with no result: none. All angles returned results.
-* Refuted findings: none were passed in, so none are listed.
-* Unverified findings: none were passed in. Within the kept set, one sub-claim is marked plausible below (WR-01, token mismatch).
-* Necessity assessment was not performed for this report, so there is no `necessity:` count and no necessity findings.
-* Performance was out of scope.
+* Out of scope, unchanged: performance. No necessity assessment (no `necessity:` count).
+* Not run: the packaged exe, Docker and Linux. The exe was not rebuilt, so the frozen pause is covered only by the monkeypatched `isFrozen` tests, not by a real exe.
+* Known limitations in `docs/handoff.md` (for example two copies on different ports sharing one data folder) remain out of scope.
+* Outside the diff, noticed only: the repo root has an untracked `venv/` folder that `.gitignore` does not list (it lists `.venv/`). I did not create it. Worth a `git status` look before any `git add .` on this public repo.
 
-## Warnings
+## Iteration 2 findings: status
 
-### WR-01: Two copies started at the same moment both pass the port check and run app startup
-
-**File:** `plinkathon/__main__.py:24-28` (probe), `plinkathon/__main__.py:44` (call site)
-**Status:** confirmed (race itself); plausible, not reproduced (settings overwrite)
-**Issue:** `portProblem` binds a probe socket and closes it straight away, so nothing holds the port between the check and `uvicorn.run`. Two copies launched together (for example a double double-click) can both pass the check. The loser then imports the app and runs `lifespan` (`engine.start`, then `engine.stop`) before its bind fails. That makes the docstring claim ("a second copy never loads or rewrites the first copy's queue") false for a simultaneous start. I read the code path and it agrees with the reviewer's trace, and the skeptic re-ran the race on a fresh folder: 3 of 3 trials had one copy get past the port check, run startup and shutdown, and exit with a bind failure.
-
-The worse consequence is plausible but not reproduced. When `settings.json` does not exist, `SettingsStore.load` writes a fresh `Settings()` with a new random `apiToken`. If both processes see no file and the loser's atomic write lands last, the running copy would hold a token that no longer matches disk. One reviewer saw this once; the skeptic's 3 trials did not. It needs a fresh data folder and tight timing.
-**Fix:** Hold the port from the check until serving. Bind once in `serve()` with `socket.create_server`, then run `uvicorn.Server(uvicorn.Config(app, ...)).run(sockets=[sock])` instead of closing the probe, so the loser exits before the app is imported. A lock file in the data folder is the alternative. Add one test that starts two processes at once and asserts that exactly one ran startup, or that the live token equals the one on disk.
+| ID | Status | Evidence |
+| :-- | :-- | :-- |
+| WR-01 Ctrl+C traceback, failed-start exit code | Fixed | `server.run` is wrapped in `except KeyboardInterrupt`, and `if not server.started` raises `SystemExit(3)`. The new real-process test (SIGINT raised in the child once `/api/health` answers) exits 0 with no traceback and a free port, and fails (exit `0xC000013A`) when the `except` is removed. The two never-finished-start tests (plain exit 3 with no pause, frozen exit 1 with one pause) fail when the check is removed. The comment about `uvicorn.run` matches uvicorn's `main.py`. An early Ctrl+C during uvicorn's own start-up still ends with `started` True, because `startup` is not interrupted by uvicorn's handler, so it does not turn into a false exit 3 |
+| WR-02 `::` not dual-stack | Fixed, with a side effect on Windows (IN-02) | `claimPort` passes `dualstack_ipv6=True` only for `::` when `socket.has_dualstack_ipv6()`. `testWildcardIPv6HostStillTakesIPv4Clients` checks `IPV6_V6ONLY == 0` and a real IPv4 connect. It fails when the argument is removed |
+| IN-01 import with no objects | Fixed for the all-bad case, partial case left (IN-03) | `[1, "x", null]` now keeps the current outputs and toasts "current outputs were kept". An empty list `[]` still replaces them, which is reasonable. `checkExport.py` now runs both bad cases and passes |
 
 ## Info
 
-### IN-01: Out-of-range `PLINKATHON_PORT` ends in a traceback instead of the friendly message
+### IN-01: `STARTUP_FAILURE` breaks the camelCase naming rule
 
-**File:** `plinkathon/__main__.py:28` (and the `int(...)` parse at line 39)
-**Status:** confirmed
-**Issue:** `portProblem` catches only `OSError`. A port such as 70000 or -1 makes `socket.create_server` raise `OverflowError`, which escapes, so `main()` prints a traceback. A non-numeric value fails earlier in `int()`, and that part predates this phase (the same `int(os.environ.get(...))` call is present at `5702e43`). The exit code is 1 either way, and it needs a hand-set environment variable.
-**Fix:** In `serve()`, parse the port in `try/except ValueError` and require `1 <= port <= 65535`. On failure print `[plinkathon] PLINKATHON_PORT must be a number from 1 to 65535` and `raise SystemExit(1)`. Widening `portProblem` to catch `OverflowError` alone would fix only the range case and would show "already in use", which is the wrong wording there.
+**File:** `plinkathon/__main__.py:22` (used at line 79)
+**Issue:** `CLAUDE.md` says names are camelCase everywhere, including Python variables. This is the only UPPER_CASE module constant in `plinkathon/` and `tests/` (checked with a grep), so there is no existing pattern to point to. It also duplicates uvicorn's own constant, which is why it exists: importing `uvicorn.config.STARTUP_FAILURE` would be shorter, but its location is not guaranteed across the `uvicorn>=0.30` range in `requirements.txt`, so keeping a local value is defensible.
+**Fix:** Rename to `startupFailureCode` (and the use at line 79). Keep the comment.
 
-### IN-02: Importing a non-array `outputs.targets` silently empties every output in the draft
+### IN-02: the dual-stack fix also changes `PLINKATHON_HOST=::` on Windows, where it was IPv6 only
 
-**File:** `plinkathon/static/dashboard.js:834-836`
-**Status:** confirmed (small regression against `5702e43`)
-**Issue:** When `targets` is a key of `data.outputs` (including when its value is `null`), a non-array value becomes `[]`, `completeTargets([])` returns `[]`, and `ui.draft.outputs.targets` is replaced with an empty list. The toast says "Imported N section(s). Check them, then save." An empty list passes server validation, so a Save then deletes every configured output. In the old code the bad value was merged as-is, which broke rendering or failed validation on save, so it was never a silent empty list. It needs a hand-edited or corrupt file, and nothing changes until the user saves.
-**Fix:** If `"targets" in data.outputs` and it is not an array, show an error toast ("That file's outputs list isn't valid, so outputs were not imported") and either drop the outputs section or `delete data.outputs.targets` so the draft keeps its current targets. Run `completeTargets` for real arrays only.
+**File:** `plinkathon/__main__.py:31-32`, `tests/test_paths.py:153`
+**Issue:** The iteration 2 note said Windows was unaffected. With this fix it is affected the other way: on this PC a plain `AF_INET6` socket defaults to `IPV6_V6ONLY` 1 (checked), uvicorn's own bind leaves that default, so before phase 1 `::` on Windows accepted IPv6 clients only. `claimPort` now sets it to 0 on every platform that supports it, so `::` on Windows also accepts IPv4 clients, and `testWildcardIPv6HostStillTakesIPv4Clients` asserts that. The comment and the handoff describe the goal as keeping what uvicorn did on Linux, which is not the same thing. The exposure change is small (an explicit `::` setting, the token still gates the API, and `::` is not in the README), so this stays Info, but it is a silent widening of who can connect.
+**Fix:** Either accept it and say so in the comment (`:: now takes IPv4 clients on every platform`) and in `docs/handoff.md`, or match the old defaults by asking for dual-stack only off Windows (`dualStack = host == "::" and sys.platform != "win32" and socket.has_dualstack_ipv6()`) and make the two tests follow the same condition.
 
-### IN-03: The "second copy output names the port" check always passes
+### IN-03: importing a list with some bad entries still drops them without a warning
 
-**File:** `packaging/smokeTest.ps1:342`, `tests/test_paths.py:145`
-**Status:** confirmed
-**Issue:** `serve()` prints the dashboard banner containing the port (`__main__.py:41`) before `folderProblem` or `portProblem` run. So `readLogs("second").Contains("$port")` and `assert str(port) in second.stdout` pass whatever the reason for exit 1.
-**Fix:** Assert on the message itself: `"Port {port} is already in use" in second.stdout` in the test, and `.Contains("Port $port is already in use")` in the smoke script.
+**File:** `plinkathon/static/dashboard.js:816-823` (`completeTargets`), `plinkathon/static/dashboard.js:836-840`
+**Issue:** The round 2 fix keeps the current outputs only when the file's list has entries and none is usable. A list such as `[{"name": "A", "url": "http://x"}, 5]` still imports one output and drops the `5` with the plain "Check them, then save." toast, which is the second half of iteration 2 IN-01 (the suggested length comparison was not applied). `completeTargets` also accepts an array entry as an object (`typeof [] === "object"`), turning `[[]]` into one all-defaults output. Nothing is saved until the user presses Save, and the server validates, so the risk is low.
+**Fix:** After `completeTargets`, when `completed.length !== listed.length`, show the error toast ("Some outputs in that file weren't valid and were skipped") and add `!Array.isArray(t)` to the filter. Add one `checkExport.py` case with a mixed list.
 
-### IN-04: `checkExport.py` leaves the server running when it does not answer in 20 seconds
+### IN-04: Ctrl+C before uvicorn starts still ends in a traceback
 
-**File:** `tests/checkExport.py:72`
-**Status:** confirmed
-**Issue:** `startServer` raises `SystemExit` on timeout without terminating the child process. `main()` only reaches `stopServer` after `startServer` returns. The orphan keeps the port, and on Windows its working directory inside the temporary folder makes cleanup raise `PermissionError`, hiding the real message. Manual check script, slow first start only.
-**Fix:** Call `stopServer(process)` before `raise SystemExit(...)` on the timeout path.
+**File:** `plinkathon/__main__.py:66-79`
+**Issue:** `KeyboardInterrupt` is caught only around `server.run`. A Ctrl+C during `from .app import app` (the heaviest import, about a second) or before `run` installs its handlers escapes `serve()` and `main()` (which catch only `SystemExit` and `Exception`), prints a traceback and exits 130; the `finally` still closes the port. In the exe the window then closes with the traceback gone. The same happened before round 2, so this is not a regression, but the fix covered only the later window.
+**Fix:** Catch it once in `main()` instead of around `server.run`: `except KeyboardInterrupt: return` next to the other handlers. Then the inner `try` can go, and `server.started` is still checked after `run` returns.
 
-### IN-05: `testRealServerJudgesEachRequest` cannot detect proxy headers being turned on, though its comment and handoff say it does
+### IN-05: a regression in the fake Ctrl+C test aborts the whole pytest session
 
-**File:** `tests/test_trust.py:27`, `docs/handoff.md:22`
-**Status:** confirmed
-**Issue:** `security.isLocal` returns False whenever any `x-forwarded-*` header is present, and uvicorn's proxy middleware rewrites `request.client` but leaves the header. The forwarded-for probe therefore gives 401 with `proxy_headers` on or off. Over loopback there is no practical probe that depends on `request.client` alone. Only `testMainHandsUvicornTheAppWithProxyHeadersOff` guards the setting. This is an overstated claim, not a functional bug.
-**Fix:** Reword the test comment and `docs/handoff.md` line 22: the real-process test checks that each request on a kept-open connection is judged on its own, and the other test guards `proxy_headers=False`. Do not add a new probe.
+**File:** `tests/test_paths.py:304-309` (`fakeServerRun`), `tests/test_paths.py:319-325`
+**Issue:** With `except KeyboardInterrupt` removed, the fake `run` raises `KeyboardInterrupt` into the test, and pytest treats that as a user interrupt: the session stops with "!!! KeyboardInterrupt !!!", reports 33 passed and no failure for it, and every later test is skipped. The regression is caught (non-zero exit, and the real-process test fails on its own), but the report is misleading and hides the rest of the run.
+**Fix:** In `testCtrlCAfterStartReturnsQuietlyWithoutWaiting`, wrap the call so a leak becomes a normal failure:
+```python
+try:
+    main()
+except KeyboardInterrupt:
+    pytest.fail("Ctrl+C after start must end main() quietly")
+```
 
-### IN-06: The build accepts any Python 3.13 patch, but the notices state exact native versions checked nowhere
-
-**File:** `packaging/build.ps1:47-55`, `packaging/nativeNotices.txt:4,10,14`
-**Status:** confirmed
-**Issue:** `build.ps1` runs `py -3.13 -m venv` and the stamp hashes only `requirements.lock`. The notices hard-code "Python 3.13.13" and "OpenSSL 3.0.19". A patch update would ship notices with stale versions and nothing would fail. The build machine matches today, so the current zip is correct.
-**Fix:** After the venv is ready, compare `platform.python_version()` and `ssl.OPENSSL_VERSION` from the venv Python with the versions written in `nativeNotices.txt`, and stop on a mismatch.
-
-### IN-07: README says the build needs "Python 3.13 and git" but it needs the `py` launcher
-
-**File:** `README.md:31`
-**Status:** confirmed
-**Issue:** `build.ps1` calls `py -3.13` with no fallback. A Python from the Microsoft Store or from uv has no `py.exe`, so the build stops at "py is not recognized".
-**Fix:** Change the sentence to "it needs Python 3.13 with the py launcher (the python.org installer) and git".
-
-_Reviewed: 2026-12-08_
+_Reviewed: 2026-12-09_
+_Reviewer: gsd-code-reviewer_
 _Depth: standard_

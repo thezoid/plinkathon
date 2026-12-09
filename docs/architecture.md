@@ -42,7 +42,7 @@ stateDiagram-v2
 
 | File | Responsibility |
 | :-- | :-- |
-| `plinkathon/__main__.py` | `python -m plinkathon` and the exe: prints the data folder, checks the folder, then binds the port and keeps that socket for uvicorn, all before the app is imported, then runs uvicorn with the app object and proxy headers off. Ctrl+C after start returns normally (exit 0), and a start that never finished exits 3, as `uvicorn.run` does |
+| `plinkathon/__main__.py` | `python -m plinkathon` and the exe: prints the data folder, checks the folder, then binds the port and keeps that socket for uvicorn, all before the app is imported, then runs uvicorn with the app object and proxy headers off. Ctrl+C at any point returns normally (exit 0), and a start that never finished exits 3, as `uvicorn.run` does. `PLINKATHON_HOST=::` takes IPv4 clients too off Windows and stays IPv6 only on Windows, the OS defaults uvicorn's own bind kept |
 | `plinkathon/paths.py` | Where data lives, decided once at start. The only module that checks whether this is the exe |
 | `plinkathon/config.py` | Every setting, as Pydantic models. The dashboard form is generated from this schema |
 | `plinkathon/redact.py` | Removes what the schema marks secret (the `secret` widget, `secretPart`), for exports and defaults. No hand-kept list |

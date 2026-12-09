@@ -1,6 +1,6 @@
 # Handoff
 
-Status as of 2026-12-08, version 0.2.0. Phase 1 of the roadmap in `.planning/` (foundations and the Windows download) is done and checked on the test PC, except for what "Not verified yet" lists. Built in a Claude chat session, staged into a local folder for Claude Code to take over, then extended phase by phase.
+Status as of 2026-12-09, version 0.2.0. Phase 1 of the roadmap in `.planning/` (foundations and the Windows download) is done and checked on the test PC, except for what "Not verified yet" lists. Built in a Claude chat session, staged into a local folder for Claude Code to take over, then extended phase by phase.
 
 ## What exists
 
@@ -8,7 +8,7 @@ A working plinko widget: event intake with gift grouping, server-rolled results,
 
 ## Verified
 
-Results that name a commit were run on the test PC at that commit. After `b8d68c9`, phase 1 changed code only for the review fixes (the port is held from the start-up check into uvicorn, a bad `PLINKATHON_PORT` message, the import of a bad outputs list, Ctrl+C and failed-start exit codes, dual-stack `::`, build and test checks). The rows that name `437890e` were run again after those fixes. The Docker and run script rows were not.
+Results that name a commit were run on the test PC at that commit. After `b8d68c9`, phase 1 changed code only for the review fixes (the port is held from the start-up check into uvicorn, a bad `PLINKATHON_PORT` message, the import of a bad outputs list, Ctrl+C and failed-start exit codes, `::` matching the OS default, build and test checks). The rows that name `5a6b2db` were run again after the last of those fixes.
 
 | What | How |
 | :-- | :-- |
@@ -18,12 +18,13 @@ Results that name a commit were run on the test PC at that commit. After `b8d68c
 | Real HTTP delivery and HMAC | live run with `examples/webhookReceiver.py` verifying signatures and totalling seconds |
 | Overlay and dashboard rendering | Playwright in headless Chrome: entrance, balls with name tags and batch badges, jackpot (banner, flash, confetti), exit, every settings tab, live preview of an unsaved theme, Send test on a failing output. No console errors |
 | Docker | Built and run under WSL on 2026-12-08 with `docker run` flags matching the compose file: healthy in 5 seconds, uid 10001, read-only root, `/data` writable, unauthenticated `POST /api/events` gets 401. Run again at the end of phase 1 on commit `b8d68c9` (build, health, 401 without a token, image and container removed). `docker compose up` itself was not run |
-| Windows test run | All 112 tests pass on Windows with Python 3.13.13 (2026-12-08, last run at commit `437890e`, with the checks below) |
+| Windows test run | Of 112 tests, 111 pass on Windows with Python 3.13.13 and 1 skips: the real dual-stack socket check only runs off Windows (2026-12-09, last run at commit `5a6b2db`, with the checks below) |
 | Local trust | In process (`tests/test_trust.py`: each way to fail the four conditions, and that a token still works) and through a real uvicorn process (`testRealServerJudgesEachRequest`, with `FORWARDED_ALLOW_IPS=*`, which checks that each request on a kept-open connection is judged on its own; `testMainHandsUvicornTheAppWithProxyHeadersOff` is what guards `proxy_headers=False`). The zip's exe answers 200 for a plain request and 401 with `X-Forwarded-For` (smoke test) |
 | Data folder | `tests/test_paths.py` for the order and for a real process that keeps every file in one folder. The exe, from another folder with Python off `PATH`: `PLINKATHON_DATA`, a `data` folder next to it, and `%LOCALAPPDATA%\Plinkathon` each land where `docs/decisions.md` entry 13 says, and the real `%LOCALAPPDATA%\Plinkathon` stayed absent (smoke test) |
 | Settings export and import | `python tests/checkExport.py` in headless Chromium: export keeps header names and the URL, leaves out secrets and header values, warns about keys; import works without header values; an outputs list that is not a list, or has no objects in it, is refused and the current outputs stay; no page errors |
-| Windows zip | `packaging\smokeTest.ps1 -Build` on this PC at commit `437890e`: zip built with PyInstaller 6.22.3 on Python 3.13.13, 35 checks pass in Windows PowerShell 5.1.26100.9818 and in PowerShell 7.6.10. The exe starts with Python removed from `PATH` and serves `/api/health`, `/overlay`, `/static/overlay.js` and `/themes/neon.css`. A second copy on the same port exits 1. The zip holds the license, `SOURCE.txt`, `THIRD_PARTY_NOTICES.txt` and `START-HERE.txt` |
-| Run scripts | `packaging\checkRunScripts.ps1`, one fresh clone per script, no `.venv`, started from another folder, at commit `b8d68c9`. Windows PowerShell 5.1.26100.9818: run.ps1 ok in 22 s, run.bat ok in 22 s, data in the clone. PowerShell 7.6.10: run.ps1 ok in 21 s, run.bat ok in 21 s, data in the clone. The effective execution policy on this PC was RemoteSigned in both shells |
+| Windows zip | `packaging\smokeTest.ps1 -Build` on this PC at commit `5a6b2db`: zip built with PyInstaller 6.22.3 on Python 3.13.13, 35 checks pass in Windows PowerShell 5.1.26100.9818 and in PowerShell 7.6.10. The exe starts with Python removed from `PATH` and serves `/api/health`, `/overlay`, `/static/overlay.js` and `/themes/neon.css`. A second copy on the same port exits 1. The zip holds the license, `SOURCE.txt`, `THIRD_PARTY_NOTICES.txt` and `START-HERE.txt` |
+| Run scripts | `packaging\checkRunScripts.ps1`, one fresh clone per script, no `.venv`, started from another folder, at commit `5a6b2db`. Windows PowerShell 5.1.26100.9818: run.ps1 ok in 34 s, run.bat ok in 25 s, data in the clone. PowerShell 7.6.10: run.ps1 ok in 25 s, run.bat ok in 22 s, data in the clone. The effective execution policy on this PC was RemoteSigned in both shells |
+| Docker and Linux | At commit `20e2b81` (before the last Windows-only `::` change and the move of the Ctrl+C catch into `main()`), in WSL Ubuntu 24.04. Docker Engine 29.7.2 with the compose flags: `/api/health` 200, `POST /api/events` without a token 401, `docker stop` clean with exit 0. Plain Python 3.12 install: `PLINKATHON_HOST=::` answers on 127.0.0.1 and `[::1]`, SIGINT exits 0 with no traceback, a second copy exits 1 with the port message, `PLINKATHON_PORT=70000` exits 1 with the range message |
 | Packaging | `pip wheel .` includes static files, fonts, themes and `License-Expression: AGPL-3.0-or-later` |
 
 ## Not verified yet
