@@ -43,6 +43,7 @@ def runTicks(engine, clock, ms, stepMs=100):
         for _ in range(ms // stepMs):
             clock.now += stepMs
             engine.tickOnce()
+            await asyncio.sleep(0)  # let a launched ball's task start, so it can be cancelled cleanly below
         tasks = list(engine.inFlight.values())
         for task in tasks:
             task.cancel()
@@ -193,6 +194,23 @@ def testBigGiftWhileShownHoldsItselfAndTheBallsBehindIt(tmp_path):
     assert timesOf(engine, "drop") == [start + 1500, start + 1500]
     users = [m["drop"]["user"] for m in engine.sent if m["type"] == "drop"]
     assert users == ["a", "behind"]
+    assert len(timesOf(engine, "moment")) == 1
+
+
+def testBigBallBehindANormalBallIsHeldWithNoSpacingBetweenBalls(tmp_path):
+    engine, clock = bigEngine(tmp_path, **quick)
+    engine.presence = "shown"
+    engine.handleEvent(InboundEvent(type="sub", user="ahead"))
+    gift(engine, 10)
+    runTicks(engine, clock, 300)
+    start = timesOf(engine, "drop")[0]
+    assert timesOf(engine, "drop") == [start]  # only the normal ball goes out
+    assert timesOf(engine, "moment") == [start]
+    runTicks(engine, clock, 1100)
+    assert timesOf(engine, "drop") == [start]
+    runTicks(engine, clock, 200)
+    assert timesOf(engine, "drop") == [start, start + 1500]
+    assert [m["drop"]["user"] for m in engine.sent if m["type"] == "drop"] == ["ahead", "a"]
     assert len(timesOf(engine, "moment")) == 1
 
 

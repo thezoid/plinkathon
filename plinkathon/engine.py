@@ -278,6 +278,9 @@ class Engine:
                 break
             if drop["state"] != "queued":
                 continue
+            if drop.get("big") and drop["dropId"] not in self.holds:
+                self.startHold(drop, now, now + self.settings.animation.bigBeatMs)  # a big ball is held even when it is not first in the queue
+                self.announceMoments()
             hold = self.holds.get(drop["dropId"])
             if hold and now < hold["releaseAt"]:
                 break  # a big ball waits out its pause and the balls behind it wait too
