@@ -10,7 +10,10 @@ It starts its own server on a scratch data folder and a free port and always sto
 Checks: with the zoom on, a jackpot scales the canvas toward the winning slot and back over 1200 ms
 (four keyframes, the origin on that slot), the shake still runs on the board block, the board is back at
 scale 1 with no animation left, the banners sit beside the clip box and not inside it, and the clip box
-keeps its size while the canvas grows inside it.
+keeps its size while the canvas grows inside it. With the toggle off, or Reduce motion on, there is no zoom
+(and Reduce motion keeps no shake). Instant results zoom too, a flood of jackpots zooms once per jackpot
+gap, a presence exit and entrance after a zoom still play on the board block, and a jackpot in the first
+and the last slot zoom toward that slot (screenshots mid-zoom).
 
 Every drop lands in one slot (the others have weight 0) and that slot is a jackpot. An init script records
 every animate call with the target's id, keyframes, options and transform origin at that moment. Screenshots
@@ -169,6 +172,75 @@ def checkStructure(page):
     report("the canvas is still display block", layout["display"] == "block", f"display: {layout['display']}")
 
 
+def checkToggleOff(page, port):
+    configure(port, animation={"jackpotZoom": False})
+    dropAndZoom(page, port)
+    time.sleep(1.0)
+    report("with the zoom off a jackpot makes no animation on the canvas", not animatesOn(page, "board"), f"animates: {animatesOn(page, 'board')}")
+    report("with the zoom off the shake still runs", any(len(a["frames"] or []) > 2 for a in animatesOn(page, "boardBlock")), "")
+
+
+def checkReduceMotion(page, port):
+    configure(port, animation={"reduceMotion": True})
+    dropAndZoom(page, port)
+    time.sleep(1.0)
+    block = animatesOn(page, "boardBlock")
+    report("with Reduce motion on (and the zoom on) there is no zoom", not animatesOn(page, "board"), f"animates: {animatesOn(page, 'board')}")
+    report("with Reduce motion on there is no shake either", not any(len(a["frames"] or []) > 2 for a in block), f"frames: {[len(a['frames'] or []) for a in block]}")
+
+
+def checkInstant(page, port):
+    configure(port, board={"maxQueuedBalls": 0})
+    zooms = dropAndZoom(page, port)
+    report("an instant jackpot zooms too", len(zooms) == 1, f"zooms: {len(zooms)}")
+
+
+def checkFlood(page, port):
+    configure(port, board={"maxQueuedBalls": 0})
+    zooms = dropAndZoom(page, port, 6)
+    time.sleep(0.3)
+    gap = page.evaluate("tuning.jackpotGapMs")
+    report("a flood of 6 instant jackpots inside one gap zooms once", len(zoomsOf(page)) == 1, f"zooms: {len(zoomsOf(page))}")
+    time.sleep(gap / 1000 + 0.2)
+    sendSub(port)
+    waitFor(page, "window.__animates.filter((a) => a.id === 'board').length >= 2", timeout=4000)
+    report("one more jackpot after the gap zooms again", len(zoomsOf(page)) == 2, f"zooms: {len(zoomsOf(page))}")
+
+
+def checkEdgeSlots(page, port, shots):
+    last = len(normalSlots[0]) - 1
+    for name, index in (("zoomMidFirstSlot", 0), ("zoomMidLastSlot", last)):
+        configure(port, slot=index)
+        zooms = dropAndZoom(page, port)
+        wantX, wantY = expectedOrigin(page, index)
+        gotX, gotY = originOf(zooms[0]) if zooms else (None, None)
+        report(f"{name}: the origin is slot {index}", len(zooms) == 1 and abs(gotX - wantX) < 0.6 and abs(gotY - wantY) < 0.6, f"origin {gotX},{gotY} want {wantX},{wantY}")
+        page.evaluate("els.canvas.getAnimations().forEach((a) => a.finish())")
+        checkClipsInsideTheBox(page, port, shots, name)
+
+
+def checkPresenceAfterZoom(page, port):
+    """A zoom, the exit, then a new entrance: the board block still animates and ends visible, the canvas ends at scale 1."""
+    configure(port, animation={"autoHide": True})
+    waitFor(page, "els.boardBlock.classList.contains('offstage')")
+    page.evaluate("window.__animates.length = 0")
+    sendSub(port)
+    waitFor(page, "window.__animates.some((a) => a.id === 'board')", timeout=4000)
+    waitFor(page, "els.boardBlock.classList.contains('offstage') && els.canvas.getAnimations().length === 0")
+    time.sleep(0.3)
+    page.evaluate("window.__animates.length = 0")
+    sendSub(port)
+    waitFor(page, "window.__animates.some((a) => a.id === 'boardBlock' && a.frames.length === 2)", timeout=4000)
+    entrance = [a for a in animatesOn(page, "boardBlock") if len(a["frames"] or []) == 2]
+    waitFor(page, "state.balls.length === 0")
+    time.sleep(0.3)
+    shown = page.evaluate("({ offstage: els.boardBlock.classList.contains('offstage'), opacity: getComputedStyle(els.boardBlock).opacity, canvas: getComputedStyle(els.canvas).transform })")
+    report("after a zoom and an exit a new entrance still animates the board block", len(entrance) >= 1, f"board block animates: {[a['frames'] for a in animatesOn(page, 'boardBlock')]}")
+    report("and the board ends visible at scale 1", not shown["offstage"] and shown["opacity"] == "1", f"state: {shown}")
+    waitFor(page, "els.boardBlock.classList.contains('offstage') && els.canvas.getAnimations().length === 0")
+    report("the canvas has no animation left once the zoom and the exit are done", page.evaluate("els.canvas.getAnimations().length === 0 && getComputedStyle(els.canvas).transform === 'none'"), "")
+
+
 def runChecks(port, shots):
     from playwright.sync_api import sync_playwright
 
@@ -186,6 +258,12 @@ def runChecks(port, shots):
         checkZoomRuns(page, port)
         checkBoardRestored(page, port)
         checkClipsInsideTheBox(page, port, shots, "zoomMidSlot3")
+        checkToggleOff(page, port)
+        checkReduceMotion(page, port)
+        checkInstant(page, port)
+        checkFlood(page, port)
+        checkEdgeSlots(page, port, shots)
+        checkPresenceAfterZoom(page, port)
         browser.close()
     report("no page errors", not pageErrors, "; ".join(pageErrors))
 
