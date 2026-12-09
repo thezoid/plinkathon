@@ -187,7 +187,6 @@ const slotX = (g, i) => g.cx + ((2 * i - g.rows) * g.slotW) / 2;
 
 const sound = {
   lastAt: {}, // when each kind of sound last played, for its minimum gap
-  lastTick: 0,
   on() {
     const o = state.config?.overlay;
     return o && o.soundEnabled && o.soundVolume > 0 && !params.has("mute") && (!isPreview || params.has("sound"));
@@ -232,12 +231,10 @@ const sound = {
     osc.start(t);
     osc.stop(t + length + 0.02);
   },
+  // Ticks always use the global tick sound, never a slot's.
   tick(row) {
-    if (!this.on()) return;
-    const now = performance.now();
-    if (now - this.lastTick < tuning.tickThrottleMs) return;
-    this.lastTick = now;
-    this.note(1100 + row * 55 + Math.random() * 90, { length: 0.05, gain: 0.07 }, this.level(100));
+    const o = state.config.overlay;
+    this.playKind("tick", o.tickSound, o.tickVolume, (level) => this.note(1100 + row * 55 + Math.random() * 90, { length: 0.05, gain: 0.07 }, level));
   },
   chime(ratio, level) {
     const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];

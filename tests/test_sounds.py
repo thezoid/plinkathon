@@ -2,6 +2,7 @@
 """Hostile names and files, serving and listing for data/sounds."""
 
 import json
+import re
 import shutil
 import wave
 from pathlib import Path
@@ -364,3 +365,11 @@ def testNonPlainThemeNamesAreRefused(client, name):
 @pytest.mark.parametrize("name", ["neon.css", "Neon.CSS"])
 def testPlainThemeNamesAreAccepted(client, name):
     assert putOverlay(client, {"themeFile": name}).status_code == 200
+
+
+def testOverlayClipLimitMatchesServer():
+    """sound.js decodes clips up to the same length the server lists as ok."""
+    script = Path(__file__).resolve().parent.parent / "plinkathon" / "static" / "sound.js"
+    found = re.search(r"maxClipSeconds:\s*(\d+)", script.read_text(encoding="utf-8"))
+    assert found, "sound.js has no maxClipSeconds"
+    assert int(found.group(1)) == maxClipSeconds
