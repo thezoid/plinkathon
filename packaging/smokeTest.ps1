@@ -323,6 +323,56 @@ function checkPages {
   check "start folder empty and no data folder next to the exe" $isQuiet "something was written"
 }
 
+function writeTestWav {
+  # A 16-bit mono 8000 Hz WAV of silence: RIFF header, fmt chunk, data chunk
+  param([string]$path, [double]$seconds)
+  $dataLength = [int]($seconds * 8000) * 2
+  $ascii = [System.Text.Encoding]::ASCII
+  $writer = New-Object System.IO.BinaryWriter([System.IO.File]::Create($path))
+  try {
+    $writer.Write($ascii.GetBytes("RIFF"))
+    $writer.Write([int](36 + $dataLength))
+    $writer.Write($ascii.GetBytes("WAVE"))
+    $writer.Write($ascii.GetBytes("fmt "))
+    $writer.Write([int]16)
+    $writer.Write([uint16]1)
+    $writer.Write([uint16]1)
+    $writer.Write([int]8000)
+    $writer.Write([int]16000)
+    $writer.Write([uint16]2)
+    $writer.Write([uint16]16)
+    $writer.Write($ascii.GetBytes("data"))
+    $writer.Write([int]$dataLength)
+    $writer.Write((New-Object byte[] $dataLength))
+  } finally {
+    $writer.Close()
+  }
+}
+
+function getContentType {
+  # 5.1 returns one string for a header and 7 returns a string array, so join it
+  param([string]$url)
+  $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 10
+  return (@($response.Headers["Content-Type"]) -join ", ")
+}
+
+function checkSoundFiles {
+  param([string]$base, [string]$dataFolder)
+  $folder = Join-Path $dataFolder "sounds"
+  check "the sounds folder is in the scratch data folder" (Test-Path -LiteralPath $folder -PathType Container) "missing"
+  if (-not (Test-Path -LiteralPath $folder -PathType Container)) { return }
+  writeTestWav (Join-Path $folder "tick.wav") 0.2
+  $type = getContentType "$base/sounds/tick.wav"
+  check "a WAV in the data folder's sounds folder is served as audio/wav" ($type.StartsWith("audio/wav")) "content type: $type"
+  check "a sound name that is not in the folder answers 404" ((getStatus "$base/sounds/missing.wav") -eq 404) "not 404"
+  $listing = (getText "$base/api/sounds") | ConvertFrom-Json
+  $tick = @($listing.files | Where-Object { $_.name -eq "tick.wav" })
+  check "the sounds list shows the WAV as usable" ($tick.Count -eq 1 -and $tick[0].status -eq "ok") "got $($tick.Count) entries, status $($tick | ForEach-Object { $_.status })"
+  foreach ($file in @("sound.js", "landing.js", "soundfield.js", "slotdetail.js")) {
+    check "/static/$file is served" ((getStatus "$base/static/$file") -eq 200) "not 200"
+  }
+}
+
 function checkTokenRule {
   param([string]$base)
   $plain = getStatus "$base/api/settings"
@@ -354,6 +404,7 @@ function checkFirstStart {
   try {
     check "exe starts and answers /api/health without Python on PATH" $true
     checkPages "http://127.0.0.1:$port" $version $exeFolder $dataFolder
+    checkSoundFiles "http://127.0.0.1:$port" $dataFolder
     checkTokenRule "http://127.0.0.1:$port"
     checkSecondCopy $exeFolder $variables $dataFolder
   } finally {
