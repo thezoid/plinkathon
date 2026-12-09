@@ -31,3 +31,8 @@ function resendText(caution, entry) {
   const lines = caution.map((target) => `${target.name}, last try: ${entry.deliveries[target.name].error || "failed"}`);
   return [head, ...lines].join("\n");
 }
+
+const skippedCopy = {
+  badge: "Not sent: this result was 0 seconds and Skip results of 0 seconds is on.",
+  test: "Skipped: the test result was 0 seconds and Skip results of 0 seconds is on. Set a base time above 0 to test.",
+};

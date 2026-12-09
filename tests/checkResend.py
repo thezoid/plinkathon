@@ -10,6 +10,9 @@ It starts its own server on a scratch data folder and a free port and always sto
 Checks: Resend failed on an output that is not Safe to resend asks first (title, text, focus,
 labels), Don't resend and Escape send nothing even after an earlier confirmed dialog, the warning
 follows the saved settings and not unsaved edits, and an output marked Safe to resend resends at once.
+A 0 second result shows a neutral skipped badge (never a Resend failed button or a failure toast) and a
+skipped Send test says why. The dialog names one, two or many outputs, only the unsafe ones in its text,
+and wraps 40 character names and long errors at 560 px.
 Every output URL points at a closed local port or at this script's own long-error server, so nothing
 is ever sent to a real timer.
 Screenshots for the owner's visual check go in the shots folder.
@@ -18,58 +21,15 @@ Screenshots for the owner's visual check go in the shots folder.
 import argparse
 import sys
 import tempfile
+import threading
 import time
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from checkHarness import call, finish, freePort, launchBrowser, portIsClosed, report, startServer, stopServer
-
-resendButton = "#activity button:has-text('Resend failed')"
+from checkHarness import finish, freePort, launchBrowser, portIsClosed, report, startServer, stopServer
+from checkResendCopy import checkCopyHelpers, checkLongText, checkMixedRow, checkSkipped, checkSkippedTest, checkTwoOutputs
+from checkResendKit import LongError, dialogState, openDashboard, openDialog, resendButton, sendSub, setUp, target, waitUntil
 warning = "Slow timer may already have added this time, even though the send looked like it failed. Resending could add it twice, so check your timer first."
-
-
-def target(name, url, **extra):
-    return {"name": name, "url": url, "retries": 0, "timeoutMs": 5000, "sign": False, **extra}
-
-
-def setUp(port, targets, zeroBalls=False):
-    """Board off so results settle at once; with zeroBalls every slot pays 0x and nothing queues, so every result is 0 seconds."""
-    slots = [{"label": "0x", "mode": "multiply", "value": 0, "weight": 1}] * 2
-    board = {"enabled": True, "slots": slots, "maxQueuedBalls": 0} if zeroBalls else {"enabled": False}
-    call(port, "PUT", "/api/settings", {"board": board, "events": {"secondsPerSub": 90}, "outputs": {"targets": targets}})
-
-
-def sendSub(port, user):
-    call(port, "POST", "/api/events", {"type": "sub", "user": user})
-
-
-def waitUntil(page, test, ms=5000):
-    """Poll with the page's own wait, so the browser keeps delivering its request events meanwhile."""
-    end = time.time() + ms / 1000
-    while time.time() < end:
-        if test():
-            return True
-        page.wait_for_timeout(50)
-    return False
-
-
-def openDashboard(page, port, waitFor):
-    page.goto(f"http://127.0.0.1:{port}/dashboard")
-    page.wait_for_selector(waitFor)
-
-
-def openDialog(page):
-    page.click(resendButton)
-    page.wait_for_selector("#confirmDialog[open]")
-
-
-def dialogState(page):
-    return page.evaluate("""() => ({
-      title: document.getElementById('confirmTitle').textContent,
-      text: document.getElementById('confirmText').textContent,
-      focus: document.activeElement.id,
-      cancel: document.getElementById('confirmCancel').textContent,
-      ok: document.getElementById('confirmOk').textContent,
-    })""")
 
 
 def checkDialog(page):
@@ -131,6 +91,7 @@ def checkSafeResend(page, port, resends, closedUrl):
     report("with Safe to resend saved on, Resend failed asks nothing and sends one request", not isOpen and waitUntil(page, lambda: len(resends) == 2) and len(resends) == 2, f"open={isOpen} requests={len(resends)}")
     toast = page.text_content("#toast")
     report("the Safe to resend resend toast names the output", toast == "Resending to Slow timer", f"toast={toast}")
+    page.wait_for_timeout(3000)  # let this resend fail against the closed port, so its failure toast cannot land in a later check
 
 
 def checkRemoveDialog(page):
@@ -143,9 +104,20 @@ def checkRemoveDialog(page):
 
 
 def runChecks(port, shotsDir):
+    """Start the long-error server (the only one this script listens on besides Plinkathon) and stop it in finally."""
+    closedUrl = f"http://127.0.0.1:{freePort()}/"
+    longServer = ThreadingHTTPServer(("127.0.0.1", 0), LongError)
+    threading.Thread(target=longServer.serve_forever, daemon=True).start()
+    try:
+        runBrowser(port, shotsDir, closedUrl, f"http://127.0.0.1:{longServer.server_address[1]}/")
+    finally:
+        longServer.shutdown()
+        longServer.server_close()
+
+
+def runBrowser(port, shotsDir, closedUrl, longUrl):
     from playwright.sync_api import sync_playwright
 
-    closedUrl = f"http://127.0.0.1:{freePort()}/"
     pageErrors, resends = [], []
     setUp(port, [target("Slow timer", closedUrl)])
     sendSub(port, "viewer1")
@@ -166,6 +138,13 @@ def runChecks(port, shotsDir):
         checkUnsavedEdit(page, resends)
         checkSafeResend(page, port, resends, closedUrl)
         checkRemoveDialog(page)
+        checkSkipped(page, port, closedUrl)
+        checkSkippedTest(page)
+        checkCopyHelpers(page)
+        shots = [checkMixedRow(page, port, closedUrl, shotsDir)]
+        checkTwoOutputs(page, port, closedUrl)
+        shots += checkLongText(page, port, longUrl, shotsDir)
+        report("screenshots of the long-text dialog and the skipped and failed badges saved for the owner", all(p.exists() and p.stat().st_size > 0 for p in shots), "; ".join(p.name for p in shots))
         browser.close()
     report("no page errors", not pageErrors, "; ".join(pageErrors))
 

@@ -244,11 +244,14 @@ function renderResults() {
     const fresh = Date.now() - entry.ts < 12000;
     for (const target of enabledTargets) {
       const record = entry.deliveries[target.name];
-      if (record) badges.push(el("span", { class: `badge ${record.ok ? "ok" : "failed"}`, text: target.name, title: record.ok ? `HTTP ${record.status} in ${record.ms} ms` : record.error || "failed" }));
+      if (record?.skipped) badges.push(el("span", { class: "badge skipped", text: `${target.name} skipped`, title: skippedCopy.badge }));
+      else if (record) badges.push(el("span", { class: `badge ${record.ok ? "ok" : "failed"}`, text: target.name, title: record.ok ? `HTTP ${record.status} in ${record.ms} ms` : record.error || "failed" }));
       else if (fresh) badges.push(el("span", { class: "badge", text: `${target.name} sending` }));
     }
     for (const [name, record] of Object.entries(entry.deliveries)) {
-      if (!enabledTargets.some((t) => t.name === name)) badges.push(el("span", { class: `badge ${record.ok ? "ok" : "failed"}`, text: name }));
+      if (enabledTargets.some((t) => t.name === name)) continue;
+      if (record.skipped) badges.push(el("span", { class: "badge skipped", text: `${name} skipped`, title: skippedCopy.badge }));
+      else badges.push(el("span", { class: `badge ${record.ok ? "ok" : "failed"}`, text: name }));
     }
     if (entry.instant) badges.push(el("span", { class: "badge tag", text: entry.slotIndex === null ? "board off" : "no animation (queue full)", title: "Rolled without a ball on screen" }));
     if (entry.jackpot) badges.push(el("span", { class: "badge tag", text: "jackpot" }));
@@ -291,7 +294,7 @@ function connect() {
       refreshResults();
     } else if (msg.type === "delivery") {
       refreshResults();
-      if (!msg.ok && Date.now() - (failureToasts[msg.target] || 0) > 60000) {
+      if (!msg.ok && !msg.skipped && Date.now() - (failureToasts[msg.target] || 0) > 60000) {
         failureToasts[msg.target] = Date.now();
         toast(`${msg.target} didn't accept a result. It's marked in Recent results, where you can resend.`, true);
       }
@@ -667,6 +670,11 @@ function renderObjectList(prop, binding, path) {
           result.textContent = "Sending";
           try {
             const record = await apiFetch("/api/outputs/test", { method: "POST", body: JSON.stringify(item) });
+            if (record.skipped) {
+              result.className = "cardResult";
+              result.textContent = skippedCopy.test;
+              return;
+            }
             result.className = `cardResult ${record.ok ? "ok" : "failed"}`;
             result.textContent = record.ok ? `Worked: HTTP ${record.status} in ${record.ms} ms` : record.error;
           } catch (err) {
