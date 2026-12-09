@@ -5,23 +5,23 @@ titles: json
 findings:
   - id: IN-01
     severity: info
-    disposition: open
+    disposition: fixed
     title: "`STARTUP_FAILURE` breaks the camelCase naming rule"
   - id: IN-02
     severity: info
-    disposition: open
+    disposition: fixed
     title: "the dual-stack fix also changes `PLINKATHON_HOST=::` on Windows, where it was IPv6 only"
   - id: IN-03
     severity: info
-    disposition: open
+    disposition: fixed
     title: "importing a list with some bad entries still drops them without a warning"
   - id: IN-04
     severity: info
-    disposition: open
+    disposition: fixed
     title: "Ctrl+C before uvicorn starts still ends in a traceback"
   - id: IN-05
     severity: info
-    disposition: open
+    disposition: fixed
     title: "a regression in the fake Ctrl+C test aborts the whole pytest session"
   - id: WR-01
     severity: warning
@@ -31,7 +31,7 @@ findings:
     severity: warning
     disposition: fixed
     title: "`PLINKATHON_HOST=::` was no longer dual-stack on Linux"
-open: 5
+open: 0
 total: 7
 recorded: 2026-12-09T05:12:32.414Z
 ---
@@ -40,11 +40,11 @@ recorded: 2026-12-09T05:12:32.414Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| IN-01 | info | open | - |
-| IN-02 | info | open | - |
-| IN-03 | info | open | - |
-| IN-04 | info | open | - |
-| IN-05 | info | open | - |
+| IN-01 | info | fixed | 02b45f9, 01-REVIEW-FIX.md iteration 3 |
+| IN-02 | info | fixed | 02b45f9, 01-REVIEW-FIX.md iteration 3 |
+| IN-03 | info | fixed | 5a6b2db, 01-REVIEW-FIX.md iteration 3 |
+| IN-04 | info | fixed | 02b45f9, 01-REVIEW-FIX.md iteration 3 |
+| IN-05 | info | fixed | 02b45f9, 01-REVIEW-FIX.md iteration 3 |
 | WR-01 | warning | fixed | 01-REVIEW-FIX.md (not in the current review) |
 | WR-02 | warning | fixed | 01-REVIEW-FIX.md (not in the current review) |
 
