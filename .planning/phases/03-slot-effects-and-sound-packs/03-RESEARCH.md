@@ -682,21 +682,25 @@ Check list for the script: a referenced good WAV and Ogg play as files; a missin
 | A8 | `mutagen` is GPL-2.0-or-later; stdlib `wave` rejects float WAVs | Alternatives | Only affects the rejected alternatives |
 | A9 | A slot's own landing sound that fails falls back to the global chain (jackpot file, then land file, then synth) rather than straight to the synth | Pattern 4 | UI-SPEC says "falls back to the synthesized note"; either reading is one line, see Open Question 2 |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **`tooLong` status and server-side duration refusal**
    - What we know: CONTEXT has the overlay check duration after decode; Pitfall 4 shows that is too late for memory.
    - What's unclear: whether the owner accepts a fifth status and its copy.
    - Recommendation: build it (Tier 2: internal, reversible, keeps the stream safe); reuse the UI-SPEC toast sentence for the status line; list it in SUMMARY assumptions.
+   - RESOLVED: as recommended. Plan 03-01 adds the `tooLong` status and the server-side duration check; the status copy goes to the owner as a tone check in the 03-07 UAT list.
 2. **Fallback for a failed slot sound on a jackpot**
    - What we know: "most specific choice wins" when the file plays.
    - What's unclear: whether a failed slot file should fall to the global jackpot file or straight to the synth.
    - Recommendation: fall through the global chain (A9); it never makes a jackpot quieter than a slot with no sound set.
+   - RESOLVED: as recommended. Plan 03-04 orders the `landingSound` list slot file, global choice, then synth; it is CONTEXT owner question 2 on the 03-07 UAT list, and the other reading is one change to that list.
 3. **Unicode file names**
    - What we know: the ASCII allowlist (matching today's theme regex) refuses names such as non-Latin titles; the UI-SPEC `badName` copy explains it.
    - What's unclear: whether streamers in other locales will hit this often.
    - Recommendation: keep ASCII for v1 (normalization and homoglyph issues otherwise); note it in README.
+   - RESOLVED: as recommended. Plan 03-01 keeps the ASCII allowlist in `filenames.py`, and plan 03-07 task 2 states the plain file name rule in the README.
 4. **Owner question 1 (public `/sounds/{name}`)** stays open as CONTEXT says; Pattern 2 keeps the whole decision inside `findSound`, so "referenced names only" is one extra condition there.
+   - RESOLVED: planned around, not decided. The owner's answer is still open (CONTEXT owner question 1). Plan 03-01 serves the route without the token with the check inside `findSound` (threat T-03-09), plan 03-07 records it as provisional decision 17, and plan 03-07 task 3 puts it on the owner's UAT list as a one-word answer.
 
 ## Environment Availability
 
