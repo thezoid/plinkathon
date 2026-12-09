@@ -28,7 +28,7 @@ On Windows you can start it without Python. Every other way needs Python 3.10 or
 | Any, with pip | `pip install .` then `plinkathon` |
 | Docker | `docker compose up -d` |
 
-The first Windows zip is published with the first release. Until then, `powershell -File packaging\build.ps1` makes one in `dist\` (it needs Python 3.13 and git). If you download the source as a ZIP, use `run.bat`, or run `Unblock-File .\run.ps1` first, because Windows refuses scripts that came from the web.
+The first Windows zip is published with the first release. Until then, `powershell -File packaging\build.ps1` makes one in `dist\` (it needs Python 3.13 with the py launcher, which the python.org installer adds, and git). If you download the source as a ZIP, use `run.bat`, or run `Unblock-File .\run.ps1` first, because Windows refuses scripts that came from the web.
 
 The dashboard opens at <http://127.0.0.1:8777/dashboard>. Press **Sub** under **Try it** and watch the preview.
 

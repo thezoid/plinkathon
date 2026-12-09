@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Builds dist\plinkathon-v<version>-windows.zip from this checkout. Works in Windows PowerShell 5.1 and PowerShell 7.
 #   powershell -NoProfile -File packaging\build.ps1
-# Needs Python 3.13 (py -3.13) and git. The last line it prints is the path of the zip.
+# Needs Python 3.13 with the py launcher (py -3.13) and git. The last line it prints is the path of the zip.
 # The build tools live in build\venv and are never part of the app. Only folders under build\ that it made are removed.
 param()
 $ErrorActionPreference = "Stop"
