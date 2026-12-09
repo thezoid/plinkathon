@@ -104,6 +104,13 @@ Known verification limits, so nobody is surprised later:
 
 None.
 
+## Deferred Verification
+
+| Phase | State | Resume |
+|-------|-------|--------|
+| 01 | verification_deferred_human: waits on the owner's settings import choice (protect, ask or leave) and the real-PC checks in 01-VERIFICATION.md | /gsd-verify-work 1 |
+| 02 | waiting_on_installs: needs OBS 30, current OBS and Streamer.bot on the test PC; roadmap lets phases 3 to 7 run first | /gsd-autonomous --only 2 |
+
 ## Deferred Items
 
 Items acknowledged and deferred at milestone close, most recent first:
