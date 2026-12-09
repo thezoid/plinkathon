@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import json
-import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -17,12 +16,13 @@ from . import __version__, sourceUrl
 from .config import OutputTarget, Settings
 from .engine import Engine
 from .events import InboundEvent
+from .filenames import fileNameProblem
 from .redact import withoutSecrets
 from .security import requireAuth, requireToken
+from .sounds import findSound, soundHeaders, soundTypes
 from .templates import templateVariables
 
 staticDir = Path(__file__).parent / "static"
-themeName = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.-]{0,60}\.css$")
 
 
 @asynccontextmanager
@@ -77,12 +77,20 @@ async def overlayPage():
 
 @app.get("/themes/{name}", include_in_schema=False)
 async def themeFile(name: str, engine: Engine = Depends(getEngine)):
-    if not themeName.match(name):
+    if fileNameProblem(name, (".css",)):
         raise HTTPException(404)
     path = engine.themesDir / name
     if not path.is_file():
         raise HTTPException(404)
     return FileResponse(path, media_type="text/css")
+
+
+@app.get("/sounds/{name}", include_in_schema=False)
+async def soundFile(name: str, engine: Engine = Depends(getEngine)):
+    path = findSound(engine.soundsDir, name)
+    if path is None:
+        raise HTTPException(404)
+    return FileResponse(path, media_type=soundTypes[path.suffix.lower()], headers=soundHeaders)
 
 
 # public reads

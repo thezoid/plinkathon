@@ -46,6 +46,7 @@ class Engine:
         self.queuePath = self.root / "queue.json"
         self.logPath = self.root / "results.jsonl"
         self.themesDir = self.root / "themes"
+        self.soundsDir = self.root / "sounds"
         self.intake = EventIntake()
         self.outputs = OutputDispatcher(transport)
         self.obs = ObsClient(lambda: self.settings.obs, self.onObsStatus)
@@ -65,6 +66,7 @@ class Engine:
         self.lastActivityMs = 0
         self.peekUntil = 0
         self.ensureThemes()
+        self.soundsDir.mkdir(parents=True, exist_ok=True)
         self.loadQueue()
         self.loadLog()
 
