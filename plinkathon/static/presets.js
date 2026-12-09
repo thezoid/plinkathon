@@ -19,13 +19,21 @@ function presetShortCheck(check) {
   return `checked against its documentation and source on ${check.checkedOn}`;
 }
 
+// One help line. A link to the streamer's own machine (http://localhost:port/...) is drawn as a link so it can be
+// clicked or selected whole, as the Mix It Up line needs. Nothing else in a help line becomes a link or markup.
+const presetLocalUrl = /(http:\/\/localhost:\d+\/[^\s]*)/;
+function presetHelpLine(text) {
+  const parts = text.split(presetLocalUrl).filter((part) => part !== "");
+  return el("span", {}, parts.map((part) => (presetLocalUrl.test(part) ? el("a", { href: part, target: "_blank", rel: "noopener", text: part }) : part)));
+}
+
 // Fills the note under the select: the check sentence, the help lines and, for an https source only,
 // a docs link. Hidden when the preset has nothing to say, or when there is no preset (an objectList without presets).
 function fillPresetNote(note, preset) {
   const check = preset?.check;
   const lines = [];
   if (check) lines.push(el("span", { text: presetCheckSentence(check) }));
-  for (const help of preset?.help || []) lines.push(el("span", { text: help }));
+  for (const help of preset?.help || []) lines.push(presetHelpLine(help));
   if (check && typeof check.sourceUrl === "string" && check.sourceUrl.startsWith("https://")) {
     lines.push(el("a", { href: check.sourceUrl, target: "_blank", rel: "noopener", text: `Open the ${check.product} docs` }));
   }

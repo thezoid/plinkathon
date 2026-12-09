@@ -18,6 +18,7 @@ Screenshots for the owner's visual check go in the shots folder.
 
 import argparse
 import json
+import re
 import sys
 import tempfile
 import time
@@ -72,7 +73,8 @@ def noteState(page):
       return {
         hidden: note.hidden,
         lines: Array.from(note.querySelectorAll('span')).map((n) => n.textContent),
-        links: Array.from(note.querySelectorAll('a')).map((a) => ({ text: a.textContent, href: a.getAttribute('href'), target: a.getAttribute('target'), rel: a.getAttribute('rel') })),
+        links: Array.from(note.querySelectorAll(':scope > a')).map((a) => ({ text: a.textContent, href: a.getAttribute('href'), target: a.getAttribute('target'), rel: a.getAttribute('rel') })),
+        helpLinks: Array.from(note.querySelectorAll('span a')).map((a) => ({ text: a.textContent, href: a.getAttribute('href'), target: a.getAttribute('target'), rel: a.getAttribute('rel') })),
         live: note.getAttribute('aria-live'),
       };
     }""", noteBox)
@@ -98,6 +100,8 @@ def checkTimerNote(page, preset):
     link = state["links"]
     linkIsRight = link == [{"text": f"Open the {check['product']} docs", "href": check["sourceUrl"], "target": "_blank", "rel": "noopener"}]
     report(f"{preset['label']}: the note shows the check sentence, both help lines and the docs link", not state["hidden"] and state["lines"] == want and linkIsRight and state["live"] == "polite", f"state={state}")
+    wantLocal = [{"text": url, "href": url, "target": "_blank", "rel": "noopener"} for url in re.findall(r"http://localhost:\d+/\S*", " ".join(preset["help"]))]
+    report(f"{preset['label']}: a localhost address in a help line is a link and nothing else in a help line is", state["helpLinks"] == wantLocal and (preset["key"] != "mixItUp" or len(wantLocal) == 1), f"links={state['helpLinks']}")
 
 
 def checkAddCard(page, preset):
