@@ -4,15 +4,15 @@ milestone: v1.0
 current_phase: 01
 current_phase_name: Foundations and Windows download
 status: verifying
-stopped_at: Completed 04-01-PLAN.md
-last_updated: "2026-12-09T11:00:01.085Z"
+stopped_at: Completed 04-02-PLAN.md
+last_updated: "2026-12-09T11:09:54.196Z"
 last_activity: "2026-12-08: Phase 01 execution started"
-state_head: d52336cfb8b82ead439c62f2a0bfd9b33eba2c71
+state_head: 04c8df8b6b4289a0002c2a863f78fea5c98cc646
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 19
-  completed_plans: 13
+  completed_plans: 14
 last_activity_desc: Phase 01 execution started
 ---
 
@@ -69,6 +69,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 03 P06 | 40min | 2 tasks | 5 files |
 | Phase 03 P07 | 40min | 3 tasks | 6 files |
 | Phase 04 P01 | 35min | 3 tasks | 8 files |
+| Phase 04 P02 | 30min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -96,6 +97,7 @@ Recent decisions affecting current work:
 - [Phase 03]: Sound status lines take their limits from the listing and show the cut-off note after every status
 - [Phase 03]: 03-06: open slot effects rows are tracked by index in the slot editor closure and reset on save, discard and import
 - [Phase 03]: Decision 17: /sounds/{name} served without the token, provisional, narrower fallback is serving only referenced names
+- [Phase 04]: 04-02: moment message nests its fields under drop; custom events never count as big; unitCount carries the whole batch to the banner
 
 ### Pending Todos
 
@@ -137,6 +139,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T11:00:00.501Z
-Stopped at: Completed 04-01-PLAN.md
+Last session: 2026-12-09T11:09:53.331Z
+Stopped at: Completed 04-02-PLAN.md
 Resume file: None
