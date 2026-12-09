@@ -816,7 +816,7 @@ async function exportSettings() {
 function completeTargets(targets) {
   const def = resolveDef(resolveDef(ui.schema.properties.outputs).properties.targets);
   const defaults = itemDefaults(def);
-  return targets.filter((t) => t && typeof t === "object").map((t) => {
+  return targets.filter((t) => t && typeof t === "object" && !Array.isArray(t)).map((t) => {
     const item = { ...t };
     for (const [key, value] of Object.entries(defaults)) if (typeof item[key] !== typeof value) item[key] = clone(value);
     return item;
@@ -832,12 +832,14 @@ async function importSettings(file) {
     if (!known.length) return toast("That file doesn't look like Plinkathon settings", true);
     let needsHeaders = false;
     let badTargets = false;
+    let skippedTargets = false;
     if (known.includes("outputs") && "targets" in data.outputs) {
       const listed = data.outputs.targets;
       const completed = Array.isArray(listed) ? completeTargets(listed) : [];
       if (Array.isArray(listed) && (completed.length || !listed.length)) {
         data.outputs = { ...data.outputs, targets: completed };
         needsHeaders = hasEmptyHeaderValue(completed);
+        skippedTargets = completed.length !== listed.length;
       } else {
         // Not a list, or a list with no usable entry: leave the current outputs alone rather than replace them with an empty list.
         const { targets, ...rest } = data.outputs;
@@ -849,6 +851,7 @@ async function importSettings(file) {
     renderSettings();
     const count = `Imported ${known.length} section${known.length > 1 ? "s" : ""}.`;
     if (badTargets) toast(`${count} The outputs list in that file isn't valid, so your current outputs were kept. Check the rest, then save.`, true, 9000);
+    else if (skippedTargets) toast(`${count} Some outputs in that file weren't valid and were skipped. Check Send results, then save.`, true, 9000);
     else if (needsHeaders) toast(`${count} Fill in the header values under Send results, then save.`, false, 9000);
     else toast(`${count} Check them, then save.`);
   } catch {

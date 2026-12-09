@@ -153,6 +153,15 @@ def checkBadTargets(page, folder):
         report(f"import with an outputs list that is {label} says so", "current outputs were kept" in message, message)
         page.click("#tab-outputs")
         report(f"outputs list that is {label} keeps the current output", page.locator('[id="f-outputs.targets-0-url"]').input_value() == outputUrl)
+    mixed = Path(folder) / "mixedTargets.json"
+    mixed.write_text(json.dumps({"outputs": {"targets": [{"name": "Kept", "url": outputUrl}, 5, ["x"]]}}), encoding="utf-8")
+    page.reload()
+    page.wait_for_selector("#tab-outputs")
+    page.set_input_files("#importFile", str(mixed))
+    message = waitForToast(page, "were skipped")
+    report("import with some bad outputs says they were skipped", "weren't valid" in message, message)
+    page.click("#tab-outputs")
+    report("import with some bad outputs keeps the good one", page.locator('[id="f-outputs.targets-0-name"]').input_value() == "Kept")
 
 
 def runChecks(port, folder):
