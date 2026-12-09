@@ -1,6 +1,6 @@
 # Handoff
 
-Status as of 2026-12-09, version 0.2.0 (phase 3 and phase 4 changes are the v0.3 work and the version number has not been bumped). Phase 1 of the roadmap in `.planning/` (foundations and the Windows download) is done and checked on the test PC. Phases 3 (slot effects and sound packs) and 4 (bigger moments) are done in code and checked in headless Chromium and the frozen exe, not in real OBS. Everything else is as "Not verified yet" lists. Built in a Claude chat session, staged into a local folder for Claude Code to take over, then extended phase by phase.
+Status as of 2026-12-09, version 0.2.0 (phase 3, phase 4 and phase 5 changes are the v0.3 work and the version number has not been bumped). Phase 1 of the roadmap in `.planning/` (foundations and the Windows download) is done and checked on the test PC. Phases 3 (slot effects and sound packs) and 4 (bigger moments) are done in code and checked in headless Chromium and the frozen exe, not in real OBS. Phase 5 (timer presets) is done in code and checked against each product's documentation, in headless Chromium and in the frozen exe: nothing was replayed against a real timer. Everything else is as "Not verified yet" lists. Built in a Claude chat session, staged into a local folder for Claude Code to take over, then extended phase by phase.
 
 ## What exists
 
@@ -9,6 +9,8 @@ A working plinko widget: event intake with gift grouping, server-rolled results,
 Phase 3 added sound files and per-slot effects. The streamer's own WAV and Ogg files in `data/sounds` replace the synthesized tick, landing and jackpot sounds, each with its own volume, picked on the Look tab with a Play sound button (`plinkathon/sounds.py`, `filenames.py`, `static/sound.js`, `static/soundfield.js`). Each slot can have its own landing sound, a confetti choice (Auto, Always, Never) and a number color, set in the slot table's Show effects row and looked up when the ball lands (`static/landing.js`, `static/slotdetail.js`). The scripted browser checks are `tests/checkSounds.py`, `checkSlotEffects.py`, `checkSoundsDashboard.py` and `checkSlotTable.py`, built on `tests/checkHarness.py`. Decision 17 in `docs/decisions.md` records the `/sounds/{name}` route and its provisional public access.
 
 Phase 4 added bigger moments. An event with at least `bigEventAt` subs (a gift batch counts every sub, custom events never count) gets a big entrance, a longer pause and an incoming banner, chosen by the server through one resolver (`AnimationSettings.sequence`, `plinkathon/moments.py`, `static/moments.js`). Ghost balls are server-sent faint balls while the widget is up and idle (`attract` message). A jackpot can zoom toward its slot inside a clipping `.boardView`. Streamers can paste custom entrance and exit keyframes, validated by `plinkathon/keyframes.py` on every path, with a check line in the dashboard (`static/keyframefield.js`, `POST /api/keyframes/check`) and a second timeline row and Play big entrance (`static/timeline.js`). The overlay's render loop now stops when nothing moves. The scripted browser checks are `tests/checkMoments.py`, `checkGhosts.py`, `checkMomentsDashboard.py` (with `checkMomentsKeyframes.py`), `checkZoom.py` and `checkIdle.py`. Decisions 18 and 19 in `docs/decisions.md` record the server-chosen ghost paths and the keyframe check route, both provisional.
+
+Phase 5 added output presets for timers. The Add output list now comes from the server (`plinkathon/presets.py`, handed out as `presets` on the `targets` schema property): Streamer.bot, Subathon Manager, Mix It Up, Stagetimer, a webhook, a GET link and blank. Each timer preset carries a check record (product, version, how, date) that the dashboard note and the README both show, and a recorded request with a contract test (`tests/fixtures/presets/`, `tests/test_presets.py`). Two generic output switches make them safe: **Skip results of 0 seconds** (`skipZero`, a skipped record that is ok and never resent) and **Safe to resend** (`resendSafe`, without it nothing retries after a read or write timeout), both in `plinkathon/outputs.py` and `config.py`. `{dropGuid}` is a stable per-result id for Subathon Manager. The dashboard asks before **Resend failed** when an output is not Safe to resend (`static/resend.js`, `static/presets.js`), and skipped results read as "skipped". The API's resend route does not ask. The scripted browser checks are `tests/checkPresets.py` and `tests/checkResend.py` (with `checkResendKit.py` and `checkResendCopy.py`). Decision 20 in `docs/decisions.md` records the rules and five open owner questions, all provisional.
 
 ## Verified
 
@@ -50,6 +52,7 @@ These need a real Windows streaming PC. Do them first.
 7. **Sound files in OBS.** File playback, per-sound volume and per-slot landing sounds in an OBS 30 browser source with "Control audio via OBS", and a raid of instant jackpots on the stream PC (confetti cap, sound gaps). Phase 2 has not run, so phase 3 claims headless Chromium (a fake audio device, so what was checked is which audio buffers start and at what gain, not what is heard) and the frozen exe only.
 8. **Bigger moments in OBS.** The big entrance, the incoming banner, ghost balls, the jackpot zoom and custom keyframes in an OBS 30 browser source (Chromium 103, so the keyframe allowlist is the thing to try), and the idle cost with ghost balls off and on in OBS, which phase 2 owns. Phase 4 claims headless Chromium and the frozen exe only. The owner also has a UAT list of looks and feel (banner, ghost faintness, zoom, copy) in the phase 4 summary.
 9. **A PC whose execution policy blocks scripts** (for example Restricted). The test PC allows local scripts (RemoteSigned), so `run.ps1` was not tried under a stricter policy. `run.bat` does not depend on it.
+10. **Timer presets against the real products.** Subathon Manager and Mix It Up were checked against their documentation (Subathon Manager's source too) and never replayed: replay both on the stream PC (Send test, then a real result). Find out whether Subathon Manager really ignores a repeated id, because if it does its preset could turn Safe to resend on and its check line becomes "replayed". Stagetimer only needs a replay if the owner buys a plan, since its API needs one. The owner's checklist is in the phase 5 summary of plan 05-05.
 
 ## First steps for Claude Code
 
@@ -69,9 +72,19 @@ Ordered. Each item lists what done looks like.
 
 ### P1, integrations
 
-* **Output presets for popular timers** that have a local or web API. Research which do, add presets with verified request shapes. Done: each preset tested against the real product or its documented API.
 * **Native Twitch EventSub intake** (optional) so a bot isn't required for subs. Keep it a plain input source: it creates `InboundEvent`s and nothing else. Done: OAuth device flow, token stored in settings as a secret, reconnects, tests with recorded payloads.
 * **YouTube memberships and Kick subs** through the same input-source shape.
+
+### From phase 5
+
+Things the phase left. None changes a result.
+
+* **Dropped connections after sending still retry.** A connection that dies after the request went out (`httpx.ReadError`, `httpx.RemoteProtocolError`) is as unclear as a timeout, but only read and write timeouts stop the retry for an output that is not Safe to resend. If a replay shows a timer applying such requests, add those exceptions to the last clause of `OutputDispatcher.attempt`.
+* **A viewer named SYSTEM.** Subathon Manager treats an external sub whose `user` is `SYSTEM` as a simulated one. The preset sends the viewer's name, so that one name would be misread. A fixed `user` in the preset is the alternative, and it loses the name.
+* **Mix It Up's full REST reference answers 404.** The check record points at the Developer API page, because the `desktopapidocs` page it links to is gone. Re-read when it returns.
+* **A "sending" badge for an output added late.** An output added or switched on after a result was sent shows "{name} sending" on that result for 12 seconds, though it never gets a record (existing behavior).
+* **The Mix It Up toast is checked by text only.** `tests/checkPresets.py` screenshots only the Stagetimer toast.
+* **Rewrite the check line when a preset is replayed.** The `check` record in `presets.py` (`how` and `checkedOn`) and the README line change together, and `tests/test_presets.py` pins the record to its fixture. Still no Python linter (see phases 3 and 4).
 
 ### From phase 4
 

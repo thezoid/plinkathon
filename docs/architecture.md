@@ -52,6 +52,14 @@ Ghost balls are an `attract` message: `maybeGhost` runs last in each tick, and w
 
 The overlay's render loop runs on demand: `redraw()` for a one-off change, `keepAnimating()` for lasting motion, both through `requestDraw()`, and `frame` reschedules itself only while something moves. Idle with ghost balls off costs no frames. The measured figures are in `docs/handoff.md` and are from headless Chromium, not OBS.
 
+## Timer presets and resend safety
+
+Presets are data. A timer preset is an entry in `presets.py` with a recorded request in `tests/fixtures/presets/` and a contract test, and nothing else in the code knows a vendor's name, so decision 6 holds. The Add output list, the preset note and the toast all read the schema, so the server is the only place a preset lives.
+
+Two generic switches on an output make the presets safe. `skipZero` and `resendSafe` both default off, so older settings files load unchanged. `deliver` is the one place for the rules because every path ends there: a dispatch, a resend and Send test. A skipped record is `ok` true with `skipped` true and zero attempts, so nothing that looks for failures (Resend failed, the failing outputs in `status`, the retry loop) treats it as one. `loadLog` keeps `skipped` after a restart. After a read or write timeout the request may already have been applied, so an output that is not `resendSafe` is not retried.
+
+The resend warning is the dashboard's job. `resendTargets` in `resend.js` mirrors `Engine.resend` over the saved settings and the failed deliveries of a result, and the confirm dialog names every output that is not Safe to resend. The server route does not ask, so a script that calls `POST /api/results/{dropId}/resend` resends at once (decision 20).
+
 ## Custom keyframes
 
 `plinkathon/keyframes.py` is the one validator (`problem(text, kind)`, pure). `config.py` runs it on save, import and start-up, so every path agrees: a refusal on save or import, a cleared field and a fade fallback on start-up. The overlay re-checks the keys and wraps `animate` in a guard as a backstop, and the dashboard asks the authenticated `POST /api/keyframes/check` as you type and only sends the preview text a check passed. See decision 19.
@@ -68,8 +76,9 @@ The overlay's render loop runs on demand: `redraw()` for a one-off change, `keep
 | `plinkathon/events.py` | `InboundEvent` (forgiving aliases), tier normalization, dedupe, gift batching, bomb suppression, `planDrops` |
 | `plinkathon/plinko.py` | Weighted slot pick, peg path for a slot, slot math, pass-through |
 | `plinkathon/engine.py` | Queue, presence state machine, launch and land, stats, logs, output dispatch, OBS notifications |
-| `plinkathon/outputs.py` | Builds and sends templated HTTP requests with retries and signatures |
-| `plinkathon/templates.py` | Result payload shape, `{placeholder}` rendering with context-aware escaping |
+| `plinkathon/outputs.py` | Builds and sends templated HTTP requests with retries and signatures. `deliver` is the one place for two rules: an output with `skipZero` sends nothing for a result of 0 seconds and returns a skipped record (`skippedRecord`), and after a read or write timeout an output that is not `resendSafe` is tried once and not retried. Connect and pool timeouts, connection errors and 5xx still retry |
+| `plinkathon/templates.py` | Result payload shape, `{placeholder}` rendering with context-aware escaping. `dropGuid` is the uuid5 of the `dropId` under a fixed namespace, so a resend carries the same id and two results never share one. It is added to the template values only, not to `{json}`, `/ws` or OBS payloads |
+| `plinkathon/presets.py` | `outputPresets`, the one list of Add output presets, as plain data: ready-filled `OutputTarget` values, and for the timer presets a `check` record (product, version, how, date, source) and two `help` lines. `config.py` hands it to the dashboard as `presets` on the `targets` schema property. No vendor code anywhere; it must not import `config.py` |
 | `plinkathon/sounds.py` | Lists `data/sounds`, gives each file a status (`ok`, `tooBig`, `notAudio`, `tooLong`, `badName`), reads clip length from the WAV and Ogg headers, and `findSound`, the one place that decides what `/sounds/{name}` serves. Holds the limits (2 MB, 15 seconds, 60 files) |
 | `plinkathon/obs.py` | Minimal obs-websocket v5 client (auth, requests, reconnect) |
 | `plinkathon/security.py` | Origin check, local trust, API token |
@@ -84,6 +93,8 @@ The overlay's render loop runs on demand: `redraw()` for a one-off change, `keep
 | `plinkathon/static/moments.js` | Overlay helpers: `sequenceOf`, `entranceMs` (mirrors the server's `entranceTotalMs`), `fillIncoming`, `customKeyframes` (allowlist and easing mapping), `sampleIncomingDrop` |
 | `plinkathon/static/keyframefield.js` | The dashboard's keyframe box: the debounced check line, the used-by and empty rules, and `keyframePreviewText`, the one gate to the preview |
 | `plinkathon/static/timeline.js` | The Animations timeline (normal and big rows) and Play big entrance |
+| `plinkathon/static/presets.js` | The dashboard's preset note under the Add output list (how the preset was checked, its help lines, an https only source link) and the toast after adding a timer preset. Text and attributes only |
+| `plinkathon/static/resend.js` | The dashboard's resend rules: `resendTargets` works out from the saved settings which outputs the server would resend to and which of those are not Safe to resend, plus the warning text and the skipped copy |
 | `plinkathon/static/slotdetail.js` | The Board tab's Show effects row under each slot: landing sound, confetti, number color |
 | `plinkathon/themes/` | Example theme files, copied to `data/themes` on first run |
 | `packaging/` | Windows zip: `build.ps1` (PyInstaller, one folder, console, no UPX), `smokeTest.ps1` (proves the zip), `checkRunScripts.ps1` (proves `run.ps1` and `run.bat` from a fresh clone), the lock file, notices. Build tools only, never an app dependency |
@@ -101,7 +112,7 @@ All JSON with a `type`. Public: no secrets, no URLs, no delivery error text.
 | `attract` | a ghost ball is due | `path`, `slotIndex`, `slotCount`, `durationMs`. No name, result or drop id |
 | `drop` | a ball launches | `drop`: result fields plus `path`, `slotCount`, `durationMs` |
 | `landed` | a result settles | `entry`, `stats` |
-| `delivery` | an output answered | `dropId`, `target`, `ok`, `status` |
+| `delivery` | an output answered, or was skipped | `dropId`, `target`, `ok`, `status`, `skipped` (boolean, true when the output skipped a 0 second result) |
 | `status` | periodically and on change | OBS state, overlay count, queue, failing outputs |
 
 Clients identify with `?role=overlay|preview|dashboard|client`. Only `overlay` counts toward "overlays open".

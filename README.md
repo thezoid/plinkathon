@@ -13,9 +13,9 @@ Streamer.bot, SAMMI, Firebot, a script   ->   Plinkathon (board on stream)   -> 
 * The widget can hide when idle and animate in (pop, slide, drop, flip and more) before the first ball falls, then leave on its own
 * Bigger moments: a big gift gets its own entrance, a longer pause and an incoming banner, idle ghost balls keep the board alive, a jackpot can zoom toward its slot, and you can paste your own custom keyframes for the entrance and exit
 * Gift bombs drop **one** ball worth the whole batch (or split into several)
-* Results go out as templated HTTP requests, with presets for Streamer.bot and plain webhooks, signed with HMAC, retried and resendable
+* Results go out as templated HTTP requests, with presets for Streamer.bot, Subathon Manager, Mix It Up, Stagetimer and plain webhooks, signed with HMAC, retried and resendable
 * Everything is configurable from a dashboard with a live preview of unsaved changes
-* Runs on your PC. No accounts, no cloud, no telemetry, no third-party requests
+* Runs on your PC. No accounts, no cloud, no telemetry, and no third-party requests unless you point an output at a cloud service, like the Stagetimer preset
 
 ## Quick start
 
@@ -93,6 +93,54 @@ Add outputs under **Send results**. Each one is an HTTP request built from a tem
 2. Make an action called `Plinko Result` that adds `%resultSeconds%` seconds to your timer.
 3. In Plinkathon, **Add output** with the **Streamer.bot action** preset.
 
+### Timer presets
+
+Pick the preset in the **Add output** list under **Send results**. A note under the list says how that preset was checked, and a message appears after you add it. Nothing here was replayed against the real product yet: each preset was read against the product's documentation, and each check line below says which version and when. If something doesn't match your copy of the product, tell us in an issue.
+
+#### Subathon Manager
+
+Plinkathon sends each result as one external sub to `http://127.0.0.1:14040/api/data/control`. Change the port in the URL if you changed it in Subathon Manager. The request carries amount 1, the exact seconds, the ball's sub count as points, the viewer, and an id that is new for every result and the same on a resend (`{dropGuid}`).
+
+* Multipliers you turned on in Subathon Manager still apply to the seconds.
+* **Skip results of 0 seconds** is on. Subathon Manager adds its default time to an external sub with 0 seconds and 0 points, so a 0x slot would otherwise add time.
+* If Subathon Manager also listens to your subs itself, turn off its own time for the events that go through Plinkathon, or the time is added twice.
+* Subathon Manager is licensed AGPL-3.0-only ([repository](https://github.com/WolfwithSword/SubathonManager)). Plinkathon only sends it HTTP requests and bundles none of its code.
+
+Checked against the Subathon Manager v2.0.5 documentation and source code on 2026-12-09. Not yet replayed against a running Subathon Manager.
+
+#### Mix It Up
+
+1. In Mix It Up, turn on the Developer API (Services, Developer API, Connect).
+2. Make a command that adds `$arg1text` seconds to your timer. `$arg2text` is the viewer.
+3. Give the command no cooldown and no cost. The preset leaves Mix It Up's requirements on, so a cooldown or a cost can stop it.
+4. While Mix It Up runs, open `http://localhost:8911/api/v2/commands` in your browser and find your command's id.
+5. In Plinkathon, **Add output** with the **Mix It Up command** preset and paste the id over `PASTE_COMMAND_ID` in the URL.
+
+Checked against the Mix It Up Developer API v2.0.0 documentation on 2026-12-09. Not yet replayed against a running Mix It Up.
+
+#### Stagetimer
+
+Stagetimer is a cloud service, and its API needs a paid plan. This is the one preset that sends results to someone else's servers: it sends only the room id and the seconds, over HTTPS, and adds them to the room's selected timer. It sends nothing about the viewer.
+
+1. In Stagetimer, copy your room id and make an API key.
+2. In Plinkathon, **Add output** with the **Stagetimer (cloud, paid plan)** preset.
+3. Paste the room id over `PASTE_ROOM_ID` in the URL, and the API key over `PASTE_API_KEY` in **Headers**. Settings exports leave the key out.
+
+Stagetimer's API allows about 100 requests a minute, so keep **One ball per gift batch** on for big gift bombs.
+
+Checked against the Stagetimer API v1 documentation on 2026-12-09. Not replayed: its API needs a paid plan.
+
+#### Other timers
+
+SAMMI, Marathon-Timer, Streamlabs, tawmae and other timers have no preset because we found no documented API. They are listed as "no documented API found", not "no API": if yours has one, use a **Webhook** or a **Simple GET link** output, or let Streamer.bot drive it (see above).
+
+#### Resends and retries
+
+* **Skip results of 0 seconds** sends nothing to that output when a ball settles on 0 seconds, and the result list shows it as skipped. It is on in the three timer presets and off everywhere else.
+* **Safe to resend** says the receiver ignores a repeated request, so sending the same result twice can't add the time twice. It is off in every preset, because none of them has been replayed to prove it.
+* When a request gets no answer in time, the timer may already have added the time. An output that is not **Safe to resend** is therefore not retried after no answer in time. Refused connections and server errors are still retried.
+* **Resend failed** in the dashboard asks first when an output that would be resent is not **Safe to resend**, and names the outputs. The resend API, `POST /api/results/{dropId}/resend`, resends without asking.
+
 ### Template variables
 
 Write `{name}` anywhere in the URL, headers or body. Inside a JSON body, text is escaped for you: write `"{user}"` with quotes and `{resultSeconds}` without.
@@ -106,6 +154,7 @@ Write `{name}` anywhere in the URL, headers or body. Inside a JSON body, text is
 | `{user}` `{count}` `{tier}` `{type}` `{label}` | Who, how many, which slot |
 | `{result}` `{bonus}` | Formatted like `2:30` |
 | `{jackpot}` `{dropId}` `{eventId}` `{timestamp}` | Extras |
+| `{dropGuid}` | Unique id for this ball, as a GUID. A resend of the same result carries the same one |
 | `{json}` | Everything as one JSON object |
 
 Use `{resultSeconds}` if your timer adds nothing on its own, or `{bonusSeconds}` if it already adds base time per sub and only needs the board's bonus.
@@ -220,7 +269,7 @@ The folder holds:
 * Settings exports leave out your token, signing secret, OBS password and output header values. Output URLs and bodies are included and may hold keys, so read an export before you share it
 * The WebSocket stream is read only and carries no secrets or delivery errors
 * Files in `data/sounds` can be fetched by name at `/sounds/<name>` without the token, so OBS can play them, like theme files. Only plain-named WAV and Ogg files that pass the size and length limits are served. The list of files (`/api/sounds`) needs the token from other machines
-* Outgoing requests can be HMAC signed. Fonts are bundled and nothing calls out to third parties
+* Outgoing requests can be HMAC signed. Fonts are bundled and nothing calls out to third parties, except an output you point at a cloud service. The Stagetimer preset sends the room id and the seconds of each result to Stagetimer's servers
 
 Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 
@@ -233,7 +282,7 @@ Interactive docs at <http://127.0.0.1:8777/docs>.
 | POST | `/api/events` | yes | Send one event or a list |
 | GET | `/api/hook` | always | The same as a GET, for fetch-URL tools |
 | GET | `/api/results` | yes | Recent results with delivery status |
-| POST | `/api/results/{dropId}/resend` | yes | Resend failed deliveries |
+| POST | `/api/results/{dropId}/resend` | yes | Resend failed deliveries (the dashboard asks first, the API does not) |
 | POST | `/api/outputs/test` | yes | Send a sample result to an output |
 | POST | `/api/keyframes/check` | yes | Check custom keyframes without saving |
 | POST | `/api/widget/peek?seconds=10` | yes | Bring the widget on screen |
@@ -259,7 +308,7 @@ powershell -File packaging\smokeTest.ps1 -Build
 powershell -File packaging\checkRunScripts.ps1
 ```
 
-* `smokeTest.ps1 -Build` builds the Windows zip, unpacks it, starts the exe with Python off `PATH` and checks pages, a sound file served from the data folder, the new scripts and the keyframe check, data folder, second copy, token rule, license and notices
+* `smokeTest.ps1 -Build` builds the Windows zip, unpacks it, starts the exe with Python off `PATH` and checks pages, a sound file served from the data folder, the new scripts, the keyframe check, the timer presets, data folder, second copy, token rule, license and notices
 * `checkRunScripts.ps1` clones HEAD twice and starts `run.ps1` and `run.bat` from another folder. Run it in `powershell` and in `pwsh`, it checks the shell it runs in
 
 Architecture, decisions and the roadmap are in [docs/](docs/). Contributions welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).

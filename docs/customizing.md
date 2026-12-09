@@ -87,7 +87,9 @@ To change the limits, edit the constants at the top of `plinkathon/sounds.py` an
 | You want | Edit |
 | :-- | :-- |
 | A new setting | Add a `Field` to the right model in `plinkathon/config.py`. It appears in the dashboard. Use `json_schema_extra=widget("color")` etc. for special inputs and `labels(...)` for dropdown names. The `secret` hint masks the field and keeps it out of exports and defaults, with no other list to update |
-| A new output preset | `outputPresets` in `plinkathon/static/dashboard.js` |
+| A new output preset | `outputPresets` in `plinkathon/presets.py`, with a recorded request in `tests/fixtures/presets/` and a contract test in `tests/test_presets.py`. A timer preset also carries a `check` record that says how and when it was checked |
+| The skip and timeout rules for outputs | `deliver` and `attempt` in `plinkathon/outputs.py`; the switches are `skipZero` and `resendSafe` on `OutputTarget` in `plinkathon/config.py` |
+| The resend warning and the skipped copy | `plinkathon/static/resend.js` (`resendTargets`, `resendText`, `skippedCopy`) |
 | A new slot preset or starting look | `slotPresets`, `themePresets` in `dashboard.js` |
 | A new template variable | `templateValues` and `templateVariables` in `plinkathon/templates.py` |
 | A new entrance or exit effect | add the name to `effectNames` in `config.py` and its keyframes to `frames()` in `overlay.js` |
