@@ -104,7 +104,27 @@ Plans:
   2. With ghost balls on, a ball rolls at the chosen interval while the widget is shown and idle, with no name tag, sound or output; results, outputs and auto-hide are unchanged, and idle cost stays near zero (measured the same way as Phase 2, in OBS if it is installed, otherwise in a browser, and the record says which)
   3. With jackpot zoom on, a jackpot briefly zooms toward the winning slot and returns, and with reduced motion on there is no zoom
   4. A streamer can paste custom entrance or exit keyframes, preview them in the dashboard, and gets a plain message for invalid ones (bad JSON, `url(`, unsupported property); a hand-edited or imported settings file with bad keyframes cannot leave the board invisible, because it falls back and still appears
-**Plans**: TBD
+**Plans:** 7 plans
+
+Plans:
+**Wave 1**
+- [ ] 04-01-PLAN.md: Custom keyframe fields, one validator on every load path, the disk fallback and the check route (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 04-02-PLAN.md: The server picks big moments, waits for the big entrance and pause, and sends the moment message (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 04-03-PLAN.md: The overlay plays the big entrance, the incoming banner and guarded custom keyframes (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 04-04-PLAN.md: Server-sent ghost balls, a self-stopping render loop and the idle cost record (wave 4)
+- [ ] 04-05-PLAN.md: Dashboard keyframe check line, preview gate, big moment timeline and Play big entrance (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 04-06-PLAN.md: Jackpot zoom on a wrapper around the canvas, gated by Reduce motion (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 04-07-PLAN.md: Frozen exe check, docs, decisions 18 and 19, and the phase gate (wave 6)
 **UI hint**: yes
 
 ### Phase 5: Timer presets
