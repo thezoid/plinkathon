@@ -4,15 +4,15 @@ milestone: v1.0
 current_phase: 01
 current_phase_name: Foundations and Windows download
 status: verifying
-stopped_at: Completed 05-04-PLAN.md
-last_updated: "2026-12-09T16:07:45.744Z"
+stopped_at: Completed 05-05-PLAN.md
+last_updated: "2026-12-09T16:30:47.448Z"
 last_activity: "2026-12-08: Phase 01 execution started"
-state_head: 077d40e6f6554f69d935904b9ca483eceb7d6d97
+state_head: ece058ab0cea423bd79e16e5370b76310f7afa37
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 24
-  completed_plans: 23
+  completed_plans: 24
 last_activity_desc: Phase 01 execution started
 ---
 
@@ -79,6 +79,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 5 P02 | 25min | 2 tasks | 6 files |
 | Phase 05 P03 | 25min | 2 tasks | 5 files |
 | Phase 05 P04 | 35min | 2 tasks | 7 files |
+| Phase 05 P05 | 55min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -117,6 +118,7 @@ Recent decisions affecting current work:
 - [Phase 5]: 05-02: only read and write timeouts stop the retry; skipZero and resendSafe default off
 - [Phase 05]: Add output pushes preset.target only, so check info and help never reach the draft or saved settings
 - [Phase 05]: Resend warning decided from saved settings; confirmAction clears returnValue before showModal
+- [Phase 05]: Decision 20: timer presets are schema data with skipZero and resendSafe switches and a dashboard-only resend warning (provisional, five owner questions)
 
 ### Pending Todos
 
@@ -159,6 +161,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T16:07:44.124Z
-Stopped at: Completed 05-04-PLAN.md
+Last session: 2026-12-09T16:30:45.961Z
+Stopped at: Completed 05-05-PLAN.md
 Resume file: None
