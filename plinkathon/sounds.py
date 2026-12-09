@@ -29,6 +29,7 @@ maxClipSeconds = 15
 
 headBytes = 4096
 tailBytes = 65536
+maxWavChunks = 64
 
 
 def hasSoundExtension(name: str) -> bool:
@@ -44,15 +45,23 @@ def soundEntries(folder: Path) -> list[os.DirEntry]:
     return sorted(entries, key=lambda e: e.name.lower())
 
 
-def wavSeconds(head: bytes, fileSize: int) -> float | None:
-    """Length from the RIFF chunks. None for no WAVE header, no data chunk or a zero byte rate."""
+def wavSeconds(stream, fileSize: int) -> float | None:
+    """Length from the RIFF chunks, walked through the open file. None for no WAVE header,
+    no data chunk within maxWavChunks chunks, or a zero byte rate."""
+    stream.seek(0)
+    head = stream.read(12)
     if head[:4] != b"RIFF" or head[8:12] != b"WAVE":
         return None
     pos, byteRate = 12, 0
-    while pos + 8 <= len(head):
-        kind, size = head[pos : pos + 4], struct.unpack("<I", head[pos + 4 : pos + 8])[0]
-        if kind == b"fmt " and size >= 16 and pos + 20 <= len(head):
-            byteRate = struct.unpack("<I", head[pos + 16 : pos + 20])[0]
+    for _ in range(maxWavChunks):
+        stream.seek(pos)
+        header = stream.read(8)
+        if len(header) < 8:
+            return None
+        kind, size = header[:4], struct.unpack("<I", header[4:8])[0]
+        if kind == b"fmt " and size >= 16:
+            fmt = stream.read(16)
+            byteRate = struct.unpack("<I", fmt[8:12])[0] if len(fmt) == 16 else 0
         if kind == b"data":
             # a streaming writer leaves the size at 0xFFFFFFFF, so the file size caps it
             return min(size, fileSize - pos - 8) / byteRate if byteRate else None
@@ -79,16 +88,17 @@ def oggSeconds(head: bytes, tail: bytes) -> float | None:
 
 
 def clipSeconds(path: str | os.PathLike, size: int) -> float | None:
-    """Reads the first and last bytes once and returns seconds, or None when it is not WAV or Ogg audio."""
+    """Seconds, or None when it is not WAV or Ogg audio. A WAV is walked chunk by chunk
+    (a metadata chunk can run to many KB before the data); an Ogg reads its first and last bytes."""
     try:
         with open(path, "rb") as stream:
             head = stream.read(headBytes)
+            if head[:4] == b"RIFF":
+                return wavSeconds(stream, size)
             stream.seek(max(0, size - tailBytes))
             tail = stream.read(tailBytes)
     except OSError:
         return None
-    if head[:4] == b"RIFF":
-        return wavSeconds(head, size)
     return oggSeconds(head, tail)
 
 

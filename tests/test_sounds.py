@@ -131,6 +131,18 @@ def testZeroByteRateWavIsNotAudio(client):
     assert statuses(client) == {"zero.wav": "notAudio"}
 
 
+def testWavWithLargeMetadataChunkBeforeDataIsOk(client):
+    source = writeWav(client.engine.soundsDir / "plain.wav").read_bytes()
+    riffAndFmt, audio = source[:36], source[36:]
+    padding = b"LIST" + (6000).to_bytes(4, "little") + b"\x00" * 6000
+    body = riffAndFmt[8:] + padding + audio
+    writeBytes(client.engine.soundsDir / "padded.wav", b"RIFF" + len(body).to_bytes(4, "little") + body)
+    assert statuses(client) == {"padded.wav": "ok", "plain.wav": "ok"}
+    assert client.get("/sounds/padded.wav").status_code == 200
+    writeBytes(client.engine.soundsDir / "nodata.wav", b"RIFF" + (4).to_bytes(4, "little") + b"WAVE")
+    assert statuses(client)["nodata.wav"] == "notAudio"
+
+
 def testListingNeedsTokenAndCarriesLimits(client):
     writeWav(client.engine.soundsDir / "tick.wav")
     assert client.get("/api/sounds").status_code == 401
