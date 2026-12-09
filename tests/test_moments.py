@@ -112,6 +112,20 @@ def testBigGiftOpensTheBigEntranceAndTheBallWaitsForAllOfIt(tmp_path):
     assert engine.presence == "shown"
 
 
+def testBigGiftBehindANormalBallKeepsTheNormalEntranceAndIsAnnouncedWhenItIsNext(tmp_path):
+    engine, clock = bigEngine(tmp_path, **quick)
+    engine.handleEvent(InboundEvent(type="sub", user="ahead"))
+    gift(engine, 10)
+    runTicks(engine, clock, 100)
+    assert widgetMessages(engine)[-1] == {"type": "widget", "state": "enter", "sequence": "normal"}
+    assert engine.holds == {}
+    until = engine.presenceUntil
+    runTicks(engine, clock, until - clock.now + 2000)
+    assert timesOf(engine, "drop")[0] == until
+    assert timesOf(engine, "moment") == [until]  # announced when the big ball reaches the front, not at the end of an entrance meant for it
+    assert timesOf(engine, "drop")[1] == until + 1500
+
+
 def testSmallerGiftGetsTheNormalSequenceAndWait(tmp_path):
     engine, clock = bigEngine(tmp_path)
     gift(engine, 9)

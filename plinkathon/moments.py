@@ -16,14 +16,6 @@ def isBigUnit(unit: dict, threshold: int) -> bool:
     return threshold > 0 and unit["type"] != "custom" and unit["count"] >= threshold
 
 
-def firstBigDrop(queue: list[dict]) -> dict | None:
-    """The first queued drop marked big. A queue.json written before big moments has no key, so it reads as normal."""
-    for drop in queue:
-        if drop["state"] == "queued" and drop.get("big"):
-            return drop
-    return None
-
-
 def nextQueued(queue: list[dict]) -> dict | None:
     """The drop the launcher would send next."""
     for drop in queue:

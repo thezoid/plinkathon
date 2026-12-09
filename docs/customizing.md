@@ -92,7 +92,7 @@ To change the limits, edit the constants at the top of `plinkathon/sounds.py` an
 | A new template variable | `templateValues` and `templateVariables` in `plinkathon/templates.py` |
 | A new entrance or exit effect | add the name to `effectNames` in `config.py` and its keyframes to `frames()` in `overlay.js` |
 | How the entrance and big entrance are chosen | `AnimationSettings.sequence(name)` and `entranceTotalMs(name)` in `plinkathon/config.py`. The server's waits and the overlay's animation both read it |
-| Which events count as big, the hold and the moment message, ghost ball rules | `plinkathon/moments.py` (`isBigUnit`, `firstBigDrop`, `momentMessage`, `attractMessage`, `ghostDue`, `ghostFitsBeforeHide`) |
+| Which events count as big, the hold and the moment message, ghost ball rules | `plinkathon/moments.py` (`isBigUnit`, `momentMessage`, `attractMessage`, `ghostDue`, `ghostFitsBeforeHide`) |
 | What custom keyframes may contain | `plinkathon/keyframes.py` (`problem(text, kind)` and the caps tables at the top) |
 | Overlay helpers for the sequence, the banner text and custom frames | `plinkathon/static/moments.js` (`sequenceOf`, `entranceMs`, `fillIncoming`, `customKeyframes`) |
 | The dashboard's keyframe check line and what the preview may play | `plinkathon/static/keyframefield.js` |

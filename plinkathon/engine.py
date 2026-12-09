@@ -22,7 +22,7 @@ from fastapi import WebSocket
 from . import paths
 from .config import OutputTarget, Settings, SettingsStore, atomicWriteJson
 from .events import EventIntake, InboundEvent, planDrops
-from .moments import attractMessage, firstBigDrop, ghostDue, isBigUnit, momentMessage, nextQueued
+from .moments import attractMessage, ghostDue, isBigUnit, momentMessage, nextQueued
 from .obs import ObsClient
 from .outputs import OutputDispatcher
 from .plinko import passThrough, rollDrop
@@ -232,10 +232,11 @@ class Engine:
             return
         wanted = self.wantsVisible(now)
         if self.presence in ("hidden", "exiting") and wanted:
-            name = "big" if firstBigDrop(self.queue) else "normal"
+            head = nextQueued(self.queue)  # only a big ball that falls next gets the big entrance; one behind a normal ball is held when it gets to the front
+            bigDrop = head if head and head.get("big") else None
+            name = "big" if bigDrop else "normal"
             self.presenceSequence = name
             self.setPresence("entering", now, anim.entranceTotalMs(name), name)
-            bigDrop = firstBigDrop(self.queue) if name == "big" else None
             if bigDrop:  # the pause sits inside the big entrance's own time, so it is not added twice
                 self.startHold(bigDrop, self.presenceUntil - anim.bigBeatMs, self.presenceUntil)
         elif self.presence == "entering" and now >= self.presenceUntil:

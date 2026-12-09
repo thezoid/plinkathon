@@ -75,7 +75,7 @@ The overlay's render loop runs on demand: `redraw()` for a one-off change, `keep
 | `plinkathon/security.py` | Origin check, local trust, API token |
 | `plinkathon/app.py` | HTTP routes and `/ws` |
 | `plinkathon/keyframes.py` | The one pure validator for custom entrance and exit keyframes: allowlist, caps, plain messages. Called by `config.py` on every load path and by `POST /api/keyframes/check` |
-| `plinkathon/moments.py` | Pure helpers for big moments and ghost balls: `isBigUnit`, `firstBigDrop`, `nextQueued`, `momentMessage`, `attractMessage`, `ghostDue`, `ghostFitsBeforeHide`. Engine state and calls stay in `engine.py` |
+| `plinkathon/moments.py` | Pure helpers for big moments and ghost balls: `isBigUnit`, `nextQueued`, `momentMessage`, `attractMessage`, `ghostDue`, `ghostFitsBeforeHide`. Engine state and calls stay in `engine.py` |
 | `plinkathon/static/overlay.*` | Canvas board, effects, sound, presence animations, live preview hook |
 | `plinkathon/static/dashboard.*` | Schema-driven settings, outputs editor, results with delivery status, preview |
 | `plinkathon/static/sound.js` | `soundFiles`: fetch, check, decode, cache and play sound files from `/sounds/{name}`, and the page's one `AudioContext`. Shared by the overlay and the dashboard's Play sound. Applies the 15 second limit again after decoding |
