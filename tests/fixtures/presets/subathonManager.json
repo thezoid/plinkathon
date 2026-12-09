@@ -1,6 +1,6 @@
 {
   "preset": "subathonManager",
-  "source": "https://subathonmanager-docs.pages.dev/latest/Development/ (ExternalSub section) and the SubathonManager v2.0.5 source (ExternalEventService.cs, EventService.cs, WebServer.cs)",
+  "source": "https://subathonmanager-docs.pages.dev/latest/Development/ (the external sub section) and the SubathonManager v2.0.5 source (ExternalEventService.cs, EventService.cs, WebServer.cs)",
   "version": "v2.0.5",
   "checkedOn": "2026-12-09",
   "how": "documentation and source",
