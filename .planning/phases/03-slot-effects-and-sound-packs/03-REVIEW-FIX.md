@@ -151,3 +151,52 @@ Run in the main checkout, not a worktree, so the numbers are reproducible from t
 _Fixed: 2026-12-09_
 _Fixer: gsd-code-fixer_
 _Iteration: 3_
+
+## UI fixes
+
+**Fixed at:** 2026-12-09
+**Source review:** .planning/phases/03-slot-effects-and-sound-packs/03-UI-REVIEW.md (Top 3 Priority Fixes, all WARNING)
+
+**Summary:**
+- Findings in scope: 3
+- Fixed: 3
+- Skipped: 0
+- Status: all_fixed
+
+Ran in the main checkout on `gsd/phase-03-slot-effects-and-sound-packs` (no worktree, per the caller). Nothing pushed, no branch switch. No `overlay.*` rule was touched.
+
+### Fixed Issues
+
+#### UI-1: Detail row hides its fields at 560px
+
+**Files modified:** `plinkathon/static/dashboard.css`
+**Commit:** ce1441b
+**Applied fix:** The table has a 760px minimum width inside an `overflow-x: auto` wrapper, so the full-width detail cell was wider than the visible area at 560px. The wrapper that holds `.slotTable` is now a size container (`div:has(> .slotTable)`), and `.slotDetailBox` is `position: sticky; left: 0` with `width: min(100%, calc(100cqw - 16px))`. The box stays as wide as the visible wrapper, so its grid drops to one column when narrow and the Landing sound input, Play sound, Confetti and Number color controls are all on screen without sideways scrolling. At 1280px the box is the same width as before. Checked by looking at the before and after `boardSlots560.png` and `boardSlots1280.png` screenshots from `tests/checkSlotTable.py`. The dashboard is not bound to the OBS browser, so `:has()` and container units are allowed there.
+
+#### UI-2: Disabled Play sound and Use slot color are barely readable
+
+**Files modified:** `plinkathon/static/dashboard.css`
+**Commit:** 351cb04
+**Applied fix:** One rule, `.soundControl button:disabled, .slotDetailBox button:disabled { opacity: 0.65; }`, raises the disabled opacity from the global 0.45 for these two groups only. No new colors or tokens. Checked by eye on the 1280px screenshot: both disabled buttons read as present and clearly off.
+
+#### UI-3: Not-audio status copy drifts from the spec
+
+**Files modified:** `plinkathon/static/soundfield.js`, `tests/checkSoundsDashboard.py`
+**Commit:** 01481d3
+**Applied fix:** `soundCopy.notAudio` now reads "Not a WAV or Ogg file, so the built-in sound plays. Export it again as .wav or .ogg.", matching 03-UI-SPEC.md. The expected string in `tests/checkSoundsDashboard.py` was updated. The README and `docs/customizing.md` still say Ogg means Vorbis or Opus, which stays true as a statement of what is supported; only the status string went back to the contract wording. This reverses the copy part of iteration 1 IN-03 on purpose, because the approved spec wins over the reviewer's suggestion.
+
+### Skipped Issues
+
+None.
+
+### Verification
+
+Run in the main checkout, not a worktree, so the numbers are reproducible from the tree.
+
+* `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider`: 199 passed, 2 skipped.
+* `python tests/checkSlotTable.py` and `python tests/checkSoundsDashboard.py` (system Python, Playwright): all checks passed, run after each fix and once more at the end.
+* `powershell -NoProfile -File packaging/smokeTest.ps1 -Build` in Windows PowerShell 5.1 from a clean tree at `01481d3`: 43 ok, no FAIL, `smoke ok: plinkathon-v0.2.0-windows.zip, commit 01481d3`. Recorded in `docs/handoff.md` (commit c50f0a9).
+* No em dashes in the changed files.
+
+_Fixed: 2026-12-09_
+_Fixer: gsd-code-fixer_
