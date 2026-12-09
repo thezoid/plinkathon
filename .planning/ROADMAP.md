@@ -72,7 +72,27 @@ Plans:
   3. A missing, corrupt, oversized or oddly named file (for example `NUL.wav`) leaves the board playing the synthesized sound with no error on stream, and a 0.2.0 `settings.json` still loads unchanged
   4. In the slot table, an expandable row per slot lets the streamer pick a landing sound, set confetti to auto, on or off, and pick a floating number color; the next ball landing in that slot uses them, and a flood of instant results does not stack sounds
   5. The frozen exe serves a sound from its data folder and the overlay makes no third-party requests; playback inside real OBS is recorded by Phase 2 if it has run, otherwise this phase is checked in headless Chromium and the frozen exe only, and says so
-**Plans**: TBD
+**Plans:** 7 plans
+
+Plans:
+**Wave 1**
+- [ ] 03-01-PLAN.md: Sound files in data/sounds are served safely and listed with a status (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 03-02-PLAN.md: Settings fields for sound files, volumes and per-slot effects, 0.2.0 settings still load (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 03-03-PLAN.md: The overlay plays chosen files at their volumes and falls back quietly (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 03-04-PLAN.md: Each slot's landing sound, confetti and number color in the overlay, flood caps (wave 4)
+- [ ] 03-05-PLAN.md: Look tab sound fields with file list, status line and Play sound (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 03-06-PLAN.md: Slot table detail row for per-slot effects (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 03-07-PLAN.md: Frozen exe serves sounds, docs, and the phase gate (wave 6)
 **UI hint**: yes
 
 ### Phase 4: Bigger moments
