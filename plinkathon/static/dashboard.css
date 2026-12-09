@@ -180,7 +180,7 @@ input[type="range"] { padding: 0; accent-color: var(--candy); }
 
 /* slot table */
 
-.slotTable { width: 100%; border-collapse: collapse; }
+.slotTable { width: 100%; min-width: 760px; border-collapse: collapse; }
 .slotTable th { text-align: left; font-size: 13px; color: var(--muted); font-weight: 400; padding: 0 6px 6px; }
 .slotTable td { padding: 4px 6px; vertical-align: middle; }
 .slotTable td.odds { color: var(--muted); font-size: 14px; white-space: nowrap; width: 70px; }
@@ -195,6 +195,8 @@ input[type="range"] { padding: 0; accent-color: var(--candy); }
 .slotTable .slotDetail td { padding: 8px 8px 16px; }
 .slotDetailBox { background: var(--plum); border-radius: 12px; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px 24px; }
 .slotDetailBox select { max-width: none; }
+.slotDetailBox .inline button { flex: none; white-space: nowrap; }
+.slotDetailBox .inline input:not([type="color"]) { min-width: 0; }
 .slotDetailBox .hint { grid-column: 1 / -1; margin: 0; }
 .slotTools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
 .slotTools select { width: auto; }
