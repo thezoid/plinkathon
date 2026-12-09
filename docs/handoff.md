@@ -82,7 +82,7 @@ Ordered. Each item lists what done looks like.
 
 Things the phase left. None changes a result.
 
-* **Dropped connections after sending still retry.** A connection that dies after the request went out (`httpx.ReadError`, `httpx.RemoteProtocolError`) is as unclear as a timeout, but only read and write timeouts stop the retry for an output that is not Safe to resend. If a replay shows a timer applying such requests, add those exceptions to the last clause of `OutputDispatcher.attempt`.
+* **A gateway 5xx can still add the time twice.** A reset or dropped connection after sending is no longer retried for an output that is not Safe to resend, but a 502 or 504 from a gateway in front of a timer (Stagetimer is the cloud preset) still is, as decision 20 states. If a replay shows a timer applying a request it answered with 5xx, make `retryable` in `OutputDispatcher.attempt` depend on `resendSafe`.
 * **A viewer named SYSTEM.** Subathon Manager treats an external sub whose `user` is `SYSTEM` as a simulated one. The preset sends the viewer's name, so that one name would be misread. A fixed `user` in the preset is the alternative, and it loses the name.
 * **Mix It Up's full REST reference answers 404.** The check record points at the Developer API page, because the `desktopapidocs` page it links to is gone. Re-read when it returns.
 * **A "sending" badge for an output added late.** An output added or switched on after a result was sent shows "{name} sending" on that result for 12 seconds, though it never gets a record (existing behavior).

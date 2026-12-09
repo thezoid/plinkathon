@@ -164,6 +164,21 @@ def testTimeoutAfterTheRequestWentOutIsNotRetriedByDefault(raises):
     assert (record["ok"], record["attempts"], record["error"]) == (False, 1, notRetried)
 
 
+@pytest.mark.parametrize("raises", [httpx.ReadError, httpx.WriteError, httpx.RemoteProtocolError])
+def testDroppedConnectionAfterSendingIsNotRetriedByDefault(raises):
+    handler = Counter(raises)
+    record = deliverThrough(handler, targetWith(retries=2))
+    assert handler.calls == 1
+    assert (record["ok"], record["attempts"]) == (False, 1)
+    assert record["error"] == "slow" + notRetried[len("no answer within 3000 ms"):]
+
+
+def testDroppedConnectionIsRetriedWhenSafeToResend():
+    handler = Counter(httpx.RemoteProtocolError)
+    record = deliverThrough(handler, targetWith(retries=1, resendSafe=True))
+    assert (handler.calls, record["attempts"], record["error"]) == (2, 2, "slow")
+
+
 def testTimeoutIsRetriedWhenSafeToResend():
     handler = Counter(httpx.ReadTimeout)
     record = deliverThrough(handler, targetWith(retries=1, resendSafe=True))

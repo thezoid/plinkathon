@@ -88,7 +88,12 @@ class OutputDispatcher:
         return {"ok": False, "status": status, "error": error, "attempts": attempts, "ms": int((time.time() - started) * 1000)}
 
     async def attempt(self, target: OutputTarget, request: dict) -> dict:
-        """One try. `final` means retrying cannot help or could add the time twice."""
+        """One try. `final` means retrying cannot help or could add the time twice.
+
+        A refused connection and a connect or pool timeout never sent anything. Any other transport failure (a timeout
+        waiting for an answer, a reset, a dropped connection) may have reached the timer. An HTTP status is retried per
+        the rules below, as decided in docs/decisions.md item 20.
+        """
         try:
             resp = await self.client.request(
                 request["method"], request["url"], headers=request["headers"],
@@ -99,8 +104,11 @@ class OutputDispatcher:
         except httpx.TimeoutException:
             # The request went out and nothing came back: the timer may have applied it.
             return {"ok": False, "error": timeoutText(target) + ("" if target.resendSafe else notRetriedText), "final": not target.resendSafe}
+        except httpx.ConnectError as err:
+            return {"ok": False, "error": describeHttpError(err), "final": False}  # never connected, so nothing was applied
         except httpx.HTTPError as err:
-            return {"ok": False, "error": describeHttpError(err), "final": False}
+            # A dropped connection or a reset after sending: the timer may have applied the request.
+            return {"ok": False, "error": describeHttpError(err) + ("" if target.resendSafe else notRetriedText), "final": not target.resendSafe}
         if resp.status_code < 400:
             return {"ok": True, "status": resp.status_code}
         retryable = resp.status_code >= 500 or resp.status_code == 429  # a 4xx won't fix itself on retry
