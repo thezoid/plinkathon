@@ -70,6 +70,7 @@ def startServer(dataDir, port, logFile):
             return process
         except OSError:
             time.sleep(0.2)
+    stopServer(process)
     raise SystemExit("server did not answer /api/health in 20 seconds")
 
 
