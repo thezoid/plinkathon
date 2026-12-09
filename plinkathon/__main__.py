@@ -35,9 +35,21 @@ def claimPort(host: str, port: int) -> tuple[socket.socket | None, str | None]:
         )
 
 
+def portFromEnvironment() -> int | None:
+    """The PLINKATHON_PORT value as a usable port, or None when it is not a number from 1 to 65535."""
+    try:
+        port = int(os.environ.get("PLINKATHON_PORT", "8777"))
+    except ValueError:
+        return None
+    return port if 1 <= port <= 65535 else None
+
+
 def serve() -> None:
     host = os.environ.get("PLINKATHON_HOST", "127.0.0.1")
-    port = int(os.environ.get("PLINKATHON_PORT", "8777"))
+    port = portFromEnvironment()
+    if port is None:
+        print("[plinkathon] PLINKATHON_PORT must be a number from 1 to 65535.")
+        raise SystemExit(1)
     print(f"[plinkathon] dashboard: http://127.0.0.1:{port}/dashboard   overlay: http://127.0.0.1:{port}/overlay")
     folder, reason = paths.dataDirWithReason()
     print(f"[plinkathon] data folder: {folder} (from {reason})")

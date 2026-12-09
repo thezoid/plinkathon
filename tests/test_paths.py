@@ -157,6 +157,17 @@ def testSecondCopyStopsBeforeTouchingTheFirstCopysFiles(startServer, tmp_path):
     assert f"Port {port} is already in use" in second.stdout
 
 
+@pytest.mark.parametrize("value", ["70000", "0", "-1", "abc", ""])
+def testBadPortSettingGetsTheFriendlyMessage(monkeypatch, tmp_path, capsys, value):
+    monkeypatch.setenv("PLINKATHON_DATA", str(tmp_path / "data"))
+    monkeypatch.setenv("PLINKATHON_PORT", value)
+    with pytest.raises(SystemExit) as stopped:
+        main()
+    assert stopped.value.code == 1
+    assert "PLINKATHON_PORT must be a number from 1 to 65535" in capsys.readouterr().out
+    assert not (tmp_path / "data").exists()
+
+
 def testTwoCopiesStartedTogetherRunStartupOnce(tmp_path):
     marker = tmp_path / "startups.txt"
     wrapper = tmp_path / "countedStart.py"
