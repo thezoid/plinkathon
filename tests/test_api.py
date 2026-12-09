@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import json
+import threading
 import time
 
 
@@ -161,3 +162,53 @@ def testKeyframeCheckNeedsTheTokenAndASameSiteOrigin(client):
     body = {"kind": "enter", "text": keyframeFine}
     assert client.post("/api/keyframes/check", json=body).status_code == 401
     assert checkKeyframes(client, body, Origin="https://evil.example").status_code == 403
+
+
+def readUntilDrop(ws, seconds=10.0):
+    """Collect /ws messages until the first drop. A thread with a limit, so a missing message fails instead of hanging."""
+    seen = []
+
+    def pump():
+        while True:
+            seen.append(ws.receive_json())
+            if seen[-1]["type"] == "drop":
+                return
+
+    reader = threading.Thread(target=pump, daemon=True)
+    reader.start()
+    reader.join(seconds)
+    assert not reader.is_alive(), f"no drop within {seconds} s, saw {[m['type'] for m in seen]}"
+    return [m for m in seen if m["type"] in ("widget", "moment", "drop")]
+
+
+def hideWidgetWithShortBigMoments(client):
+    animation = {"autoHide": True, "bigEventAt": 5, "bigEnterDurationMs": 100, "bigBeatMs": 200, "staggerMs": 0, "enterDurationMs": 100, "beatMs": 100}
+    resp = client.put("/api/settings", headers=client.authHeaders, json={"animation": animation, "board": {"dropDurationMs": 800, "dropSpacingMs": 0}})
+    assert resp.status_code == 200, resp.text
+    client.engine.presence = "hidden"
+
+
+def testBigGiftSendsEnterBigThenOneMomentThenTheDrop(client):
+    hideWidgetWithShortBigMoments(client)
+    with client.websocket_connect("/ws?role=dashboard") as ws:
+        assert ws.receive_json()["type"] == "hello"
+        client.post("/api/events", headers=client.authHeaders, json={"type": "gift", "user": "bomber", "count": 5})
+        seen = readUntilDrop(ws)
+    assert [m["type"] for m in seen] == ["widget", "moment", "drop"]
+    assert seen[0] == {"type": "widget", "state": "enter", "sequence": "big"}
+    moment = seen[1]
+    assert set(moment["drop"]) == {"dropId", "user", "type", "tier", "count"}
+    assert moment["drop"]["user"] == "bomber" and moment["drop"]["count"] == 5
+    assert moment["drop"]["dropId"] == seen[2]["drop"]["dropId"]
+    text = json.dumps(moment)
+    assert "deliveries" not in text and "url" not in text and "headers" not in text
+
+
+def testNormalSubSendsEnterNormalAndNoMoment(client):
+    hideWidgetWithShortBigMoments(client)
+    with client.websocket_connect("/ws?role=dashboard") as ws:
+        assert ws.receive_json()["type"] == "hello"
+        client.post("/api/events", headers=client.authHeaders, json={"type": "sub", "user": "small"})
+        seen = readUntilDrop(ws)
+    assert [m["type"] for m in seen] == ["widget", "drop"]
+    assert seen[0] == {"type": "widget", "state": "enter", "sequence": "normal"}

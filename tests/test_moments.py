@@ -236,3 +236,106 @@ def testHoldsForBallsNoLongerQueuedAreDropped(tmp_path):
     engine.queue = []
     runTicks(engine, clock, 100)
     assert engine.holds == {}
+
+
+# what stays normal
+
+def momentsSent(engine):
+    return [m for m in engine.sent if m["type"] == "moment"]
+
+
+def testBoardOffAndFullQueueSettleInstantlyWithNoMoment(tmp_path):
+    engine, clock = bigEngine(tmp_path)
+    engine.settings.board.enabled = False
+    gift(engine, 50)
+    assert engine.queue == [] and engine.recent[0]["instant"] is True
+    engine.settings.board.enabled = True
+    engine.settings.board.maxQueuedBalls = 0
+    gift(engine, 50, user="b")
+    assert engine.queue == [] and engine.recent[0]["instant"] is True
+    runTicks(engine, clock, 3000)
+    assert momentsSent(engine) == []
+    assert all(m.get("sequence") != "big" for m in widgetMessages(engine))
+
+
+def testCustomEventNeverCountsAsBig(tmp_path):
+    engine, clock = bigEngine(tmp_path, threshold=10)
+    engine.settings.events.customEventsDrop = True
+    engine.handleEvent(InboundEvent(type="custom", user="c", count=50, seconds=60))
+    assert len(engine.queue) == 1 and "big" not in engine.queue[0]
+    engine.updatePresence()
+    assert widgetMessages(engine)[-1]["sequence"] == "normal"
+
+
+def testThresholdOffMeansNormalForAnySize(tmp_path):
+    engine, clock = bigEngine(tmp_path, threshold=10)
+    engine.settings.animation.bigEventAt = 0
+    gift(engine, 50)
+    assert "big" not in engine.queue[0]
+    engine.updatePresence()
+    assert widgetMessages(engine)[-1]["sequence"] == "normal"
+
+
+def testQueueFileWithoutTheBigKeyLoadsAsNormalDrops(tmp_path):
+    engine, clock = bigEngine(tmp_path, threshold=0)
+    gift(engine, 3)
+    saved = json.loads((tmp_path / "queue.json").read_text(encoding="utf-8"))
+    assert "big" not in saved[0]
+    revived = Engine(tmp_path, clock=clock)
+    revived.settings.animation.bigEventAt = 10
+    revived.broadcast = sent = []
+    revived.broadcast = sent.append
+    revived.updatePresence()
+    assert sent[-1] == {"type": "widget", "state": "enter", "sequence": "normal"}
+
+
+def testExitInterruptedByABigEventReentersWithTheBigSequence(tmp_path):
+    engine, clock = bigEngine(tmp_path)
+    engine.presence, engine.presenceUntil = "exiting", clock.now + 400
+    gift(engine, 10)
+    engine.updatePresence()
+    assert engine.presence == "entering" and engine.presenceSequence == "big"
+    assert widgetMessages(engine)[-1] == {"type": "widget", "state": "enter", "sequence": "big"}
+
+
+def testPeekWithAnEmptyQueueIsNormal(tmp_path):
+    engine, clock = bigEngine(tmp_path)
+    engine.peek(5)
+    assert widgetMessages(engine)[-1] == {"type": "widget", "state": "enter", "sequence": "normal"}
+
+
+def testEmptyBannerTextStillPausesAndAnnounces(tmp_path):
+    engine, clock = bigEngine(tmp_path, **quick)
+    engine.settings.text.incomingText = ""
+    gift(engine, 10)
+    runTicks(engine, clock, 100)
+    until = engine.presenceUntil
+    runTicks(engine, clock, until - clock.now + 100)
+    assert timesOf(engine, "moment") == [until - 1500] and timesOf(engine, "drop") == [until]
+
+
+def testReduceMotionShortensBothSequencesTheSameWay(tmp_path):
+    engine, clock = bigEngine(tmp_path, reduceMotion=True)
+    gift(engine, 10)
+    engine.updatePresence()
+    assert engine.presenceUntil == clock.now + min(1200, 300) + 1500
+    clock.now = engine.presenceUntil - 1
+    engine.updatePresence()
+    engine.launchReady()
+    assert engine.presence == "entering" and engine.queue[0]["state"] == "queued"
+
+
+def testRestartReplaysTheBigMomentWithItsHold(tmp_path):
+    engine, clock = bigEngine(tmp_path, **quick)
+    gift(engine, 10)
+    revived = Engine(tmp_path, clock=clock)
+    revived.settings.animation.bigEventAt = 10
+    for name, value in quick.items():
+        setattr(revived.settings.animation, name, value)
+    revived.settings.board.dropSpacingMs = 0
+    revived.sent, revived.sentAt = [], []
+    revived.broadcast = revived.sent.append
+    runTicks(revived, clock, 100)
+    assert widgetMessages(revived)[-1]["sequence"] == "big" and len(revived.holds) == 1
+    runTicks(revived, clock, revived.presenceUntil - clock.now)
+    assert [m["type"] for m in revived.sent if m["type"] in ("moment", "drop")] == ["moment", "drop"]
