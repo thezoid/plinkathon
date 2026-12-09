@@ -4,15 +4,15 @@ milestone: v1.0
 current_phase: 01
 current_phase_name: Foundations and Windows download
 status: verifying
-stopped_at: Completed 05-02-PLAN.md
-last_updated: "2026-12-09T15:47:30.937Z"
+stopped_at: Completed 05-03-PLAN.md
+last_updated: "2026-12-09T15:54:42.281Z"
 last_activity: "2026-12-08: Phase 01 execution started"
-state_head: a3e97d89cb452a1a732b8ea75e73ec3d704766ed
+state_head: beabd2e5b0c11fdabc4dad449b52cbed63c465ae
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 24
-  completed_plans: 21
+  completed_plans: 22
 last_activity_desc: Phase 01 execution started
 ---
 
@@ -77,6 +77,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 04 P07 | 45min | 3 tasks | 6 files |
 | Phase 5 P01 | 40min | 2 tasks | 8 files |
 | Phase 5 P02 | 25min | 2 tasks | 6 files |
+| Phase 05 P03 | 25min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -113,6 +114,7 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-07: frozen exe proven by the same keyframe message as the source; decisions 18 and 19 stay provisional with a narrower option each
 - [Phase 5]: Presets are server data in presets.py, handed to the dashboard through the targets schema hint; dropGuid is a uuid5 of the dropId
 - [Phase 5]: 05-02: only read and write timeouts stop the retry; skipZero and resendSafe default off
+- [Phase 05]: Add output pushes preset.target only, so check info and help never reach the draft or saved settings
 
 ### Pending Todos
 
@@ -155,6 +157,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T15:47:29.853Z
-Stopped at: Completed 05-02-PLAN.md
+Last session: 2026-12-09T15:54:41.199Z
+Stopped at: Completed 05-03-PLAN.md
 Resume file: None
