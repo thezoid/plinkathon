@@ -156,6 +156,13 @@ def checkReplayTiming(page):
     timeToShown(page, sequence="big")
     shows = page.evaluate("window.__rec.shows")
     report("the sample banner counts the threshold when it is set", bool(shows) and shows[0]["text"] == "Incoming: test_viewer gifted 25", f"shows: {shows}")
+    page.evaluate(resetScript)
+    replay(page, sequence="big")
+    time.sleep(0.3)
+    page.evaluate("window.postMessage({ type: 'plinkathon:replayExit' }, location.origin)")
+    time.sleep(1.6)  # past the moment the banner would have started
+    shows = page.evaluate("window.__rec.shows")
+    report("Play exit during a big entrance replay cancels the sample banner", not shows, f"shows: {shows}")
 
 
 def checkBannerStates(page, feedPage):

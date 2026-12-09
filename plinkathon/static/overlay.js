@@ -873,12 +873,16 @@ function connect() {
 
 // Plays an entrance the way the server would wait for it: the entrance, the stagger and the pause pass
 // before the preview counts as shown, and a big entrance shows a sample banner when its pause starts.
+function cancelReplay() {
+  state.replayTimers.forEach(clearTimeout);
+  cancelAnimationFrame(state.replayFrame);
+}
+
 function replayEntrance(sequence) {
   const name = sequence === "big" ? "big" : "normal";
   const total = entranceMs(anim(), name);
   const beatMs = sequenceOf(anim(), name).beatMs;
-  state.replayTimers.forEach(clearTimeout);
-  cancelAnimationFrame(state.replayFrame);
+  cancelReplay();
   els.incoming.classList.remove("show");
   setPresence("hidden", false);
   state.replayFrame = requestAnimationFrame(() => setPresence("entering", true, name));
@@ -891,7 +895,10 @@ if (isPreview) {
     if (event.origin !== location.origin || !event.data) return;
     if (event.data.type === "plinkathon:previewConfig") applyConfig(event.data.config);
     if (event.data.type === "plinkathon:replayEntrance") replayEntrance(event.data.sequence);
-    if (event.data.type === "plinkathon:replayExit") setPresence("exiting", true);
+    if (event.data.type === "plinkathon:replayExit") {
+      cancelReplay();
+      setPresence("exiting", true);
+    }
   });
 }
 
