@@ -1,10 +1,26 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import http.client
+import os
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from plinkathon.app import app
 from plinkathon.engine import Engine
+
+repoRoot = Path(__file__).resolve().parent.parent
+
+
+def freePort() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
 
 
 class Receiver:
@@ -40,3 +56,52 @@ def client(tmp_path, receiver):
         testClient.token = app.state.engine.settings.access.apiToken
         testClient.authHeaders = {"Authorization": f"Bearer {testClient.token}"}
         yield testClient
+
+
+def waitForHealth(process, port, logPath, seconds=20.0):
+    end = time.time() + seconds
+    while time.time() < end:
+        if process.poll() is not None:
+            pytest.fail(f"server exited early with code {process.returncode}:\n{logPath.read_text(errors='replace')}")
+        try:
+            connection = http.client.HTTPConnection("127.0.0.1", port, timeout=1)
+            connection.request("GET", "/api/health")
+            ready = connection.getresponse().status == 200
+            connection.close()
+            if ready:
+                return
+        except OSError:
+            time.sleep(0.1)
+    pytest.fail(f"server did not answer /api/health within {seconds} seconds:\n{logPath.read_text(errors='replace')}")
+
+
+@pytest.fixture
+def startServer(tmp_path):
+    """Returns start(dataDir, cwd=None, port=None, **env): runs `python -m plinkathon` and returns (process, port).
+
+    Every process it started is terminated at teardown.
+    """
+    started = []
+
+    def start(dataDir, cwd=None, port=None, **env):
+        port = port or freePort()
+        environment = {**os.environ, "PYTHONPATH": str(repoRoot), "PLINKATHON_HOST": "127.0.0.1", "PLINKATHON_PORT": str(port), "PLINKATHON_OPEN_BROWSER": "0", **env}
+        environment.pop("PLINKATHON_DATA", None)
+        if dataDir is not None:
+            environment["PLINKATHON_DATA"] = str(dataDir)
+        logPath = tmp_path / f"server{len(started)}.log"
+        logFile = open(logPath, "wb")
+        process = subprocess.Popen([sys.executable, "-m", "plinkathon"], cwd=str(cwd or tmp_path), env=environment, stdout=logFile, stderr=subprocess.STDOUT)
+        started.append((process, logFile))
+        waitForHealth(process, port, logPath)
+        return process, port
+
+    yield start
+    for process, logFile in started:
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+        logFile.close()
