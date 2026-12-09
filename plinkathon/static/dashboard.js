@@ -725,33 +725,8 @@ function sectionExtrasBefore(section) {
       el("p", { class: "hint", text: `Theme files live in ${ui.themesFolder || "data/themes"}. Copy one to start your own.` }),
     ]);
   }
-  if (section === "animation") {
-    return el("div", { class: "extraBox", style: "margin:0 0 20px" }, [
-      el("h3", { text: "What happens when a sub comes in" }),
-      el("div", { class: "timeline", id: "timeline", "aria-hidden": "true" }),
-      el("div", { class: "timelineLegend", id: "timelineLegend" }),
-      el("div", { class: "buttonRow" }, [
-        el("button", { type: "button", class: "small", text: "Play entrance", onclick: () => postToPreview({ type: "plinkathon:replayEntrance" }) }),
-        el("button", { type: "button", class: "small", text: "Play exit", onclick: () => postToPreview({ type: "plinkathon:replayExit" }) }),
-      ]),
-    ]);
-  }
+  if (section === "animation") return timelineBox();
   return null;
-}
-
-function updateTimeline() {
-  const bar = $("timeline");
-  if (!bar || !ui.draft) return;
-  const a = ui.draft.animation;
-  const segments = [
-    ["Entrance", a.autoHide ? a.enterDurationMs + a.staggerMs : 0, "#3DDC97"],
-    ["Pause", a.autoHide ? a.beatMs : 0, "#9B8AC4"],
-    ["Ball falls", ui.draft.board.dropDurationMs, "#5BC0EB"],
-    ["Stays", a.autoHide ? a.holdAfterMs : 0, "#F2C14E"],
-    ["Exit", a.autoHide ? a.exitDurationMs + a.staggerMs : 0, "#FF5D8F"],
-  ].filter(([, ms]) => ms > 0);
-  bar.replaceChildren(...segments.map(([name, ms, color]) => el("span", { style: `flex:${ms};background:${color}`, text: name })));
-  $("timelineLegend").replaceChildren(...segments.map(([name, ms]) => el("span", { text: `${name} ${(ms / 1000).toFixed(2)} s` })), a.autoHide ? "" : el("span", { text: "Always on screen, so there is no entrance or exit." }));
 }
 
 function sectionExtrasAfter(section) {
@@ -915,6 +890,7 @@ function wire() {
   $("refreshResults").addEventListener("click", loadResults);
   $("replayEnter").addEventListener("click", () => postToPreview({ type: "plinkathon:replayEntrance" }));
   $("replayExit").addEventListener("click", () => postToPreview({ type: "plinkathon:replayExit" }));
+  $("replayBig").addEventListener("click", playBigEntrance);
   $("peekBtn").addEventListener("click", async () => {
     try { await apiFetch("/api/widget/peek?seconds=10", { method: "POST" }); toast("On stream for 10 seconds"); } catch (err) { toast(err.message, true); }
   });
