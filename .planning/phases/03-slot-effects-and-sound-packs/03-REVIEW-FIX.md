@@ -75,3 +75,41 @@ Run in the main checkout, not a worktree, so the numbers are reproducible from t
 _Fixed: 2026-12-09_
 _Fixer: gsd-code-fixer_
 _Iteration: 1_
+
+## Iteration 2
+
+**Fixed at:** 2026-12-09
+**Source review:** .planning/phases/03-slot-effects-and-sound-packs/03-REVIEW.md (iteration 2)
+**Iteration:** 2
+
+**Summary:**
+- Findings in scope: 1 (fix scope: all severities)
+- Fixed: 1
+- Skipped: 0
+- Status: all_fixed
+
+Ran in the main checkout on `gsd/phase-03-slot-effects-and-sound-packs` (no worktree, per the caller). Nothing pushed, no branch switch.
+
+### Fixed Issues
+
+#### IN-01: A sound file name that is not valid text makes /api/sounds answer 500
+
+**Files modified:** `plinkathon/sounds.py`, `tests/test_sounds.py`
+**Commit:** 5c4a8b4
+**Applied fix:** Added `isEncodable(name)` and `soundEntries` now drops any entry whose name cannot be UTF-8 encoded (a POSIX surrogate escape), so neither the listing nor `findSound` sees it. This follows the review's suggestion, with the check placed between the extension test and `isPlainFile` so the cheap tests run first. New test `testNameThatIsNotValidTextIsSkippedNotA500` fakes a `"\udc80.wav"` `DirEntry` the way the iteration 1 scandir test does and asserts the listing answers 200 with only `tick.wav`. It fails on the old code with `UnicodeEncodeError` and passes now. The fake entry is needed because Windows will not create such a name.
+
+### Skipped Issues
+
+None. No finding needed a Tier 3 owner decision.
+
+### Verification
+
+Run in the main checkout, not a worktree, so the numbers are reproducible from the tree.
+
+* `.venv/Scripts/python.exe -m pytest -q`: 186 passed, 2 skipped (was 185 passed, 2 skipped; one new test).
+* `python tests/checkSounds.py` and `python tests/checkSoundsDashboard.py`: all checks passed. Run with the system Python because Playwright is not installed in `.venv`; temp files went to the session scratchpad.
+* No em dashes in `plinkathon` or `tests`. The change is small and has a failing-before test, so no human verification is flagged.
+
+_Fixed: 2026-12-09_
+_Fixer: gsd-code-fixer_
+_Iteration: 2_
