@@ -308,9 +308,14 @@ class LookSettings(BaseModel):
 
 # Each effect field that can be Custom keyframes, with the field holding its keyframe text.
 # The message is shown when the effect is custom and the text is empty.
-customPairs = (("enterEffect", "customEnterKeyframes"), ("exitEffect", "customExitKeyframes"))
+customPairs = (
+    ("enterEffect", "customEnterKeyframes"),
+    ("bigEnterEffect", "customEnterKeyframes"),
+    ("exitEffect", "customExitKeyframes"),
+)
 emptyCustomMessages = {
     "enterEffect": "Entrance is set to Custom keyframes, so add keyframes here or pick another entrance.",
+    "bigEnterEffect": "Big entrance is set to Custom keyframes, so add keyframes here or pick another big entrance.",
     "exitEffect": "Exit is set to Custom keyframes, so add keyframes here or pick another exit.",
 }
 
@@ -332,6 +337,28 @@ class AnimationSettings(BaseModel):
     enterDurationMs: int = Field(650, ge=0, le=5000, title="Entrance length (ms)")
     enterEasing: easingNames = Field("bounce", title="Entrance easing", json_schema_extra=easingLabels)
     beatMs: int = Field(250, ge=0, le=5000, title="Pause before the first ball (ms)")
+    bigEventAt: int = Field(
+        0,
+        ge=0,
+        le=1000,
+        title="Subs for a big moment",
+        description="An event with at least this many subs gets the big entrance, a longer pause and the incoming banner. A gift batch counts every sub in it. 0 turns big moments off.",
+    )
+    bigEnterEffect: effectNames = Field(
+        "zoom",
+        title="Big entrance",
+        description="Plays instead of the entrance for a big moment. Custom keyframes uses the entrance keyframes below.",
+        json_schema_extra=effectLabels,
+    )
+    bigEnterDurationMs: int = Field(1200, ge=0, le=5000, title="Big entrance length (ms)")
+    bigEnterEasing: easingNames = Field("bounce", title="Big entrance easing", json_schema_extra=easingLabels)
+    bigBeatMs: int = Field(
+        1500,
+        ge=0,
+        le=10000,
+        title="Pause before a big moment's ball (ms)",
+        description="The incoming banner shows during this pause. If the widget is already on screen, the big ball waits this long and the balls behind it wait too.",
+    )
     holdAfterMs: int = Field(3500, ge=0, le=120000, title="Stay on screen after the last landing (ms)")
     exitEffect: effectNames = Field(
         "fade", title="Exit", description="The entrance played backwards: a left-side slide leaves to the left.", json_schema_extra=effectLabels
@@ -398,10 +425,17 @@ class AnimationSettings(BaseModel):
             setattr(self, effectField, "fade")
         return self
 
-    def entranceTotalMs(self) -> int:
+    def sequence(self, name: str = "normal") -> dict:
+        """The entrance fields for a named sequence, so the server's wait and the overlay's animation read the same ones."""
+        if name == "big":
+            return {"effect": self.bigEnterEffect, "durationMs": self.bigEnterDurationMs, "easing": self.bigEnterEasing, "beatMs": self.bigBeatMs}
+        return {"effect": self.enterEffect, "durationMs": self.enterDurationMs, "easing": self.enterEasing, "beatMs": self.beatMs}
+
+    def entranceTotalMs(self, name: str = "normal") -> int:
+        seq = self.sequence(name)
         if self.reduceMotion:
-            return min(self.enterDurationMs, 300) + self.beatMs
-        return self.enterDurationMs + self.staggerMs + self.beatMs
+            return min(seq["durationMs"], 300) + seq["beatMs"]
+        return seq["durationMs"] + self.staggerMs + seq["beatMs"]
 
     def exitTotalMs(self) -> int:
         if self.reduceMotion:
@@ -425,6 +459,11 @@ class TextSettings(BaseModel):
     giftManyText: str = Field("{user} gifted {count}", title="Gift batch")
     customText: str = Field("{user} boosted", title="Custom event")
     jackpotText: str = Field("Jackpot!", title="Jackpot banner")
+    incomingText: str = Field(
+        "Incoming: {user} gifted {count}",
+        title="Incoming banner",
+        description="Shown during a big moment's pause. Leave it empty for no banner.",
+    )
     ballCountText: str = Field("×{count}", max_length=12, title="Count on a batch ball")
 
 

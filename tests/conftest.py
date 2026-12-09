@@ -23,6 +23,14 @@ def freePort() -> int:
         return probe.getsockname()[1]
 
 
+class FakeClock:
+    def __init__(self):
+        self.now = 1_000_000
+
+    def __call__(self):
+        return self.now
+
+
 class Receiver:
     """Fake downstream system (a subathon timer, Streamer.bot). Records every request."""
 

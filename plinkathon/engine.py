@@ -22,6 +22,7 @@ from fastapi import WebSocket
 from . import paths
 from .config import OutputTarget, Settings, SettingsStore, atomicWriteJson
 from .events import EventIntake, InboundEvent, planDrops
+from .moments import firstBigDrop, isBigUnit
 from .obs import ObsClient
 from .outputs import OutputDispatcher
 from .plinko import passThrough, rollDrop
@@ -63,6 +64,7 @@ class Engine:
         # widget visibility: hidden -> entering -> shown -> exiting -> hidden
         self.presence = "hidden" if self.settings.animation.autoHide else "shown"
         self.presenceUntil = 0
+        self.presenceSequence = "normal"
         self.lastActivityMs = 0
         self.peekUntil = 0
         self.ensureThemes()
@@ -173,6 +175,7 @@ class Engine:
     def enqueueUnit(self, unit: dict) -> None:
         board = self.settings.board
         useBoard, parts = planDrops(unit, self.settings.events, board.enabled)
+        bigPending = isBigUnit(unit, self.settings.animation.bigEventAt)
         for baseMs in parts:
             countShare = unit["count"] if len(parts) == 1 else max(1, round(unit["count"] / len(parts)))
             if not useBoard:
@@ -180,7 +183,10 @@ class Engine:
             elif len(self.queue) >= board.maxQueuedBalls:
                 self.resolve(self.makeDrop(unit, rollDrop(board.slots, baseMs), countShare), instant=True)
             else:
-                self.queue.append(self.makeDrop(unit, rollDrop(board.slots, baseMs), countShare))
+                drop = self.makeDrop(unit, rollDrop(board.slots, baseMs), countShare)
+                if bigPending:  # one moment per unit, on its first queued ball
+                    drop["big"], drop["unitCount"], bigPending = True, unit["count"], False
+                self.queue.append(drop)
         self.saveQueue()
 
     def makeDrop(self, unit: dict, roll: dict, count: int) -> dict:
@@ -205,11 +211,13 @@ class Engine:
         hold = self.settings.animation.holdAfterMs
         return bool(self.queue) or bool(self.inFlight) or now < self.lastActivityMs + hold or now < self.peekUntil
 
-    def setPresence(self, state: str, now: int, lastsMs: int = 0) -> None:
+    def setPresence(self, state: str, now: int, lastsMs: int = 0, sequence: str = "normal") -> None:
         self.presence = state
         self.presenceUntil = now + lastsMs
-        if state in ("entering", "exiting"):
-            self.broadcast({"type": "widget", "state": "enter" if state == "entering" else "exit"})
+        if state == "entering":
+            self.broadcast({"type": "widget", "state": "enter", "sequence": sequence})
+        elif state == "exiting":
+            self.broadcast({"type": "widget", "state": "exit"})
         elif state == "shown":
             self.broadcast({"type": "widget", "state": "shown"})
 
@@ -222,7 +230,9 @@ class Engine:
             return
         wanted = self.wantsVisible(now)
         if self.presence in ("hidden", "exiting") and wanted:
-            self.setPresence("entering", now, anim.entranceTotalMs())
+            name = "big" if firstBigDrop(self.queue) else "normal"
+            self.presenceSequence = name
+            self.setPresence("entering", now, anim.entranceTotalMs(name), name)
         elif self.presence == "entering" and now >= self.presenceUntil:
             self.presence = "shown"
         elif self.presence == "shown" and not wanted:
