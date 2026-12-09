@@ -28,3 +28,12 @@ def fileNameProblem(name: str, extensions: tuple[str, ...]) -> str | None:
     if name.partition(".")[0].rstrip(" ").upper() in deviceNames:
         return "reserved"
     return None
+
+
+def problemMessage(problem: str, endings: str, example: str) -> str:
+    """The sentence that tells the streamer what to change for a problem fileNameProblem found."""
+    if problem == "long":
+        return f"keep the file name to {maxNameLength} characters or fewer"
+    if problem == "reserved":
+        return f"Windows reserves that name, so rename the file, like {example}"
+    return f"use a plain file name ending in {endings}, like {example}"

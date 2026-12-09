@@ -216,3 +216,42 @@ def testExactCaseWinsOnCaseSensitiveFolder(client):
         pytest.skip("this folder is case-insensitive, so Tick.wav and tick.wav are one file")
     assert client.get("/sounds/tick.wav").content == lower.read_bytes()
     assert client.get("/sounds/Tick.wav").content == upper.read_bytes()
+
+
+# settings fields
+
+
+def putOverlay(client, patch):
+    return client.put("/api/settings", json={"overlay": patch}, headers=client.authHeaders)
+
+
+def messageOf(response):
+    return response.json()["detail"][0]["msg"]
+
+
+def testSoundSettingReachesOverlaysThroughPublicConfig(client):
+    assert putOverlay(client, {"tickSound": "tick.wav"}).status_code == 200
+    assert client.get("/api/public").json()["config"]["overlay"]["tickSound"] == "tick.wav"
+
+
+def testSoundNameNotInFolderIsAcceptedAndTrimmed(client):
+    assert putOverlay(client, {"landSound": "missing.wav"}).status_code == 200
+    response = putOverlay(client, {"jackpotSound": " tick.wav "})
+    assert response.status_code == 200
+    assert response.json()["overlay"]["jackpotSound"] == "tick.wav"
+
+
+@pytest.mark.parametrize(
+    "name, message",
+    [
+        ("NUL.wav", "Windows reserves that name, so rename the file, like tick.wav"),
+        ("../x.wav", "use a plain file name ending in .wav or .ogg, like tick.wav"),
+        ("tick.mp3", "use a plain file name ending in .wav or .ogg, like tick.wav"),
+        ("a" * 65 + ".wav", "keep the file name to 64 characters or fewer"),
+    ],
+)
+def testBadSoundNameIsRefusedWithAPlainSentence(client, name, message):
+    response = putOverlay(client, {"tickSound": name})
+    assert response.status_code == 422
+    assert messageOf(response) == message
+    assert not messageOf(response).startswith("Value error")

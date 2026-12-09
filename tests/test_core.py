@@ -3,8 +3,12 @@ import json
 import random
 from collections import Counter
 
-from plinkathon.config import EventSettings, OutputSettings, OutputTarget, PlinkoSlot, Settings, defaultSlots
+import pytest
+from pydantic import ValidationError
+
+from plinkathon.config import EventSettings, LookSettings, OutputSettings, OutputTarget, PlinkoSlot, Settings, defaultSlots
 from plinkathon.engine import Engine
+from plinkathon.filenames import problemMessage
 from plinkathon.events import EventIntake, InboundEvent, baseMsFor, normalizeTier, planDrops
 from plinkathon.outputs import buildRequest, sign
 from plinkathon.plinko import applySlot, buildPath, expectedMs, passThrough, pickSlot, rollDrop
@@ -229,3 +233,34 @@ def testSchemaHasWidgetHints():
     defs = Settings.model_json_schema()["$defs"]
     assert defs["BoardSettings"]["properties"]["slots"]["widget"] == "slots"
     assert defs["OutputSettings"]["properties"]["targets"]["widget"] == "objectList"
+    look = defs["LookSettings"]["properties"]
+    for name in ("tickSound", "landSound", "jackpotSound"):
+        assert look[name]["widget"] == "soundFile"
+
+
+def testSoundFieldsFollowSoundVolumeInPairs():
+    look = Settings.model_json_schema()["$defs"]["LookSettings"]["properties"]
+    names = list(look)
+    start = names.index("soundVolume")
+    assert names[start + 1 : start + 7] == ["tickSound", "tickVolume", "landSound", "landVolume", "jackpotSound", "jackpotVolume"]
+    assert look["tickSound"]["title"] == "Peg tick sound"
+    assert look["landVolume"]["title"] == "Landing volume"
+    assert look["jackpotSound"]["title"] == "Jackpot sound"
+    assert "Share of Sound volume" in look["jackpotVolume"]["description"]
+
+
+def testSoundDefaultsAndVolumeBounds():
+    look = LookSettings()
+    assert (look.tickSound, look.landSound, look.jackpotSound) == ("", "", "")
+    assert (look.tickVolume, look.landVolume, look.jackpotVolume) == (100, 100, 100)
+    for field in ("tickVolume", "landVolume", "jackpotVolume"):
+        for bad in (101, -1):
+            with pytest.raises(ValidationError):
+                LookSettings(**{field: bad})
+        assert getattr(LookSettings(**{field: 0}), field) == 0
+
+
+def testProblemMessageNamesWhatToChange():
+    assert problemMessage("plain", ".css", "neon.css") == "use a plain file name ending in .css, like neon.css"
+    assert problemMessage("reserved", ".css", "neon.css") == "Windows reserves that name, so rename the file, like neon.css"
+    assert problemMessage("long", ".css", "neon.css") == "keep the file name to 64 characters or fewer"

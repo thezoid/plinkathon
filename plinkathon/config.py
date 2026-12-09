@@ -14,6 +14,7 @@ Widget hints (json_schema_extra={"widget": ...}):
   slots       the plinko slot table
   objectList  a list of sub-models, rendered as editable cards (used for outputs)
   themeFile   text input with a list of CSS files found in data/themes
+  soundFile   text input with the .wav and .ogg files found in data/sounds, a Play button and a status line
 
 Other schema hints (json_schema_extra={"secretPart": ...}):
   headerValues  keeps header names in exports but not their values
@@ -29,9 +30,12 @@ import secrets
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
+from pydantic_core import PydanticCustomError
 
 from . import paths
+from .filenames import fileNameProblem, problemMessage
+from .sounds import soundTypes
 
 
 def widget(name: str, **extra) -> dict:
@@ -41,6 +45,25 @@ def widget(name: str, **extra) -> dict:
 def labels(**names: str) -> dict:
     """Friendly names for a Literal field's options, shown in the dashboard dropdown."""
     return {"enumLabels": names}
+
+
+def clearOrRefuse(value: str, info: ValidationInfo, kind: str, message: str) -> str:
+    """A bad value is cleared with a console line when settings.json is read, and refused on every other path.
+
+    Clearing on load keeps one hand-edited value from resetting the whole file (and the API token with it).
+    """
+    if info.context and info.context.get("fromDisk"):
+        print(f"[plinkathon] settings.json: {info.field_name} {value!r} was cleared ({message})")
+        return ""
+    raise PydanticCustomError(kind, message)
+
+
+def checkFileName(value: str, info: ValidationInfo, extensions: tuple[str, ...], endings: str, example: str) -> str:
+    value = value.strip()
+    problem = fileNameProblem(value, extensions) if value else None
+    if problem is None:
+        return value
+    return clearOrRefuse(value, info, "fileName", problemMessage(problem, endings, example))
 
 
 effectLabels = labels(
@@ -182,6 +205,27 @@ class LookSettings(BaseModel):
         True, title="Sound effects", description="Peg ticks, landing chimes and a jackpot fanfare. Tick 'Control audio via OBS' on the browser source to mix them."
     )
     soundVolume: int = Field(40, ge=0, le=100, title="Sound volume")
+    tickSound: str = Field(
+        "",
+        title="Peg tick sound",
+        description="A .wav or .ogg file from data/sounds. Leave it empty for the built-in tick.",
+        json_schema_extra=widget("soundFile"),
+    )
+    tickVolume: int = Field(100, ge=0, le=100, title="Peg tick volume", description="Share of Sound volume. It sets the built-in sound too.")
+    landSound: str = Field(
+        "",
+        title="Landing sound",
+        description="A .wav or .ogg file from data/sounds. Leave it empty for the built-in chime. A slot's own landing sound wins over this one.",
+        json_schema_extra=widget("soundFile"),
+    )
+    landVolume: int = Field(100, ge=0, le=100, title="Landing volume", description="Share of Sound volume. It sets the built-in sound too.")
+    jackpotSound: str = Field(
+        "",
+        title="Jackpot sound",
+        description="A .wav or .ogg file from data/sounds. Leave it empty for the built-in fanfare. Slots with their own landing sound play that instead.",
+        json_schema_extra=widget("soundFile"),
+    )
+    jackpotVolume: int = Field(100, ge=0, le=100, title="Jackpot volume", description="Share of Sound volume. It sets the built-in sound too.")
     displayFont: str = Field("Bungee, 'Arial Black', sans-serif", title="Display font")
     bodyFont: str = Field("'Atkinson Hyperlegible', 'Segoe UI', sans-serif", title="Body font")
     textColor: str = Field("#FFF4E0", title="Text", json_schema_extra=widget("color"))
@@ -202,6 +246,11 @@ class LookSettings(BaseModel):
         json_schema_extra=widget("themeFile"),
     )
     customCss: str = Field("", title="Custom CSS", json_schema_extra=widget("textarea"))
+
+    @field_validator("tickSound", "landSound", "jackpotSound")
+    @classmethod
+    def soundFileName(cls, value: str, info: ValidationInfo) -> str:
+        return checkFileName(value, info, tuple(soundTypes), ".wav or .ogg", "tick.wav")
 
     @field_validator("themeFile")
     @classmethod
