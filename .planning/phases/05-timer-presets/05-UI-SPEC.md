@@ -219,7 +219,7 @@ All copy is sentence case, plain verbs, no all-caps labels, no exclamation marks
 | Description `skipZero` | "A ball that lands on 0 seconds sends nothing to this output. Turn this on for timers that turn 0 into a default amount, like Subathon Manager." |
 | Title `resendSafe` | "Safe to resend" (CONTEXT) |
 | Description `resendSafe` | "Turn on only if this target ignores a result it already has, so a resend can't add the time twice." (CONTEXT) |
-| Description `retries` (new) | "Tries again after a refused connection or a server error. After no answer in time, it tries again only when Safe to resend is on, since the first try may have added the time." |
+| Description `retries` (new) | "Tries again after a refused connection or a server error. After no answer in time, or a dropped or reset connection, it tries again only when Safe to resend is on, since the first try may have added the time." |
 | Skipped badge | "{name} skipped" |
 | Skipped badge title and skipped test result | "Not sent: this result was 0 seconds and Skip results of 0 seconds is on." For a test: "Skipped: the test result was 0 seconds and Skip results of 0 seconds is on. Set a base time above 0 to test." |
 | Error state: timeout without retry | Delivery error text: "no answer within {timeoutMs} ms. Not retried, because the first try may have added the time. Check your timer, then resend if it's missing." Shown in the failed badge title, the card result line and the resend dialog |

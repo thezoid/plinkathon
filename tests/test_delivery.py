@@ -328,6 +328,6 @@ def testOutputCardFieldOrderAndCopy():
     assert props["resendSafe"]["description"] == "Turn on only if this target ignores a result it already has, so a resend can't add the time twice."
     assert props["resendSafe"]["default"] is False
     assert props["retries"]["description"] == (
-        "Tries again after a refused connection or a server error. After no answer in time, it tries again only when Safe to resend is on, "
-        "since the first try may have added the time."
+        "Tries again after a refused connection or a server error. After no answer in time, or a dropped or reset connection, "
+        "it tries again only when Safe to resend is on, since the first try may have added the time."
     )
