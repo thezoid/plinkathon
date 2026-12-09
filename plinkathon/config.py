@@ -12,7 +12,8 @@ Widget hints (json_schema_extra={"widget": ...}):
   textarea    multi-line text
   template    multi-line text with the template variable chips underneath
   slots       the plinko slot table
-  objectList  a list of sub-models, rendered as editable cards (used for outputs)
+  objectList  a list of sub-models, rendered as editable cards (used for outputs).
+              The outputs list also carries `presets`, the Add output list from presets.py
   themeFile   text input with a list of CSS files found in data/themes
   soundFile   text input with the .wav and .ogg files found in data/sounds, a Play button and a status line
 
@@ -36,6 +37,7 @@ from pydantic_core import PydanticCustomError
 
 from . import keyframes, paths
 from .filenames import fileNameProblem, problemMessage
+from .presets import outputPresets
 from .sounds import soundTypes
 
 
@@ -521,7 +523,7 @@ class OutputSettings(BaseModel):
     model_config = {"title": "Send results"}
 
     targets: list[OutputTarget] = Field(
-        default_factory=list, max_length=20, title="Outputs", json_schema_extra=widget("objectList", itemTitle="name")
+        default_factory=list, max_length=20, title="Outputs", json_schema_extra=widget("objectList", itemTitle="name", presets=outputPresets)
     )
     signingSecret: str = Field(
         default_factory=lambda: secrets.token_urlsafe(24), title="Signing secret", json_schema_extra=widget("secret")

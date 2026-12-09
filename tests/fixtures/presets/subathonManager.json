@@ -1,0 +1,13 @@
+{
+  "preset": "subathonManager",
+  "source": "https://subathonmanager-docs.pages.dev/latest/Development/ (ExternalSub section) and the SubathonManager v2.0.5 source (ExternalEventService.cs, EventService.cs, WebServer.cs)",
+  "version": "v2.0.5",
+  "checkedOn": "2026-12-09",
+  "how": "documentation and source",
+  "request": {
+    "method": "POST",
+    "url": "http://127.0.0.1:14040/api/data/control",
+    "headers": {"Content-Type": "application/json"},
+    "json": {"type": "ExternalSub", "amount": 1, "seconds": 90, "points": 1, "user": "fixture_viewer", "id": "42eeeba6-dea2-5ddf-bb4f-d97241f2203e"}
+  }
+}
