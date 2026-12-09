@@ -243,6 +243,20 @@ def checkSaveAndReload(page, port, requests):
     report("saved keyframes play in the preview after a reload with no check request", isSaved and inPreview and not requests, f"saved={isSaved} inPreview={inPreview} requests={len(requests)}")
 
 
+def checkDiscard(page):
+    """Discard returns to the saved keyframes, which the server already accepted, so the preview plays them with no new check."""
+    otherText = '[{"opacity": 0, "transform": "scale(0.7)"}, {"opacity": 1}]'
+    page.fill(f"#{enterField}", otherText)
+    isOther = waitLine(page, enterField, copy["enterUsed"]) and previewFrameHas(page, otherText)
+    page.route("**/api/keyframes/check", lambda route: route.abort())  # no new answer may heal the preview
+    page.click("#discardBtn")
+    inPreview = previewFrameHas(page, enterExample, 1000)
+    page.wait_for_timeout(600)
+    line = lineOf(page, enterField)
+    page.unroute("**/api/keyframes/check")
+    report("Discard puts the saved keyframes back in the preview and on the line with no new check", isOther and inPreview and line["text"] == copy["enterUsed"], f"other={isOther} inPreview={inPreview} line={line}")
+
+
 def runKeyframeChecks(page, port):
     """Run every keyframe check on a page whose init script is recorderScript."""
     requests = []
@@ -258,3 +272,4 @@ def runKeyframeChecks(page, port):
     checkFailure(page)
     checkUnauthorised(page)
     checkSaveAndReload(page, port, requests)
+    checkDiscard(page)

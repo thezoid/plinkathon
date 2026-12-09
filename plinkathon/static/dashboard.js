@@ -895,7 +895,7 @@ function wire() {
     try { await apiFetch("/api/widget/peek?seconds=10", { method: "POST" }); toast("On stream for 10 seconds"); } catch (err) { toast(err.message, true); }
   });
   $("saveBtn").addEventListener("click", save);
-  $("discardBtn").addEventListener("click", () => { ui.draft = clone(ui.saved); renderSettings(); pushPreview(); });
+  $("discardBtn").addEventListener("click", () => { ui.draft = clone(ui.saved); seedKeyframeChecks(ui.saved); renderSettings(); pushPreview(); });
   $("exportBtn").addEventListener("click", exportSettings);
   $("importBtn").addEventListener("click", () => $("importFile").click());
   $("importFile").addEventListener("change", (e) => { if (e.target.files[0]) importSettings(e.target.files[0]); e.target.value = ""; });
