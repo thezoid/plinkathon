@@ -45,6 +45,7 @@ human_verification:
   - test: "Rebuild and smoke test the frozen exe: `packaging\\smokeTest.ps1 -Build` in Windows PowerShell 5.1 and in PowerShell 7."
     expected: "All checks pass, including checkMomentFiles (three new scripts served, bad keyframe refused with the plain message, example entrance accepted)."
     why_human: "The recorded exe smoke run (49 checks in both shells) was at commit 3a223ee. Review fixes and UI fixes to config, engine, keyframes, moments.js, overlay.js, keyframefield.js, dashboard.js and dashboard.css landed after it. The build was not rerun by the validation audit, the security audit or this verification (it builds an exe and writes into the repo's build folders). Every phase is required to end with the frozen-build smoke passing."
+    resolved: "Rerun after verification at head a3210cf: smoke ok in Windows PowerShell 5.1 (-Build) and PowerShell 7."
   - test: "Answer the five one-word owner questions in 04-07-SUMMARY.md (ghost paths server or overlay, keep /api/keyframes/check, moment nested or flat, keep the auto-hide sentence in the ghost description, custom events never big)."
     expected: "Each answer matches the recommended default, or the affected tests and docs are changed."
     why_human: "Product decisions; the build behaves as the recommended answers."
