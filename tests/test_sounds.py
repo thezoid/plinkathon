@@ -203,6 +203,13 @@ def testListingCutsOffAtSixtyFiles(client):
     assert len(body["files"]) == maxListed and body["isTruncated"] is True
 
 
+def testFilesPastTheListingCutOffAreNotServed(client):
+    for i in range(maxListed + 1):
+        writeWav(client.engine.soundsDir / f"s{i:02d}.wav", seconds=0.01)
+    assert client.get(f"/sounds/s{maxListed - 1:02d}.wav").status_code == 200
+    assert client.get(f"/sounds/s{maxListed:02d}.wav").status_code == 404
+
+
 def testListingHoldsNoFolderPath(client):
     writeWav(client.engine.soundsDir / "tick.wav")
     response = client.get("/api/sounds", headers=client.authHeaders)

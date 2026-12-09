@@ -143,7 +143,7 @@ Board details are switchable too: peg wobble, ball squash, trails, slot pulse, f
 Out of the box the tick, landing and jackpot sounds are synthesized. To use your own, copy `.wav` or `.ogg` files into `data/sounds` (inside the data folder from [Your data](#your-data)), then pick them on the **Look** tab. The file list updates when you click into a sound field, so you don't need to reload. Press **Play sound** to hear a file at the volumes you have typed, before you save.
 
 * **Three sounds, three volumes.** Tick, landing and jackpot each have a file and a volume. The volume sits on top of the master **Sound volume**, so 50 and 50 play at a quarter.
-* **Limits.** A file can be up to 2 MB and 15 seconds long, and the first 60 files are listed. File names are plain: letters, numbers, spaces, dots, dashes and underscores, like `tick.wav`, and not a name Windows reserves (`NUL`, `CON` and the like).
+* **Limits.** A file can be up to 2 MB and 15 seconds long, and only the first 60 files, sorted by name, are listed and played. File names are plain: letters, numbers, spaces, dots, dashes and underscores, like `tick.wav`, and not a name Windows reserves (`NUL`, `CON` and the like).
 * **If a file can't play**, the built-in sound plays instead. The Look tab says why under the field (not found, too big, not a readable WAV or Ogg file, too long, or a name to change). Nothing is shown on stream.
 * **Sound effects** off and `&mute` still silence everything. **Play sound** works either way.
 

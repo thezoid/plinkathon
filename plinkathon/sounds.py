@@ -146,10 +146,12 @@ def findSound(folder: Path, name: str) -> Path | None:
 
     A name that breaks the rule finds nothing. Otherwise the entry with exactly that
     name wins, then the first that matches ignoring case, and only if it is "ok".
+    Only the first maxListed entries are searched, the same ones listSounds shows, so
+    what the dashboard lists is what plays.
     """
     if fileNameProblem(name, tuple(soundTypes)):
         return None
-    entries = soundEntries(folder)
+    entries = soundEntries(folder)[:maxListed]
     match = next((e for e in entries if e.name == name), None)
     match = match or next((e for e in entries if e.name.lower() == name.lower()), None)
     if match is None or soundStatus(match) != "ok":
