@@ -11,7 +11,7 @@ From least to most effort.
 * **Text:** every word the overlay shows, with `{user}`, `{count}` and `{tier}`.
 * **Send results:** outputs with templated URL, headers and body.
 
-**Export** and **Import** move a setup between PCs or share it with other streamers. Exports leave out your token, signing secret and OBS password.
+**Export** and **Import** move a setup between PCs or share it with other streamers. Exports leave out your token, signing secret, OBS password and the values of output headers (the header names stay, and Import asks you to fill the values in again). Output URLs and bodies are included and may hold keys, so check them before you share a file.
 
 ## Theme files
 
