@@ -31,7 +31,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-dataDir = Path(os.environ.get("PLINKATHON_DATA", Path.cwd() / "data"))
+from . import paths
 
 
 def widget(name: str, **extra) -> dict:
@@ -418,7 +418,7 @@ def atomicWriteJson(path: Path, data) -> None:
 
 class SettingsStore:
     def __init__(self, path: Path | None = None):
-        self.path = path or dataDir / "settings.json"
+        self.path = path or paths.dataDir() / "settings.json"
         self.settings = self.load()
 
     def load(self) -> Settings:

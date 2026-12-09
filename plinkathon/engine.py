@@ -19,7 +19,8 @@ from pathlib import Path
 import httpx
 from fastapi import WebSocket
 
-from .config import OutputTarget, Settings, SettingsStore, atomicWriteJson, dataDir
+from . import paths
+from .config import OutputTarget, Settings, SettingsStore, atomicWriteJson
 from .events import EventIntake, InboundEvent, planDrops
 from .obs import ObsClient
 from .outputs import OutputDispatcher
@@ -40,7 +41,7 @@ def emptyStats() -> dict:
 class Engine:
     def __init__(self, root: Path | None = None, transport: httpx.AsyncBaseTransport | None = None, clock=nowMs):
         self.clock = clock
-        self.root = root or dataDir
+        self.root = root or paths.dataDir()
         self.store = SettingsStore(self.root / "settings.json")
         self.queuePath = self.root / "queue.json"
         self.logPath = self.root / "results.jsonl"
