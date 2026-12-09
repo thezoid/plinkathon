@@ -31,7 +31,7 @@ These need a real Windows streaming PC. Do them first.
 ## First steps for Claude Code
 
 0. **Check that `.github/` exists.** It holds CI (`workflows/tests.yml`: tests on Windows and Ubuntu, plus em dash and SPDX checks), issue forms, the PR template and Dependabot. Remote tools can't write into `.github`, so Zoid adds it by unzipping `plinkathon-github-files.zip` into the repo root. If it's missing, ask him for it rather than recreating it from memory.
-1. Create the public GitHub repo at `thezoid/plinkathon` with branch protection. Source links already point there.
+1. The public repo is at `thezoid/plinkathon` since 2026-12-08. Changes to `main` go through pull requests. Add the CI checks to the `protect main` ruleset once `.github/` is in.
 2. Work through "Not verified yet", fix what breaks, record results here.
 
 ## Backlog

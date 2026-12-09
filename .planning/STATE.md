@@ -61,13 +61,13 @@ Recent decisions affecting current work:
 ### Pending Todos
 
 Owner actions. None of these block the autonomous run; each phase notes when it needs one.
-- Install current OBS on the test PC, plus an OBS 30 portable copy. Needed for Phase 2; the installed OBS 27 is too old for obs-websocket v5. Streamer.bot 1.0.7 and PowerShell 7 are already installed
+- Add an OBS 30 portable copy for the Chromium 103 check in Phase 2. OBS 33.0.3 (installed and portable), Streamer.bot 1.0.7 and PowerShell 7 are ready on the test PC
 - Register a Public Twitch application (redirect placeholder `http://localhost:3000`) and give the client id. Only the Phase 6 live check needs it, and registration has lead time, so do it early
 - Provide `plinkathon-github-files.zip` for the repo root in Phase 8. It is not to be recreated from memory
-- Give an explicit yes, in Phase 8 and on merges, to: create the public repo `thezoid/plinkathon`, merge to main, publish the first release
+- Give an explicit yes to each merge to main and to the first release. The public repo exists since 2026-12-08, with a ruleset on main; add required CI checks to it once the `.github` bundle is in
 
 Owner decisions. The run proceeds with the default shown; each is reversible:
-- Host and forwarded-header hardening (Phase 1). Default: only 127.0.0.1, localhost, ::1 and the configured host count as local, and any forwarded header makes a request remote. Reverse in `plinkathon/security.py`
+- Local trust (Phase 1): decided on 2026-12-08, see 01-CONTEXT.md
 - Twitch tokens in a separate `tokens.json` written only by the Twitch source, not in Settings (Phase 6). Departs from `docs/handoff.md`, so it needs a `docs/decisions.md` entry. Default: separate file
 - Twitch tier upgrades and gift-to-paid switches (Phase 6): should they drop a ball? Default: count the sub or resub once and add no second ball for an upgrade or switch inside the same-user window
 - Signing after v1: apply to SignPath Foundation (free for open source, publisher shows as SignPath Foundation), pay for Artifact Signing (about $9.99 per month, individuals in the USA and Canada), or stay unsigned. v1 ships unsigned in every case (REL-06 is v2)

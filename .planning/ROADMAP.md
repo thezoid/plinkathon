@@ -30,7 +30,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Success Criteria** (what must be TRUE):
   1. The exe always uses its one data folder, and `run.ps1` and `run.bat` always use the project's `data` folder, even from a shortcut with a different "Start in" folder; settings, queue and results all land there, and `PLINKATHON_DATA` still overrides it
   2. A test adds a field with the `secret` widget hint, and that field is missing from the settings export and from the defaults endpoint without editing any second list
-  3. A request that carries forwarded headers, or a Host header outside 127.0.0.1, localhost, ::1 and the configured host, is asked for the token even with "Trust this PC" on, while a plain local dashboard or Streamer.bot request still works; a regression test covers both
+  3. A request that carries forwarded headers, a null Origin, or a Host header outside 127.0.0.1, localhost and ::1, is asked for the token even with "Trust this PC" on, while a plain local dashboard or Streamer.bot request still works; a regression test covers both
   4. From a fresh clone with no `.venv`, `run.bat` and `run.ps1` start the app in Windows PowerShell 5.1 and in PowerShell 7, with the result recorded per shell (a shell that is not installed is recorded as not checked)
   5. A streamer can unzip the Windows zip and start Plinkathon with Python removed from PATH; the zip holds the license, a SOURCE.txt naming the exact tag URL and commit, and third-party notices (Python runtime, native libraries, fonts); a smoke script builds the zip, starts the exe on a scratch data folder and fetches `/api/health`, `/overlay` and `/static/overlay.js` (checked on this PC; a clean machine with Smart App Control is not claimed)
 **Plans**: TBD
@@ -114,11 +114,11 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Goal**: The project is public at `thezoid/plinkathon` with passing CI, a tag-triggered release that ships the wheel and the Windows zip, and a README that shows what the finished product looks like
 **Depends on**: Phase 1, Phase 2, Phase 3, Phase 4, Phase 5, Phase 6, Phase 7 (the scrub covers the whole history, the media shows the finished product, and the release reuses Phase 1's build scripts)
 **Requirements**: REL-01, REL-03, REL-05
-**Owner input**: `plinkathon-github-files.zip` for the repo root (CI, issue forms, PR template, Dependabot; not recreated from memory), an explicit yes to create the public repo, to merge to main and to publish the first release. README media needs no approval, so it comes first.
+**Owner input**: `plinkathon-github-files.zip` for the repo root (CI, issue forms, PR template, Dependabot; not recreated from memory), an explicit yes to merge to main and to publish the first release. The public repo was created on 2026-12-08, ahead of this phase. README media needs no approval, so it comes first.
 **Success Criteria** (what must be TRUE):
   1. The README shows an overlay GIF (entrance, drops, jackpot, exit) and a dashboard screenshot of the finished build, and explains the SmartScreen "More info, Run anyway" warning and how to check the zip against its published checksum
-  2. Before the first push, no real names, personal emails, user profile paths or secrets appear in tracked files (including `.planning/`) or in git history, gitleaks is clean, source links point at `thezoid/plinkathon`, and `data/` is absent from the zip
-  3. After the owner approves, the public repo exists with CI from the owner's bundle passing on Windows and Ubuntu, secret scanning and push protection on, and the source links in the app, README and SECURITY file resolving
+  2. Before the release, no real names, personal emails, user profile paths or secrets appear in tracked files (including `.planning/`) or in git history, gitleaks is clean, source links point at `thezoid/plinkathon`, and `data/` is absent from the zip
+  3. The public repo has CI from the owner's bundle passing on Windows and Ubuntu, secret scanning and push protection on, and the source links in the app, README and SECURITY file resolving
   4. A dry run of the release workflow builds the wheel and the Windows zip, checks that the built exe starts, and uploads them without publishing; after the owner approves, pushing the first `v*` tag, which equals `plinkathon.__version__`, publishes a GitHub release with the wheel, the zip, checksums, release notes and provenance attestation
 **Plans**: TBD
 
