@@ -1,0 +1,136 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Plinkathon</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/fonts.css">
+  <link rel="stylesheet" href="/static/dashboard.css">
+</head>
+<body>
+  <header class="topBar">
+    <a class="brand" href="/dashboard"><span class="wordmark">Plinkathon</span></a>
+    <div class="statusRow" aria-live="polite">
+      <span class="pill" id="outputsPill"><span class="dot"></span><span class="pillText">No outputs yet</span></span>
+      <span class="pill" id="obsPill"><span class="dot"></span><span class="pillText">OBS off</span></span>
+      <span class="pill" id="overlayPill"><span class="dot"></span><span class="pillText">No overlay open</span></span>
+      <span class="pill brass" id="queuePill" hidden></span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="deck">
+      <div class="panel statsPanel">
+        <h2>So far</h2>
+        <dl class="stats" id="stats"></dl>
+      </div>
+
+      <div class="panel">
+        <h2>Try it</h2>
+        <p class="hint">Sends a fake event through the real pipeline, so your outputs get it too.</p>
+        <div class="testGrid">
+          <label>Viewer name <input id="testUser" value="test_viewer" autocomplete="off"></label>
+          <label>Tier
+            <select id="testTier">
+              <option value="1">Tier 1</option>
+              <option value="2">Tier 2</option>
+              <option value="3">Tier 3</option>
+              <option value="prime">Prime</option>
+            </select>
+          </label>
+        </div>
+        <div class="buttonRow wrap">
+          <button type="button" data-test='{"type":"sub"}'>Sub</button>
+          <button type="button" data-test='{"type":"resub"}'>Resub</button>
+          <button type="button" data-test='{"type":"gift","count":5}'>Gift 5</button>
+          <button type="button" data-test='{"type":"gift","count":50}'>Gift bomb of 50</button>
+          <button type="button" data-test='{"type":"custom","seconds":30}'>Tip worth 30 s</button>
+          <button type="button" id="rushBtn">Rush of 20</button>
+        </div>
+        <p class="hint" id="testResult" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <div class="panelHead">
+          <h2>Recent results</h2>
+          <button type="button" class="small ghost" id="refreshResults">Refresh</button>
+        </div>
+        <ol class="activity" id="activity"></ol>
+        <p class="empty" id="activityEmpty">Nothing yet. Press Sub above, or send an event from Streamer.bot.</p>
+      </div>
+    </section>
+
+    <section class="previewCol">
+      <div class="panel previewPanel">
+        <div class="panelHead">
+          <h2>Widget</h2>
+          <span class="previewNote" id="previewNote" hidden>Showing unsaved changes</span>
+        </div>
+        <div class="checker" id="previewWrap">
+          <iframe id="preview" src="/overlay?preview&ghost" title="Live widget preview" tabindex="-1"></iframe>
+        </div>
+        <div class="buttonRow wrap">
+          <button type="button" class="small" id="replayEnter">Play entrance</button>
+          <button type="button" class="small" id="replayExit">Play exit</button>
+          <button type="button" class="small" id="peekBtn" title="Brings the widget up in OBS too, so you can position it">Show on stream for 10 s</button>
+        </div>
+        <p class="hint">Add a Browser source in OBS with one of these links. 640 by 900 fits the default board with the list below it.</p>
+        <div class="linkList" id="linkList"></div>
+      </div>
+    </section>
+  </main>
+
+  <section class="panel settingsPanel" id="settings" aria-labelledby="settingsTitle">
+    <div class="panelHead">
+      <h2 id="settingsTitle">Settings</h2>
+      <div class="buttonRow">
+        <button type="button" class="small ghost" id="importBtn">Import</button>
+        <button type="button" class="small ghost" id="exportBtn">Export</button>
+        <button type="button" class="small ghost dangerText" id="resetTabBtn">Reset this tab</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+    </div>
+    <div class="tabs" role="tablist" id="tabs" aria-label="Settings sections"></div>
+    <div id="tabPanels"></div>
+    <div class="saveBar" id="saveBar" hidden>
+      <span>Unsaved changes</span>
+      <button type="button" class="ghost" id="discardBtn">Discard</button>
+      <button type="button" class="primary" id="saveBtn">Save changes</button>
+    </div>
+  </section>
+
+  <footer class="footer">
+    Plinkathon <span id="version"></span> is free software under the GNU AGPL v3 or later.
+    <a id="sourceLink" href="#" target="_blank" rel="noopener">Source code</a>
+    <a href="/docs" target="_blank" rel="noopener">API docs</a>
+  </footer>
+
+  <datalist id="obsInputs"></datalist>
+  <datalist id="themeFiles"></datalist>
+
+  <dialog id="tokenDialog">
+    <form method="dialog">
+      <h2>Paste your API token</h2>
+      <p>This browser isn't on the PC running Plinkathon, so it needs the token. Find it in <code>data/settings.json</code> under <code>apiToken</code>.</p>
+      <input id="tokenInput" autocomplete="off" spellcheck="false" aria-label="API token">
+      <div class="buttonRow end"><button class="primary" value="save">Use token</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="confirmDialog">
+    <form method="dialog">
+      <h2 id="confirmTitle">Are you sure?</h2>
+      <p id="confirmText"></p>
+      <div class="buttonRow end">
+        <button value="cancel" class="ghost">Cancel</button>
+        <button value="ok" class="primary" id="confirmOk">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/static/dashboard.js"></script>
+</body>
+</html>

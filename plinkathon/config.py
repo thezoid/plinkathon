@@ -1,0 +1,441 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Settings model and persistence.
+
+Every field here shows up in the dashboard automatically: the dashboard renders
+Settings.model_json_schema(). To add a setting, add a Field with a title (and
+optionally a description or widget hint). No JS changes needed.
+
+Widget hints (json_schema_extra={"widget": ...}):
+  duration    seconds, typed as 1:30, 90s, 2m
+  color       color picker plus hex text
+  secret      masked text with Show, Copy, New
+  textarea    multi-line text
+  template    multi-line text with the template variable chips underneath
+  slots       the plinko slot table
+  objectList  a list of sub-models, rendered as editable cards (used for outputs)
+  themeFile   text input with a list of CSS files found in data/themes
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import secrets
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+dataDir = Path(os.environ.get("PLINKATHON_DATA", Path.cwd() / "data"))
+
+
+def widget(name: str, **extra) -> dict:
+    return {"widget": name, **extra}
+
+
+def labels(**names: str) -> dict:
+    """Friendly names for a Literal field's options, shown in the dashboard dropdown."""
+    return {"enumLabels": names}
+
+
+effectLabels = labels(
+    fade="Fade", pop="Pop up", zoom="Zoom in", slideLeft="Slide, left side", slideRight="Slide, right side",
+    slideUp="Slide, bottom edge", slideDown="Slide, top edge", drop="Drop", flip="Flip", none="None (instant)",
+)
+easingLabels = labels(smooth="Smooth", snappy="Snappy", bounce="Bouncy overshoot", gentle="Gentle", linear="Linear")
+
+
+# board
+
+
+class PlinkoSlot(BaseModel):
+    label: str = Field("1x", max_length=12, title="Label")
+    mode: Literal["multiply", "add"] = Field("multiply", title="Mode")
+    value: float = Field(1.0, ge=-86400, le=86400, title="Value")
+    weight: float = Field(1.0, ge=0, title="Weight")
+    color: str = Field("#5BC0EB", title="Color")
+
+
+def defaultSlots() -> list[PlinkoSlot]:
+    # Weights follow a real 8-row plinko board (binomial), so edges are rare.
+    # Average payout with these defaults is about 1.07x.
+    spec = [
+        ("5x", 5, 1, "#FF5D8F"),
+        ("2x", 2, 8, "#F2C14E"),
+        ("1.5x", 1.5, 28, "#3DDC97"),
+        ("1x", 1, 56, "#5BC0EB"),
+        ("0.5x", 0.5, 70, "#9B8AC4"),
+        ("1x", 1, 56, "#5BC0EB"),
+        ("1.5x", 1.5, 28, "#3DDC97"),
+        ("2x", 2, 8, "#F2C14E"),
+        ("5x", 5, 1, "#FF5D8F"),
+    ]
+    return [PlinkoSlot(label=l, mode="multiply", value=v, weight=w, color=c) for l, v, w, c in spec]
+
+
+class BoardSettings(BaseModel):
+    """Slots, odds and pacing. The server rolls every result, so every overlay shows the same outcome and results still go out with no overlay open."""
+
+    model_config = {"title": "Board"}
+
+    enabled: bool = Field(
+        True, title="Drop balls", description="Off: events skip the board and go out at their base value right away."
+    )
+    slots: list[PlinkoSlot] = Field(
+        default_factory=defaultSlots,
+        min_length=2,
+        max_length=17,
+        title="Slots",
+        description="Rows of pegs = slots minus one. Weight is the relative chance of landing there.",
+        json_schema_extra=widget("slots"),
+    )
+    jackpotAt: float = Field(
+        5,
+        ge=0,
+        title="Jackpot at",
+        description="A drop that pays this many times its base or more gets the jackpot treatment. 0 turns it off.",
+    )
+    dropDurationMs: int = Field(3500, ge=800, le=20000, title="Fall time (ms)")
+    dropSpacingMs: int = Field(350, ge=0, le=10000, title="Gap between balls (ms)")
+    maxBallsInFlight: int = Field(5, ge=1, le=50, title="Max balls on the board at once")
+    maxQueuedBalls: int = Field(
+        100,
+        ge=0,
+        le=5000,
+        title="Max balls waiting",
+        description="Past this, extra balls are rolled instantly (same odds, no animation) so a huge raid doesn't take an hour.",
+    )
+
+
+# events
+
+
+class EventSettings(BaseModel):
+    """What each event is worth before the board, and how gift bombs are grouped."""
+
+    model_config = {"title": "Subs and gifts"}
+
+    secondsPerSub: float = Field(60, ge=0, title="Base time per tier 1 sub", json_schema_extra=widget("duration"))
+    tier1Multiplier: float = Field(1, ge=0, title="Tier 1 multiplier")
+    tier2Multiplier: float = Field(2, ge=0, title="Tier 2 multiplier")
+    tier3Multiplier: float = Field(5, ge=0, title="Tier 3 multiplier")
+    primeMultiplier: float = Field(1, ge=0, title="Prime multiplier")
+    resubsCount: bool = Field(True, title="Resubs drop a ball")
+    globalMultiplier: float = Field(
+        1, ge=0, title="Happy hour multiplier", description="Applied to every event. Set to 2 for double time."
+    )
+    groupGiftBatches: bool = Field(
+        True,
+        title="One ball per gift batch",
+        description="On: a 50 gift bomb drops one ball worth 50 subs. Off: it splits into several balls.",
+    )
+    maxBallsPerBatch: int = Field(10, ge=1, le=100, title="Max balls per batch", description="Used when batches are split.")
+    giftBatchWindowMs: int = Field(
+        1500,
+        ge=0,
+        le=30000,
+        title="Gift grouping window (ms)",
+        description="Single gifts from the same gifter inside this window merge into one batch.",
+    )
+    suppressBombChildren: bool = Field(
+        True,
+        title="Ignore per-recipient gifts after a bomb",
+        description="Twitch sends a bomb event, then one event per recipient. On: only the bomb counts.",
+    )
+    bombSuppressSeconds: int = Field(
+        60, ge=1, le=600, title="Bomb follow-up window (s)", description="How long after a bomb its per-recipient events are ignored."
+    )
+    customEventsDrop: bool = Field(
+        True, title="Custom events drop a ball", description="Tips, bits and anything sent as type custom."
+    )
+
+
+# look
+
+
+class LookSettings(BaseModel):
+    """What viewers see. The preview shows your changes as you make them; open overlays update when you save."""
+
+    model_config = {"title": "Look"}
+
+    boardWidth: int = Field(560, ge=240, le=1600, title="Board width (px)")
+    pegScale: float = Field(1, ge=0.4, le=2.5, title="Peg size")
+    ballScale: float = Field(1, ge=0.4, le=2.5, title="Ball size")
+    rowSpacing: float = Field(0.8, ge=0.5, le=1.6, title="Row spacing")
+    feedPosition: Literal["below", "right", "left", "hidden"] = Field(
+        "below", title="Recent drops position", json_schema_extra=labels(below="Below the board", right="Right of the board", left="Left of the board", hidden="Hidden")
+    )
+    feedLength: int = Field(5, ge=1, le=12, title="Recent drops shown")
+    floaterShows: Literal["result", "bonus", "label"] = Field(
+        "result",
+        title="What pops out of the slot",
+        json_schema_extra=labels(result="Total time from that drop", bonus="Only what the board added or took", label="The slot label"),
+    )
+    showBallNames: bool = Field(True, title="Show the viewer's name on their ball")
+    growBatchBalls: bool = Field(True, title="Bigger balls for bigger gift batches")
+    soundEnabled: bool = Field(
+        True, title="Sound effects", description="Peg ticks, landing chimes and a jackpot fanfare. Tick 'Control audio via OBS' on the browser source to mix them."
+    )
+    soundVolume: int = Field(40, ge=0, le=100, title="Sound volume")
+    displayFont: str = Field("Bungee, 'Arial Black', sans-serif", title="Display font")
+    bodyFont: str = Field("'Atkinson Hyperlegible', 'Segoe UI', sans-serif", title="Body font")
+    textColor: str = Field("#FFF4E0", title="Text", json_schema_extra=widget("color"))
+    accentColor: str = Field("#FF5D8F", title="Accent", json_schema_extra=widget("color"))
+    pegColor: str = Field("#F2C14E", title="Pegs", json_schema_extra=widget("color"))
+    boardColor: str = Field(
+        "#2A1E47", title="Board backing", description="Type transparent for none.", json_schema_extra=widget("color")
+    )
+    bucketTextColor: str = Field("#1E1433", title="Slot label text", json_schema_extra=widget("color"))
+    ballColor: str = Field("#FFF4E0", title="Ball: tier 1 and Prime", json_schema_extra=widget("color"))
+    tier2BallColor: str = Field("#5BC0EB", title="Ball: tier 2", json_schema_extra=widget("color"))
+    tier3BallColor: str = Field("#F2C14E", title="Ball: tier 3", json_schema_extra=widget("color"))
+    giftBallColor: str = Field("#FF5D8F", title="Ball: gifts", json_schema_extra=widget("color"))
+    themeFile: str = Field(
+        "",
+        title="Theme file",
+        description="Optional CSS file from data/themes (for example neon.css), loaded after the colors above.",
+        json_schema_extra=widget("themeFile"),
+    )
+    customCss: str = Field("", title="Custom CSS", json_schema_extra=widget("textarea"))
+
+    @field_validator("themeFile")
+    @classmethod
+    def plainFileName(cls, value: str) -> str:
+        value = value.strip()
+        if value and (not value.endswith(".css") or "/" in value or "\\" in value or value.startswith(".")):
+            raise ValueError("use a plain file name ending in .css, like neon.css")
+        return value
+
+
+# animation
+
+effectNames = Literal["fade", "pop", "zoom", "slideLeft", "slideRight", "slideUp", "slideDown", "drop", "flip", "none"]
+easingNames = Literal["smooth", "snappy", "bounce", "gentle", "linear"]
+
+
+class AnimationSettings(BaseModel):
+    """How the widget comes and goes, and how lively the board is. The server waits for the entrance to finish before the first ball falls, so results never fire before viewers can see them."""
+
+    model_config = {"title": "Animations"}
+
+    autoHide: bool = Field(True, title="Hide the widget when nothing is happening", description="Off: always on screen.")
+    enterEffect: effectNames = Field(
+        "pop", title="Entrance", description="Slides come in from the edge named. Drop falls in from above.", json_schema_extra=effectLabels
+    )
+    enterDurationMs: int = Field(650, ge=0, le=5000, title="Entrance length (ms)")
+    enterEasing: easingNames = Field("bounce", title="Entrance easing", json_schema_extra=easingLabels)
+    beatMs: int = Field(250, ge=0, le=5000, title="Pause before the first ball (ms)")
+    holdAfterMs: int = Field(3500, ge=0, le=120000, title="Stay on screen after the last landing (ms)")
+    exitEffect: effectNames = Field(
+        "fade", title="Exit", description="The entrance played backwards: a left-side slide leaves to the left.", json_schema_extra=effectLabels
+    )
+    exitDurationMs: int = Field(500, ge=0, le=5000, title="Exit length (ms)")
+    exitEasing: easingNames = Field("smooth", title="Exit easing", json_schema_extra=easingLabels)
+    slideDistance: int = Field(240, ge=0, le=3000, title="Slide distance (px)", description="0 slides from fully off screen.")
+    staggerMs: int = Field(
+        120, ge=0, le=3000, title="Recent drops follow the board by (ms)", description="0 moves the board and the list together."
+    )
+    ballEntry: Literal["fall", "pop"] = Field(
+        "fall", title="Balls arrive by", json_schema_extra=labels(fall="Falling in from above", pop="Popping in at the top")
+    )
+    pegWobble: bool = Field(True, title="Pegs wobble when hit")
+    ballSquash: bool = Field(True, title="Balls squash on impact")
+    ballTrail: bool = Field(True, title="Ball trail")
+    bucketPulse: bool = Field(True, title="Slots pulse on landing")
+    floaterStyle: Literal["rise", "pop", "none"] = Field(
+        "rise", title="How it pops out", json_schema_extra=labels(rise="Rise and fade", pop="Pop and hold", none="Don't show it")
+    )
+    feedAnimation: Literal["slide", "fade", "pop", "none"] = Field(
+        "slide", title="New entries in recent drops", json_schema_extra=labels(slide="Slide in", fade="Fade in", pop="Pop in", none="Appear")
+    )
+    confetti: bool = Field(True, title="Confetti on a jackpot")
+    confettiAmount: int = Field(110, ge=0, le=400, title="Confetti pieces")
+    jackpotFlash: bool = Field(True, title="Flash the board on a jackpot")
+    jackpotShake: bool = Field(True, title="Shake the board on a jackpot")
+    reduceMotion: bool = Field(
+        False, title="Reduce motion", description="Plain fades only, no shake, no confetti. Results still play out the same."
+    )
+
+    def entranceTotalMs(self) -> int:
+        if self.reduceMotion:
+            return min(self.enterDurationMs, 300) + self.beatMs
+        return self.enterDurationMs + self.staggerMs + self.beatMs
+
+    def exitTotalMs(self) -> int:
+        if self.reduceMotion:
+            return min(self.exitDurationMs, 300)
+        return self.exitDurationMs + self.staggerMs
+
+
+# text
+
+
+class TextSettings(BaseModel):
+    """Every word the overlay shows. Use {user}, {count} and {tier} where they fit."""
+
+    model_config = {"title": "Text"}
+
+    subText: str = Field("{user} subbed", title="Sub")
+    primeText: str = Field("{user} subbed with Prime", title="Prime sub")
+    tierText: str = Field("{user} subbed at tier {tier}", title="Tier 2 or 3 sub")
+    resubText: str = Field("{user} resubbed", title="Resub")
+    giftOneText: str = Field("{user} gifted a sub", title="One gift")
+    giftManyText: str = Field("{user} gifted {count}", title="Gift batch")
+    customText: str = Field("{user} boosted", title="Custom event")
+    jackpotText: str = Field("Jackpot!", title="Jackpot banner")
+    ballCountText: str = Field("×{count}", max_length=12, title="Count on a batch ball")
+
+
+# outputs
+
+
+defaultBody = "{json}"
+
+
+class OutputTarget(BaseModel):
+    name: str = Field("My timer", min_length=1, max_length=40, title="Name")
+    enabled: bool = Field(True, title="On")
+    fireOn: Literal["land", "drop"] = Field(
+        "land",
+        title="Send when",
+        description="The result is decided before the ball falls, so sending early is safe if your timer lags.",
+        json_schema_extra=labels(land="The ball lands", drop="The ball starts falling"),
+    )
+    method: Literal["POST", "PUT", "GET"] = Field("POST", title="Method")
+    url: str = Field("", title="URL", description="Template variables work here too, URL-encoded for you.")
+    headers: str = Field("", title="Headers", description="One per line, like Authorization: Bearer abc", json_schema_extra=widget("textarea", rows=2))
+    bodyTemplate: str = Field(
+        defaultBody,
+        title="Body",
+        description="{json} is the full result. Inside a JSON body, text values are escaped for you, so write \"{user}\" with quotes and {resultSeconds} without.",
+        json_schema_extra=widget("template"),
+    )
+    sign: bool = Field(True, title="Sign with HMAC", description="Adds X-Plinkathon-Signature: sha256=... using the signing secret.")
+    timeoutMs: int = Field(3000, ge=250, le=30000, title="Timeout (ms)")
+    retries: int = Field(2, ge=0, le=5, title="Retries")
+
+
+class OutputSettings(BaseModel):
+    """Where results go. Point these at your subathon timer, your bot, or anything that takes an HTTP request."""
+
+    model_config = {"title": "Send results"}
+
+    targets: list[OutputTarget] = Field(
+        default_factory=list, max_length=20, title="Outputs", json_schema_extra=widget("objectList", itemTitle="name")
+    )
+    signingSecret: str = Field(
+        default_factory=lambda: secrets.token_urlsafe(24), title="Signing secret", json_schema_extra=widget("secret")
+    )
+
+    @field_validator("targets")
+    @classmethod
+    def uniqueNames(cls, targets: list[OutputTarget]) -> list[OutputTarget]:
+        seen: set[str] = set()
+        for target in targets:
+            base, n = target.name.strip() or "Output", 2
+            name = base
+            while name.lower() in seen:
+                name, n = f"{base} {n}", n + 1
+            target.name = name
+            seen.add(name.lower())
+        return targets
+
+
+# obs
+
+
+class ObsSettings(BaseModel):
+    """Optional. Talk to OBS 28 or newer over its built-in WebSocket server (Tools, WebSocket Server Settings)."""
+
+    model_config = {"title": "OBS"}
+
+    enabled: bool = Field(False, title="Connect to OBS")
+    host: str = Field("127.0.0.1", title="Host")
+    port: int = Field(4455, ge=1, le=65535, title="Port")
+    password: str = Field("", title="Password", json_schema_extra=widget("secret"))
+    broadcastCustomEvents: bool = Field(
+        True,
+        title="Broadcast results to other OBS WebSocket apps",
+        description="Sends a CustomEvent with realm plinkathon. Streamer.bot, SAMMI or Advanced Scene Switcher can react to it.",
+    )
+    lastDropTextSource: str = Field("", title="Text source for the last drop", description="Optional. Text (GDI+) or Text (FreeType 2).")
+    lastDropTextTemplate: str = Field("{user}  {label}  +{result}", title="Last drop text")
+    dropMediaSource: str = Field("", title="Media source to play on each landing", description="Optional sound or clip.")
+    jackpotMediaSource: str = Field("", title="Media source to play on a jackpot", description="Optional.")
+
+
+# access
+
+
+class AccessSettings(BaseModel):
+    """Who can send events and change settings."""
+
+    model_config = {"title": "API access"}
+
+    apiToken: str = Field(
+        default_factory=lambda: secrets.token_urlsafe(24), title="API token", json_schema_extra=widget("secret")
+    )
+    allowLocalWithoutToken: bool = Field(
+        True, title="Trust this PC", description="Requests from 127.0.0.1 skip the token. GET hooks always need it."
+    )
+
+
+class Settings(BaseModel):
+    board: BoardSettings = Field(default_factory=BoardSettings)
+    events: EventSettings = Field(default_factory=EventSettings)
+    overlay: LookSettings = Field(default_factory=LookSettings)
+    animation: AnimationSettings = Field(default_factory=AnimationSettings)
+    text: TextSettings = Field(default_factory=TextSettings)
+    outputs: OutputSettings = Field(default_factory=OutputSettings)
+    obs: ObsSettings = Field(default_factory=ObsSettings)
+    access: AccessSettings = Field(default_factory=AccessSettings)
+
+    def publicView(self) -> dict:
+        """What overlays receive. No secrets, no URLs."""
+        return {
+            "overlay": self.overlay.model_dump(),
+            "animation": self.animation.model_dump(),
+            "text": self.text.model_dump(),
+            "slots": [s.model_dump() for s in self.board.slots],
+            "dropDurationMs": self.board.dropDurationMs,
+            "jackpotAt": self.board.jackpotAt,
+        }
+
+
+secretPaths = [("outputs", "signingSecret"), ("obs", "password"), ("access", "apiToken")]
+
+
+def withoutSecrets(data: dict) -> dict:
+    clean = json.loads(json.dumps(data))
+    for section, key in secretPaths:
+        clean.get(section, {}).pop(key, None)
+    return clean
+
+
+def atomicWriteJson(path: Path, data) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+class SettingsStore:
+    def __init__(self, path: Path | None = None):
+        self.path = path or dataDir / "settings.json"
+        self.settings = self.load()
+
+    def load(self) -> Settings:
+        if self.path.exists():
+            try:
+                return Settings.model_validate_json(self.path.read_text(encoding="utf-8"))
+            except Exception as err:  # bad hand edit: keep a copy, start fresh
+                backup = self.path.with_suffix(".broken.json")
+                os.replace(self.path, backup)
+                print(f"[plinkathon] settings.json was invalid ({err}); moved to {backup.name}")
+        settings = Settings()
+        atomicWriteJson(self.path, settings.model_dump())
+        return settings
+
+    def save(self, settings: Settings) -> None:
+        self.settings = settings
+        atomicWriteJson(self.path, settings.model_dump())

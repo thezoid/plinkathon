@@ -1,0 +1,434 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The core of the monolith: event intake, the ball queue, result delivery, OBS and live clients.
+
+Flow: event in -> intake (dedupe, gift grouping) -> roll the result -> queue ->
+launch (overlay animates) -> land -> send to outputs, OBS and /ws.
+The result is decided when the ball is queued, so a crash or restart never changes it.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import shutil
+import time
+import uuid
+from collections import deque
+from pathlib import Path
+
+import httpx
+from fastapi import WebSocket
+
+from .config import OutputTarget, Settings, SettingsStore, atomicWriteJson, dataDir
+from .events import EventIntake, InboundEvent, planDrops
+from .obs import ObsClient
+from .outputs import OutputDispatcher
+from .plinko import passThrough, rollDrop
+from .templates import buildPayload, render, templateValues
+
+packagedThemes = Path(__file__).parent / "themes"
+
+
+def nowMs() -> int:
+    return int(time.time() * 1000)
+
+
+def emptyStats() -> dict:
+    return {"drops": 0, "subs": 0, "baseMs": 0, "resultMs": 0, "jackpots": 0, "best": None}
+
+
+class Engine:
+    def __init__(self, root: Path | None = None, transport: httpx.AsyncBaseTransport | None = None, clock=nowMs):
+        self.clock = clock
+        self.root = root or dataDir
+        self.store = SettingsStore(self.root / "settings.json")
+        self.queuePath = self.root / "queue.json"
+        self.logPath = self.root / "results.jsonl"
+        self.themesDir = self.root / "themes"
+        self.intake = EventIntake()
+        self.outputs = OutputDispatcher(transport)
+        self.obs = ObsClient(lambda: self.settings.obs, self.onObsStatus)
+        self.clients: dict[WebSocket, str] = {}
+        self.queue: list[dict] = []
+        self.inFlight: dict[str, asyncio.Task] = {}
+        self.airborne: dict[str, dict] = {}  # dropId -> result entry while the ball falls
+        self.lastLaunchMs = 0
+        self.recent: deque[dict] = deque(maxlen=200)
+        self.byId: dict[str, dict] = {}
+        self.stats = emptyStats()
+        self.targetHealth: dict[str, dict] = {}
+        self.tasks: list[asyncio.Task] = []
+        # widget visibility: hidden -> entering -> shown -> exiting -> hidden
+        self.presence = "hidden" if self.settings.animation.autoHide else "shown"
+        self.presenceUntil = 0
+        self.lastActivityMs = 0
+        self.peekUntil = 0
+        self.ensureThemes()
+        self.loadQueue()
+        self.loadLog()
+
+    @property
+    def settings(self) -> Settings:
+        return self.store.settings
+
+    # lifecycle
+
+    async def start(self) -> None:
+        await self.outputs.start()
+        self.tasks = [asyncio.create_task(self.tickLoop()), asyncio.create_task(self.obs.runForever())]
+
+    async def stop(self) -> None:
+        for task in self.tasks + list(self.inFlight.values()):
+            task.cancel()
+        await asyncio.gather(*self.tasks, *self.inFlight.values(), return_exceptions=True)
+        for unit in self.intake.flushDue(self.clock(), force=True):
+            self.enqueueUnit(unit)  # keep any half-open gift batch
+        self.saveQueue()
+        await self.outputs.stop()
+
+    # live clients
+
+    async def connect(self, ws: WebSocket, role: str) -> None:
+        await ws.accept()
+        self.clients[ws] = role
+        await ws.send_json(self.helloMessage())
+        self.broadcastStatus()
+
+    def disconnect(self, ws: WebSocket) -> None:
+        self.clients.pop(ws, None)
+        self.broadcastStatus()
+
+    def helloMessage(self) -> dict:
+        return {
+            "type": "hello",
+            "config": self.settings.publicView(),
+            "recent": [self.publicEntry(e) for e in list(self.recent)[:20]],
+            "status": self.statusView(),
+            "stats": self.stats,
+            "presence": self.presence,
+        }
+
+    def statusView(self) -> dict:
+        targets = [t for t in self.settings.outputs.targets if t.enabled]
+        failing = [t.name for t in targets if self.targetHealth.get(t.name, {}).get("ok") is False]
+        roles = list(self.clients.values())
+        return {
+            "obs": self.obs.status,
+            "obsVersion": self.obs.obsVersion,
+            "overlays": roles.count("overlay"),
+            "dashboards": roles.count("dashboard"),
+            "queued": sum(1 for d in self.queue if d["state"] == "queued"),
+            "inFlight": len(self.inFlight),
+            "outputs": len(targets),
+            "failingOutputs": failing,
+            "presence": self.presence,
+        }
+
+    def broadcast(self, message: dict) -> None:
+        for ws in list(self.clients):
+            asyncio.create_task(self.safeSend(ws, message))
+
+    async def safeSend(self, ws: WebSocket, message: dict) -> None:
+        try:
+            await ws.send_json(message)
+        except Exception:
+            self.clients.pop(ws, None)
+
+    def broadcastStatus(self) -> None:
+        self.broadcast({"type": "status", "status": self.statusView()})
+
+    def onObsStatus(self, status: str) -> None:
+        print(f"[plinkathon] OBS: {status}")
+        self.broadcastStatus()
+
+    @staticmethod
+    def publicEntry(entry: dict) -> dict:
+        """Result without delivery details (those need the API token)."""
+        return {k: v for k, v in entry.items() if k != "deliveries"}
+
+    # settings
+
+    def updateSettings(self, newSettings: Settings) -> None:
+        obsChanged = newSettings.obs != self.settings.obs
+        self.store.save(newSettings)
+        if obsChanged:
+            self.obs.reconnect()
+        names = {t.name for t in newSettings.outputs.targets}
+        self.targetHealth = {k: v for k, v in self.targetHealth.items() if k in names}
+        self.broadcast({"type": "config", "config": newSettings.publicView()})
+        self.updatePresence()
+        self.broadcastStatus()
+
+    # intake
+
+    def handleEvent(self, event: InboundEvent) -> str:
+        status, units = self.intake.receive(event, self.settings.events, self.clock())
+        for unit in units:
+            self.enqueueUnit(unit)
+        return status
+
+    def enqueueUnit(self, unit: dict) -> None:
+        board = self.settings.board
+        useBoard, parts = planDrops(unit, self.settings.events, board.enabled)
+        for baseMs in parts:
+            countShare = unit["count"] if len(parts) == 1 else max(1, round(unit["count"] / len(parts)))
+            if not useBoard:
+                self.resolve(self.makeDrop(unit, passThrough(baseMs), countShare), instant=True)
+            elif len(self.queue) >= board.maxQueuedBalls:
+                self.resolve(self.makeDrop(unit, rollDrop(board.slots, baseMs), countShare), instant=True)
+            else:
+                self.queue.append(self.makeDrop(unit, rollDrop(board.slots, baseMs), countShare))
+        self.saveQueue()
+
+    def makeDrop(self, unit: dict, roll: dict, count: int) -> dict:
+        jackpotAt = self.settings.board.jackpotAt
+        ratio = roll["resultMs"] / roll["baseMs"] if roll["baseMs"] else 0
+        return {
+            "dropId": uuid.uuid4().hex[:12],
+            "state": "queued",
+            "user": unit["user"],
+            "type": unit["type"],
+            "tier": unit["tier"],
+            "count": count,
+            "source": unit.get("source"),
+            "eventId": unit.get("eventId"),
+            "jackpot": bool(jackpotAt) and roll["slotIndex"] is not None and ratio >= jackpotAt,
+            **roll,
+        }
+
+    # widget visibility
+
+    def wantsVisible(self, now: int) -> bool:
+        hold = self.settings.animation.holdAfterMs
+        return bool(self.queue) or bool(self.inFlight) or now < self.lastActivityMs + hold or now < self.peekUntil
+
+    def setPresence(self, state: str, now: int, lastsMs: int = 0) -> None:
+        self.presence = state
+        self.presenceUntil = now + lastsMs
+        if state in ("entering", "exiting"):
+            self.broadcast({"type": "widget", "state": "enter" if state == "entering" else "exit"})
+        elif state == "shown":
+            self.broadcast({"type": "widget", "state": "shown"})
+
+    def updatePresence(self) -> None:
+        anim = self.settings.animation
+        now = self.clock()
+        if not anim.autoHide:
+            if self.presence != "shown":
+                self.setPresence("shown", now)
+            return
+        wanted = self.wantsVisible(now)
+        if self.presence in ("hidden", "exiting") and wanted:
+            self.setPresence("entering", now, anim.entranceTotalMs())
+        elif self.presence == "entering" and now >= self.presenceUntil:
+            self.presence = "shown"
+        elif self.presence == "shown" and not wanted:
+            self.setPresence("exiting", now, anim.exitTotalMs())
+        elif self.presence == "exiting" and now >= self.presenceUntil:
+            self.presence = "hidden"
+
+    def peek(self, seconds: float) -> None:
+        """Show the widget for a while with no event, for positioning it in OBS or testing animations."""
+        self.peekUntil = self.clock() + int(seconds * 1000)
+        self.updatePresence()
+
+    # launching and landing
+
+    def launchReady(self) -> None:
+        board = self.settings.board
+        now = self.clock()
+        if self.presence != "shown":
+            return  # wait for the entrance to finish
+        for drop in self.queue:
+            if len(self.inFlight) >= board.maxBallsInFlight or now - self.lastLaunchMs < board.dropSpacingMs:
+                break
+            if drop["state"] != "queued":
+                continue
+            drop["state"] = "falling"
+            self.lastLaunchMs = now
+            entry = self.makeEntry(drop, instant=False)
+            self.airborne[drop["dropId"]] = entry
+            self.inFlight[drop["dropId"]] = asyncio.create_task(self.fly(drop, board.dropDurationMs))
+            self.broadcast({"type": "drop", "drop": {**self.publicEntry(entry), "path": drop["path"], "slotCount": drop["slotCount"], "durationMs": board.dropDurationMs}})
+            self.dispatch(entry, "drop")
+
+    async def fly(self, drop: dict, durationMs: int) -> None:
+        try:
+            await asyncio.sleep(durationMs / 1000)
+            self.queue = [d for d in self.queue if d["dropId"] != drop["dropId"]]
+            self.saveQueue()
+            entry = self.airborne.pop(drop["dropId"], None) or self.makeEntry(drop, instant=False)
+            self.land(entry)
+        finally:
+            self.inFlight.pop(drop["dropId"], None)
+
+    def resolve(self, drop: dict, instant: bool) -> dict:
+        """Settle a result with no animation (board off, or the queue is full)."""
+        entry = self.makeEntry(drop, instant=instant)
+        self.dispatch(entry, "drop")
+        self.land(entry)
+        return entry
+
+    def makeEntry(self, drop: dict, instant: bool) -> dict:
+        keys = ["dropId", "user", "type", "tier", "count", "slotIndex", "label", "color", "mode", "slotValue", "baseMs", "resultMs", "jackpot", "source", "eventId"]
+        entry = {k: drop.get(k) for k in keys}
+        entry.update({"ts": self.clock(), "instant": instant, "deliveries": {}})
+        return entry
+
+    def land(self, entry: dict) -> None:
+        entry["ts"] = self.clock()
+        self.lastActivityMs = entry["ts"]
+        self.recent.appendleft(entry)
+        self.byId[entry["dropId"]] = entry
+        if len(self.byId) > 400:
+            live = {e["dropId"] for e in self.recent}
+            self.byId = {k: v for k, v in self.byId.items() if k in live}
+        self.countStats(entry)
+        self.writeLog({"kind": "landed", **self.publicEntry(entry)})
+        self.broadcast({"type": "landed", "entry": self.publicEntry(entry), "stats": self.stats})
+        self.dispatch(entry, "land")
+        self.notifyObs(entry)
+
+    # outputs
+
+    def dispatch(self, entry: dict, phase: str) -> None:
+        for target in self.settings.outputs.targets:
+            if target.enabled and target.fireOn == phase:
+                self.outputs.spawn(self.sendTo(target, entry))
+
+    async def sendTo(self, target: OutputTarget, entry: dict) -> dict:
+        values = templateValues(buildPayload(entry))
+        record = await self.outputs.deliver(target, values, self.settings.outputs.signingSecret)
+        record["at"] = self.clock()
+        entry["deliveries"][target.name] = record
+        self.targetHealth[target.name] = {"ok": record["ok"], "at": record["at"], "error": record["error"]}
+        self.writeLog({"kind": "delivery", "dropId": entry["dropId"], "target": target.name, **record})
+        self.broadcast({"type": "delivery", "dropId": entry["dropId"], "target": target.name, "ok": record["ok"], "status": record["status"]})
+        if not record["ok"]:
+            print(f"[plinkathon] output '{target.name}' failed for {entry['user']}: {record['error']}")
+        self.broadcastStatus()
+        return record
+
+    def resend(self, dropId: str, targetName: str | None = None) -> list[str]:
+        entry = self.byId.get(dropId)
+        if not entry:
+            return []
+        names = []
+        for target in self.settings.outputs.targets:
+            previous = entry["deliveries"].get(target.name)
+            wanted = target.name == targetName if targetName else (previous is not None and not previous["ok"])
+            if wanted:
+                names.append(target.name)
+                self.outputs.spawn(self.sendTo(target, entry))
+        return names
+
+    async def testOutput(self, target: OutputTarget) -> dict:
+        slots = self.settings.board.slots
+        best = max(range(len(slots)), key=lambda i: slots[i].value if slots[i].mode == "multiply" else 0)
+        baseMs = int(self.settings.events.secondsPerSub * 1000)
+        drop = {
+            "dropId": "test" + uuid.uuid4().hex[:8], "user": "test_viewer", "type": "sub", "tier": "1", "count": 1,
+            "source": "dashboard test", "eventId": None, "jackpot": False,
+            **rollDrop([slots[best]], baseMs),
+        }
+        drop["slotIndex"] = best
+        entry = self.makeEntry(drop, instant=True)
+        values = templateValues(buildPayload(entry))
+        record = await self.outputs.deliver(target, values, self.settings.outputs.signingSecret)
+        return record
+
+    # OBS
+
+    def notifyObs(self, entry: dict) -> None:
+        if not self.obs.connected:
+            return
+        cfg = self.settings.obs
+        payload = buildPayload(entry)
+        values = templateValues(payload)
+        if cfg.lastDropTextSource:
+            asyncio.create_task(self.obs.setText(cfg.lastDropTextSource, render(cfg.lastDropTextTemplate, values)))
+        if cfg.dropMediaSource:
+            asyncio.create_task(self.obs.restartMedia(cfg.dropMediaSource))
+        if entry["jackpot"] and cfg.jackpotMediaSource:
+            asyncio.create_task(self.obs.restartMedia(cfg.jackpotMediaSource))
+        if cfg.broadcastCustomEvents:
+            asyncio.create_task(self.obs.broadcastCustomEvent({"realm": "plinkathon", "type": "landed", "payload": payload}))
+
+    # background loop
+
+    async def tickLoop(self) -> None:
+        tick = 0
+        while True:
+            await asyncio.sleep(0.1)
+            tick += 1
+            try:
+                for unit in self.intake.flushDue(self.clock()):
+                    self.enqueueUnit(unit)
+                self.updatePresence()
+                self.launchReady()
+                if tick % 100 == 0:
+                    self.broadcastStatus()
+            except Exception as err:  # never let the loop die mid-stream
+                print(f"[plinkathon] tick error: {err}")
+
+    # persistence
+
+    def saveQueue(self) -> None:
+        atomicWriteJson(self.queuePath, self.queue)
+
+    def loadQueue(self) -> None:
+        if not self.queuePath.exists():
+            return
+        try:
+            self.queue = json.loads(self.queuePath.read_text(encoding="utf-8"))
+        except Exception as err:
+            print(f"[plinkathon] queue.json unreadable ({err}); starting with an empty queue")
+            self.queue = []
+        for drop in self.queue:  # balls mid-air at shutdown drop again, same result
+            drop["state"] = "queued"
+
+    def writeLog(self, line: dict) -> None:
+        self.logPath.parent.mkdir(parents=True, exist_ok=True)
+        with self.logPath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(line) + "\n")
+
+    def loadLog(self) -> None:
+        if not self.logPath.exists():
+            return
+        try:
+            with self.logPath.open(encoding="utf-8") as fh:
+                for raw in fh:
+                    line = json.loads(raw)
+                    if line.get("kind") == "landed":
+                        entry = {k: v for k, v in line.items() if k != "kind"}
+                        entry["deliveries"] = {}
+                        self.recent.appendleft(entry)
+                        self.byId[entry["dropId"]] = entry
+                        self.countStats(entry)
+                    elif line.get("kind") == "delivery" and line.get("dropId") in self.byId:
+                        record = {k: line.get(k) for k in ("ok", "status", "error", "attempts", "ms", "at")}
+                        self.byId[line["dropId"]]["deliveries"][line["target"]] = record
+            live = {e["dropId"] for e in self.recent}
+            self.byId = {k: v for k, v in self.byId.items() if k in live}
+        except Exception as err:
+            print(f"[plinkathon] results.jsonl partly unreadable ({err})")
+
+    def countStats(self, entry: dict) -> None:
+        s = self.stats
+        s["drops"] += 1
+        if entry.get("type") != "custom":
+            s["subs"] += entry.get("count") or 0
+        s["baseMs"] += entry.get("baseMs") or 0
+        s["resultMs"] += entry.get("resultMs") or 0
+        s["jackpots"] += 1 if entry.get("jackpot") else 0
+        if not s["best"] or (entry.get("resultMs") or 0) > s["best"]["resultMs"]:
+            s["best"] = {"user": entry.get("user"), "label": entry.get("label"), "resultMs": entry.get("resultMs") or 0}
+
+    def ensureThemes(self) -> None:
+        if not self.themesDir.exists() and packagedThemes.exists():
+            shutil.copytree(packagedThemes, self.themesDir)
+
+    def listThemes(self) -> list[str]:
+        if not self.themesDir.exists():
+            return []
+        return sorted(p.name for p in self.themesDir.glob("*.css") if p.is_file())

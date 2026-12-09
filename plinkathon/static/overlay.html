@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Plinkathon overlay</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/fonts.css">
+  <link rel="stylesheet" href="/static/overlay.css">
+  <!-- Cascade order matters: dashboard colors, then the theme file, then custom CSS. -->
+  <style id="settingsVars"></style>
+  <link rel="stylesheet" id="themeLink" disabled>
+  <style id="customCss"></style>
+</head>
+<!--
+  OBS browser source: http://127.0.0.1:8777/overlay
+  URL options:
+    ?only=board | feed   show one piece (use two browser sources to place them apart)
+    ?demo                fake drops on a loop, nothing is sent anywhere (for trying looks)
+    ?bg                  solid backing so you can view it outside OBS
+    ?mute                no sound
+    ?ghost               faint outline while hidden (the dashboard preview uses this)
+-->
+<body>
+  <main class="stage" id="stage">
+    <div class="widget" id="widget" data-feed="below">
+      <section class="boardBlock offstage" id="boardBlock">
+        <canvas id="board" aria-label="Plinko board"></canvas>
+        <div class="banner" id="banner" aria-live="polite"></div>
+      </section>
+      <ol class="feed offstage" id="feedBlock" aria-label="Recent drops"></ol>
+    </div>
+  </main>
+  <script src="/static/overlay.js"></script>
+</body>
+</html>

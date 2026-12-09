@@ -1,0 +1,20 @@
+/* Neon: glowing pegs on a see-through board.
+   Pick it under Look > Theme file. Copy this file to make your own.
+   Every variable in plinkathon/static/overlay.css :root can be overridden here,
+   and the canvas reads these too, so pegs, balls and the board follow along. */
+
+:root {
+  --text: #EAFBFF;
+  --accent: #FF2BD6;
+  --peg: #35F0FF;
+  --board: transparent;
+  --ball: #FFFFFF;
+  --ballTier2: #7CFFB2;
+  --ballTier3: #FFE45C;
+  --ballGift: #FF2BD6;
+  --bucketText: #07121A;
+  --feedBackground: rgba(7, 18, 26, 0.78);
+}
+
+.feedItem { border: 1px solid rgba(53, 240, 255, 0.45); box-shadow: 0 0 12px rgba(53, 240, 255, 0.25); }
+.board canvas { filter: drop-shadow(0 0 6px rgba(53, 240, 255, 0.45)); }

@@ -1,0 +1,141 @@
+# Roadmap: Plinkathon
+
+## Overview
+
+Milestone v1.0 takes Plinkathon from a tested 0.2.0 first pass to a public release. It starts with the plumbing every later phase leans on (a predictable data folder, one source of truth for secrets, local trust that survives tunnels) and the Windows zip, so every later phase finishes with the frozen-build smoke test passing. Verification against real OBS and Streamer.bot comes next, as soon as the owner has installed them. Then come the visual features (slot effects, sound packs, bigger moments), timer presets, native Twitch intake and the Kick recipe. The public repo, README media and first release come last, because they need the finished product and the owner's explicit approvals.
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+Decimal phases appear between their surrounding integers in numeric order.
+
+- [ ] **Phase 1: Foundations and Windows download** - Predictable data folder, one secret list, local trust that survives tunnels, and a Windows zip that runs without Python
+- [ ] **Phase 2: Real-world verification** - Overlay, obs-websocket and Streamer.bot proven against the real products, with findings fixed
+- [ ] **Phase 3: Slot effects and sound packs** - Streamer audio files replace the synthesized sounds, and each slot lands with its own sound, confetti and number color
+- [ ] **Phase 4: Bigger moments** - Alternate entrance for large events, ghost balls, jackpot zoom and validated custom keyframes
+- [ ] **Phase 5: Timer presets** - Subathon Manager, Mix It Up and Stagetimer presets, with a warning before a resend can double time
+- [ ] **Phase 6: Native Twitch intake** - Connect Twitch from the dashboard and get subs, resubs and gifts as balls without a bot
+- [ ] **Phase 7: Kick through Streamer.bot** - README recipe and base time so Kick subs, resubs and gifts reach the board
+- [ ] **Phase 8: Public repo and release** - Public repo with CI, README media and a tag-triggered release
+
+## Phase Details
+
+### Phase 1: Foundations and Windows download
+**Goal**: On Windows, however Plinkathon is started (unzipped exe, `run.bat`, `run.ps1`), it finds its files, keeps its data in one predictable folder, never mistakes a tunnel or a Host-spoofing page for this PC, and runs from a zip without Python
+**Depends on**: Nothing (first phase)
+**Requirements**: FND-01, FND-02, FND-03, VER-05, REL-02, REL-04
+**Success Criteria** (what must be TRUE):
+  1. The exe always uses its one data folder, and `run.ps1` and `run.bat` always use the project's `data` folder, even from a shortcut with a different "Start in" folder; settings, queue and results all land there, and `PLINKATHON_DATA` still overrides it
+  2. A test adds a field with the `secret` widget hint, and that field is missing from the settings export and from the defaults endpoint without editing any second list
+  3. A request that carries forwarded headers, or a Host header outside 127.0.0.1, localhost, ::1 and the configured host, is asked for the token even with "Trust this PC" on, while a plain local dashboard or Streamer.bot request still works; a regression test covers both
+  4. From a fresh clone with no `.venv`, `run.bat` and `run.ps1` start the app in Windows PowerShell 5.1 and in PowerShell 7, with the result recorded per shell (a shell that is not installed is recorded as not checked)
+  5. A streamer can unzip the Windows zip and start Plinkathon with Python removed from PATH; the zip holds the license, a SOURCE.txt naming the exact tag URL and commit, and third-party notices (Python runtime, native libraries, fonts); a smoke script builds the zip, starts the exe on a scratch data folder and fetches `/api/health`, `/overlay` and `/static/overlay.js` (checked on this PC; a clean machine with Smart App Control is not claimed)
+**Plans**: TBD
+
+### Phase 2: Real-world verification
+**Goal**: The overlay, the obs-websocket client and the Streamer.bot hand-offs work against the real products on Windows, with product versions recorded and the findings fixed
+**Depends on**: Phase 1 (checks run against the app as it ships, after the hardening, with the frozen build available)
+**Requirements**: VER-01, VER-02, VER-03, VER-04, VER-06
+**Owner input**: install OBS 30 (portable) and current OBS, plus Streamer.bot, on the test PC. Code fixes already identified by research (cache headers, OBS client caching, ordering and retry on a wrong password) can be built and tested against the fake server first and do not wait for the installs. Phases 3 to 7 do not depend on this phase, so they can run first if the installs are not ready.
+**Success Criteria** (what must be TRUE):
+  1. In OBS 30 (Chromium 103) and in current OBS, the overlay added as a browser source shows a transparent background and plays entrance, drops, sound and exit with no console errors; both OBS versions are recorded in `docs/handoff.md`
+  2. The overlay's idle CPU cost in OBS, with the widget hidden and with it shown and idle, is measured and recorded with the OBS version
+  3. Against real OBS with password auth, a result updates a text source (GDI+ and FreeType), restarts a media source and broadcasts a custom event; a wrong password or a wrong source name shows a readable error, a wrong password stops the retry loop, and the app recovers after OBS restarts
+  4. A sub sent from a real Streamer.bot action drops a ball, and the result arrives in a Streamer.bot action with the right seconds; the variable names in the README match what Streamer.bot actually provides
+  5. After the app is upgraded to a new version, OBS shows the new overlay without the streamer using "Refresh cache of current page"
+**Plans**: TBD
+
+### Phase 3: Slot effects and sound packs
+**Goal**: A streamer can make the board sound and look their own: audio files replace the synthesized sounds, and each slot can land with its own sound, confetti and floating number color
+**Depends on**: Phase 1 (the data folder resolver and the frozen-build smoke test)
+**Requirements**: SND-01, SND-02, SND-03, SLOT-01, SLOT-02, SLOT-03
+**Success Criteria** (what must be TRUE):
+  1. A streamer can drop WAV or Ogg files into `data/sounds`, see them listed in the dashboard and choose them for tick, land and jackpot
+  2. Each of the three sounds has its own volume, and changing it in the dashboard changes what the overlay plays
+  3. A missing, corrupt, oversized or oddly named file (for example `NUL.wav`) leaves the board playing the synthesized sound with no error on stream, and a 0.2.0 `settings.json` still loads unchanged
+  4. In the slot table, an expandable row per slot lets the streamer pick a landing sound, set confetti to auto, on or off, and pick a floating number color; the next ball landing in that slot uses them, and a flood of instant results does not stack sounds
+  5. The frozen exe serves a sound from its data folder and the overlay makes no third-party requests; playback inside real OBS is recorded by Phase 2 if it has run, otherwise this phase is checked in headless Chromium and the frozen exe only, and says so
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 4: Bigger moments
+**Goal**: Large events get bigger moments and the board stays alive while idle, with the server still deciding timing and results
+**Depends on**: Phase 3 (jackpot zoom builds on the landing and confetti code reworked there)
+**Requirements**: MOM-01, MOM-02, MOM-03, MOM-04
+**Success Criteria** (what must be TRUE):
+  1. A streamer sets a size threshold, and an event at or above it uses the alternate entrance, a longer pause and an incoming banner while smaller events keep the normal ones; no ball launches before the longer entrance finishes (covered by fake-clock tests of the server's choice)
+  2. With ghost balls on, a ball rolls at the chosen interval while the widget is shown and idle, with no name tag, sound or output; results, outputs and auto-hide are unchanged, and idle cost stays near zero (measured the same way as Phase 2, in OBS if it is installed, otherwise in a browser, and the record says which)
+  3. With jackpot zoom on, a jackpot briefly zooms toward the winning slot and returns, and with reduced motion on there is no zoom
+  4. A streamer can paste custom entrance or exit keyframes, preview them in the dashboard, and gets a plain message for invalid ones (bad JSON, `url(`, unsupported property); a hand-edited or imported settings file with bad keyframes cannot leave the board invisible, because it falls back and still appears
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 5: Timer presets
+**Goal**: A streamer can point the board at their subathon timer from a preset instead of hand-writing requests, and is warned before a resend could add time twice
+**Depends on**: Phase 1 (frozen-build smoke test and the settings baseline)
+**Requirements**: TMR-01, TMR-02, TMR-03, TMR-04
+**Success Criteria** (what must be TRUE):
+  1. The dashboard offers a Subathon Manager preset whose output sends the exact seconds of each result (amount 1, a numeric seconds value, a fresh id per result), asserted by a contract test against a recorded request shape from the documented v2.0.5 API
+  2. The dashboard offers a Mix It Up preset and a Stagetimer preset, each with a contract test of its exact request shape
+  3. Each preset's README entry and dashboard note say which product version and date it was checked and whether it was replayed against the real product on this PC or checked against its documentation only; no preset ships for a timer with no documented API
+  4. Before resending a result to a target where a resend could add the time twice, the dashboard says so and asks the streamer to confirm
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 6: Native Twitch intake
+**Goal**: A streamer can connect their Twitch account from the dashboard and have subs, resubs and gifts become balls without a bot, each counted once, surviving drops and token expiry, with no tokens exposed anywhere
+**Depends on**: Phase 1 (schema-derived secret hygiene, the data folder resolver and hardened write endpoints)
+**Requirements**: TWI-01, TWI-02, TWI-03, TWI-04, TWI-05, TWI-06
+**Owner input**: register a Public Twitch application (redirect placeholder `http://localhost:3000`) and supply its client id. Everything up to the live check is built against a fake EventSub server and a fake token endpoint, so registration blocks only the live check, and it is worth starting early.
+**Success Criteria** (what must be TRUE):
+  1. From the dashboard a streamer starts a Twitch login, gets a code and a link, approves it on Twitch and sees the connection go live, with no bot and no client secret (covered against the fake Twitch servers; the live login on the owner's channel is recorded as owner UAT and marked done or still pending in `docs/handoff.md`)
+  2. A Twitch sub, a shared resub and a gift of N subs reach the board at the right size (a gift of 5 is one batch worth 5 subs, which drops one ball or splits according to the existing gift setting, and recipient subscribe events add nothing); mapping is tested with payload shapes from Twitch's documentation and with any real captured payloads, and the record says which were used
+  3. One real sub, resub or gift bomb counts once: a repeated message id, a gift event plus its per-recipient subscribe events, a returning subscriber who triggers both a subscribe and a resub message, and a bot reporting the same sub are each counted once, while two separate anonymous gifts of the same tier and size both count
+  4. After a dropped socket, a keepalive timeout, a reconnect request or an expired access token, the connection recovers by itself with one refresh attempt, and the dashboard shows "needs login" only when that refresh fails, plus a possible-gap note for missed events (fake server tests)
+  5. A sentinel token never appears in settings exports, API responses, `/ws` or logs, and Disconnect removes the stored tokens and returns the status to off; the token file lands in the data folder of the frozen exe
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 7: Kick through Streamer.bot
+**Goal**: A Kick streamer can follow a README recipe so Kick subs, resubs and gifts reach the board through Streamer.bot, with a base time they control and mass gifts counted once
+**Depends on**: Phase 1 (frozen-build smoke test and the settings baseline)
+**Requirements**: KICK-01, KICK-02, KICK-03
+**Success Criteria** (what must be TRUE):
+  1. The README has a Kick recipe with an importable Streamer.bot action that sends Kick sub, resub, gift and mass gift triggers to `/api/events`; the variable names are checked against Streamer.bot's documentation, and against a test trigger in a real Streamer.bot if Phase 2 has installed it, and the recipe says which
+  2. Kick events carry no tier, so the dashboard has a base time for Kick events, and an event from Kick with no tier drops with exactly that time (test)
+  3. A Kick mass gift of N counts once, as one batch worth N subs and not 2N when per-recipient triggers also fire (test with a mass gift plus recipient events); a live Kick gift is not claimed unless it was actually run
+  4. The README states the known Kick limits plainly: no native receiver in v1, and a gift whose card payment failed may still add balls and time, so the streamer can correct the timer by hand
+**Plans**: TBD
+
+### Phase 8: Public repo and release
+**Goal**: The project is public at `thezoid/plinkathon` with passing CI, a tag-triggered release that ships the wheel and the Windows zip, and a README that shows what the finished product looks like
+**Depends on**: Phase 1, Phase 2, Phase 3, Phase 4, Phase 5, Phase 6, Phase 7 (the scrub covers the whole history, the media shows the finished product, and the release reuses Phase 1's build scripts)
+**Requirements**: REL-01, REL-03, REL-05
+**Owner input**: `plinkathon-github-files.zip` for the repo root (CI, issue forms, PR template, Dependabot; not recreated from memory), an explicit yes to create the public repo, to merge to main and to publish the first release. README media needs no approval, so it comes first.
+**Success Criteria** (what must be TRUE):
+  1. The README shows an overlay GIF (entrance, drops, jackpot, exit) and a dashboard screenshot of the finished build, and explains the SmartScreen "More info, Run anyway" warning and how to check the zip against its published checksum
+  2. Before the first push, no real names, personal emails, user profile paths or secrets appear in tracked files (including `.planning/`) or in git history, gitleaks is clean, source links point at `thezoid/plinkathon`, and `data/` is absent from the zip
+  3. After the owner approves, the public repo exists with CI from the owner's bundle passing on Windows and Ubuntu, secret scanning and push protection on, and the source links in the app, README and SECURITY file resolving
+  4. A dry run of the release workflow builds the wheel and the Windows zip, checks that the built exe starts, and uploads them without publishing; after the owner approves, pushing the first `v*` tag, which equals `plinkathon.__version__`, publishes a GitHub release with the wheel, the zip, checksums, release notes and provenance attestation
+**Plans**: TBD
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
+
+Phase 2 needs the owner to have installed OBS and Streamer.bot, and no later phase depends on it, so if the installs are not ready when it is reached, run Phases 3 to 7 first and come back. Phase 6's live check and everything in Phase 8 after the README media wait on the owner. Every phase from Phase 1 on ends with the frozen-build smoke test passing.
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Foundations and Windows download | 0/0 | Not started | - |
+| 2. Real-world verification | 0/0 | Not started | - |
+| 3. Slot effects and sound packs | 0/0 | Not started | - |
+| 4. Bigger moments | 0/0 | Not started | - |
+| 5. Timer presets | 0/0 | Not started | - |
+| 6. Native Twitch intake | 0/0 | Not started | - |
+| 7. Kick through Streamer.bot | 0/0 | Not started | - |
+| 8. Public repo and release | 0/0 | Not started | - |

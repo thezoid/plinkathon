@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Sends results to other systems: subathon timers, Streamer.bot, anything with an HTTP endpoint."""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import hmac
+import time
+
+import httpx
+
+from .config import OutputTarget
+from .templates import looksLikeJson, render, renderUrl
+
+
+def sign(secret: str, body: bytes) -> str:
+    return "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+
+
+def parseHeaders(text: str) -> dict[str, str]:
+    headers = {}
+    for line in text.splitlines():
+        if ":" in line:
+            key, value = line.split(":", 1)
+            key, value = key.strip(), value.strip().replace("\r", "").replace("\n", "")
+            if key:
+                headers[key] = value
+    return headers
+
+
+def buildRequest(target: OutputTarget, values: dict, secret: str) -> dict:
+    """Pure: turns a target plus template values into method, url, headers, body."""
+    url = renderUrl(target.url.strip(), values)
+    headers = {"User-Agent": "Plinkathon"}
+    headers.update(parseHeaders(render(target.headers, values)))
+    body = b""
+    if target.method != "GET":
+        isJson = looksLikeJson(target.bodyTemplate)
+        body = render(target.bodyTemplate, values, "json" if isJson else "none").encode()
+        if not any(k.lower() == "content-type" for k in headers):
+            headers["Content-Type"] = "application/json" if isJson else "text/plain"
+    if target.sign:
+        headers["X-Plinkathon-Signature"] = sign(secret, body)
+    return {"method": target.method, "url": url, "headers": headers, "body": body}
+
+
+class OutputDispatcher:
+    def __init__(self, transport: httpx.AsyncBaseTransport | None = None):
+        self.transport = transport
+        self.client: httpx.AsyncClient | None = None
+        self.tasks: set[asyncio.Task] = set()
+
+    async def start(self) -> None:
+        self.client = httpx.AsyncClient(transport=self.transport, follow_redirects=False)
+
+    async def stop(self) -> None:
+        if self.tasks:
+            await asyncio.wait(self.tasks, timeout=5)
+        if self.client:
+            await self.client.aclose()
+
+    def spawn(self, coro) -> None:
+        task = asyncio.create_task(coro)
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+
+    async def deliver(self, target: OutputTarget, values: dict, secret: str) -> dict:
+        """Send with retries. Never raises; returns a delivery record."""
+        started = time.time()
+        if not target.url.strip().startswith(("http://", "https://")):
+            return {"ok": False, "status": None, "error": "URL must start with http:// or https://", "attempts": 0, "ms": 0}
+        request = buildRequest(target, values, secret)
+        attempts, error, status = 0, None, None
+        for attempt in range(target.retries + 1):
+            attempts = attempt + 1
+            try:
+                resp = await self.client.request(
+                    request["method"], request["url"], headers=request["headers"],
+                    content=request["body"] or None, timeout=target.timeoutMs / 1000,
+                )
+                status = resp.status_code
+                if status < 400:
+                    return {"ok": True, "status": status, "error": None, "attempts": attempts, "ms": int((time.time() - started) * 1000)}
+                error = f"HTTP {status}: {resp.text[:160].strip()}"
+                if status < 500 and status != 429:
+                    break  # a 4xx won't fix itself on retry
+            except httpx.TimeoutException:
+                error = f"no answer within {target.timeoutMs} ms"
+            except httpx.HTTPError as err:
+                error = describeHttpError(err)
+            if attempt < target.retries:
+                await asyncio.sleep(0.5 * (3**attempt))
+        return {"ok": False, "status": status, "error": error, "attempts": attempts, "ms": int((time.time() - started) * 1000)}
+
+
+def describeHttpError(err: Exception) -> str:
+    if isinstance(err, httpx.ConnectError):
+        return "could not connect. Is the other app running and listening on that port?"
+    return str(err) or err.__class__.__name__

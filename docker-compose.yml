@@ -1,0 +1,21 @@
+services:
+  plinkathon:
+    build: .
+    container_name: plinkathon
+    restart: unless-stopped
+    ports:
+      # Only reachable from this machine. Change to "8777:8777" to open it to your LAN.
+      - "127.0.0.1:8777:8777"
+    volumes:
+      - plinkathonData:/data
+    extra_hosts:
+      # Lets the container reach OBS on the host: set OBS host to host.docker.internal
+      - "host.docker.internal:host-gateway"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  plinkathonData:

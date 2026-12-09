@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""python -m plinkathon
+
+Env vars:
+  PLINKATHON_HOST  default 127.0.0.1 (use 0.0.0.0 only if another PC needs it, and keep the token on)
+  PLINKATHON_PORT  default 8777
+  PLINKATHON_DATA  default ./data
+"""
+
+import os
+import threading
+import webbrowser
+
+import uvicorn
+
+
+def main() -> None:
+    host = os.environ.get("PLINKATHON_HOST", "127.0.0.1")
+    port = int(os.environ.get("PLINKATHON_PORT", "8777"))
+    print(f"[plinkathon] dashboard: http://127.0.0.1:{port}/dashboard   overlay: http://127.0.0.1:{port}/overlay")
+    if os.environ.get("PLINKATHON_OPEN_BROWSER", "1") == "1" and host in ("127.0.0.1", "localhost"):
+        threading.Timer(1.5, webbrowser.open, args=[f"http://127.0.0.1:{port}/dashboard"]).start()
+    uvicorn.run("plinkathon.app:app", host=host, port=port, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()

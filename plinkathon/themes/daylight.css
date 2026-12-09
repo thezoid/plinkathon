@@ -1,0 +1,18 @@
+/* Daylight: a pale card for bright, cozy layouts. Pick it under Look > Theme file. */
+
+:root {
+  --text: #2B2340;
+  --accent: #E8476F;
+  --peg: #7B6FA6;
+  --board: #FBF7FF;
+  --ball: #2B2340;
+  --ballTier2: #2E8BC0;
+  --ballTier3: #D39A12;
+  --ballGift: #E8476F;
+  --bucketText: #FFFFFF;
+  --feedBackground: rgba(251, 247, 255, 0.94);
+  --nameTagBackground: rgba(43, 35, 64, 0.85);
+  --nameTagText: #FFFFFF;
+}
+
+.feedItem { box-shadow: 0 2px 8px rgba(43, 35, 64, 0.18); }

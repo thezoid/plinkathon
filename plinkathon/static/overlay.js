@@ -1,0 +1,778 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Plinkathon overlay. The server decides every result and when the widget is on
+// screen; this file only animates. Plain JS, no build step: edit and refresh.
+//
+// Map:  config + theming  ->  geometry  ->  balls (path animation)  ->  effects
+//       (pegs, buckets, floaters, confetti, banner, sound)  ->  feed  ->  presence
+//       (entrance and exit)  ->  messages from /ws  ->  demo + preview hooks.
+
+const params = new URLSearchParams(location.search);
+const isDemo = params.has("demo");
+const isPreview = params.has("preview");
+const isGhost = params.has("ghost");
+const onlyPart = params.get("only");
+if (params.has("bg")) document.body.classList.add("withBackdrop");
+
+const els = {
+  widget: document.getElementById("widget"),
+  boardBlock: document.getElementById("boardBlock"),
+  canvas: document.getElementById("board"),
+  banner: document.getElementById("banner"),
+  feed: document.getElementById("feedBlock"),
+  settingsVars: document.getElementById("settingsVars"),
+  themeLink: document.getElementById("themeLink"),
+  customCss: document.getElementById("customCss"),
+};
+const ctx = els.canvas.getContext("2d");
+
+// Fine tuning for forks. Everything a streamer is likely to change lives in the
+// dashboard; these are the remaining feel knobs, all in one place.
+const tuning = {
+  floaterMs: 1600, // how long the number out of the slot stays
+  settleMs: 650, // ball bounce and fade inside the slot
+  pegGlowMs: 450,
+  pegWobbleMs: 600,
+  bucketPulseMs: 700,
+  flashMs: 500,
+  confettiMs: 2300,
+  hop: 0.9, // bounce height off each peg, in rows
+  trailLength: 8,
+  nameTagMaxChars: 16,
+  tickThrottleMs: 28, // minimum gap between peg tick sounds
+  boardCornerRadius: 28,
+};
+
+const state = {
+  config: null,
+  palette: {},
+  geometry: null,
+  balls: [],
+  floaters: [],
+  confetti: [],
+  pegs: new Map(),
+  buckets: new Map(),
+  flashAt: 0,
+  feed: [],
+  presence: "hidden",
+  animateUntil: 0,
+  dirty: true,
+};
+
+// helpers
+
+const scratch = document.createElement("canvas").getContext("2d");
+
+function toRgba(color, alpha = 1) {
+  scratch.fillStyle = "#000";
+  scratch.fillStyle = color || "transparent";
+  const norm = scratch.fillStyle;
+  if (norm.startsWith("#")) {
+    const n = parseInt(norm.slice(1), 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+  }
+  const parts = norm.match(/[\d.]+/g) || [0, 0, 0, 0];
+  const a = parts[3] === undefined ? 1 : Number(parts[3]);
+  return `rgba(${parts[0]}, ${parts[1]}, ${parts[2]}, ${a * alpha})`;
+}
+
+const isTransparent = (color) => /rgba\([^)]*,\s*0\)$/.test(toRgba(color));
+
+function formatClock(ms) {
+  const total = Math.round(Math.abs(ms) / 1000);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = (v) => String(v).padStart(2, "0");
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
+const formatDelta = (ms) => `${ms < 0 ? "−" : "+"}${formatClock(ms)}`;
+
+function escapeHtml(text) {
+  return String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+const anim = () => state.config.animation;
+const motionOk = () => !anim().reduceMotion;
+const easeOutBack = (t) => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
+const keepAnimating = (ms) => { state.animateUntil = Math.max(state.animateUntil, performance.now() + ms); };
+
+// config and theming
+
+function cssVarBlock(o) {
+  const vars = {
+    "--text": o.textColor, "--accent": o.accentColor, "--peg": o.pegColor, "--board": o.boardColor,
+    "--bucketText": o.bucketTextColor, "--ball": o.ballColor, "--ballTier2": o.tier2BallColor,
+    "--ballTier3": o.tier3BallColor, "--ballGift": o.giftBallColor, "--displayFont": o.displayFont,
+    "--bodyFont": o.bodyFont, "--boardWidth": `${o.boardWidth}px`, "--feedBackground": toRgba(o.boardColor, 0.9),
+  };
+  return `:root {\n${Object.entries(vars).map(([k, v]) => `  ${k}: ${v};`).join("\n")}\n}`;
+}
+
+function readPalette() {
+  const css = getComputedStyle(document.documentElement);
+  const v = (name) => css.getPropertyValue(name).trim();
+  state.palette = {
+    text: v("--text"), accent: v("--accent"), peg: v("--peg"), board: v("--board"), bucketText: v("--bucketText"),
+    ball: v("--ball"), tier2: v("--ballTier2"), tier3: v("--ballTier3"), gift: v("--ballGift"),
+    displayFont: v("--displayFont"), bodyFont: v("--bodyFont"),
+    nameTagBg: v("--nameTagBackground"), nameTagText: v("--nameTagText"), shadow: v("--shadow"),
+  };
+  state.dirty = true;
+  loadFonts();
+}
+
+function applyConfig(config) {
+  const previousTheme = state.config?.overlay.themeFile;
+  state.config = config;
+  const o = config.overlay;
+  els.settingsVars.textContent = cssVarBlock(o);
+  els.customCss.textContent = o.customCss || "";
+  if (o.themeFile !== previousTheme) {
+    if (o.themeFile) {
+      els.themeLink.onload = readPalette;
+      els.themeLink.href = `/themes/${encodeURIComponent(o.themeFile)}`;
+      els.themeLink.disabled = false;
+    } else {
+      els.themeLink.disabled = true;
+      els.themeLink.removeAttribute("href");
+    }
+  }
+  const showFeed = o.feedPosition !== "hidden" && onlyPart !== "board";
+  els.widget.dataset.feed = onlyPart ? "below" : o.feedPosition;
+  els.boardBlock.hidden = onlyPart === "feed";
+  els.feed.hidden = !showFeed;
+  readPalette();
+  layoutBoard();
+  renderFeed(false);
+}
+
+// geometry: slot i center = cx + (2i - rows) * slotW / 2, peg (row r, j) = cx + (2j - r) * slotW / 2
+
+function layoutBoard() {
+  const o = state.config.overlay;
+  const slots = state.config.slots;
+  const n = slots.length;
+  const rows = n - 1;
+  const width = o.boardWidth;
+  const slotW = width / n;
+  const rowGap = slotW * o.rowSpacing;
+  const pegR = Math.max(2.5, slotW * 0.085 * o.pegScale);
+  const ballR = Math.max(5, Math.min(slotW * 0.17 * o.ballScale, slotW * 0.42));
+  const topY = ballR * 3 + 16 + (o.showBallNames ? 18 : 0);
+  const bucketTop = topY + (rows - 1) * rowGap + rowGap * 0.9;
+  const bucketH = Math.max(36, Math.min(72, slotW * 0.66));
+  const height = Math.ceil(bucketTop + bucketH + 12);
+  const dpr = window.devicePixelRatio || 1;
+  els.canvas.width = Math.round(width * dpr);
+  els.canvas.height = Math.round(height * dpr);
+  els.canvas.style.width = `${width}px`;
+  els.canvas.style.height = `${height}px`;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  state.geometry = { n, rows, width, height, slotW, rowGap, pegR, ballR, topY, bucketTop, bucketH, cx: width / 2 };
+  state.balls = state.balls.filter((b) => b.rows === rows);
+  state.dirty = true;
+}
+
+const pegX = (g, row, j) => g.cx + ((2 * j - row) * g.slotW) / 2;
+const pegY = (g, row) => g.topY + row * g.rowGap;
+const slotX = (g, i) => g.cx + ((2 * i - g.rows) * g.slotW) / 2;
+
+// sound: synthesized with Web Audio, so there are no files to ship or license
+
+const sound = {
+  ctx: null,
+  lastTick: 0,
+  on() {
+    const o = state.config?.overlay;
+    return o && o.soundEnabled && o.soundVolume > 0 && !params.has("mute") && (!isPreview || params.has("sound"));
+  },
+  audio() {
+    if (!this.ctx) {
+      const Ctor = window.AudioContext || window.webkitAudioContext;
+      if (!Ctor) return null;
+      this.ctx = new Ctor();
+    }
+    if (this.ctx.state === "suspended") this.ctx.resume();
+    return this.ctx;
+  },
+  note(freq, { at = 0, length = 0.12, type = "triangle", gain = 0.2 } = {}) {
+    const ac = this.audio();
+    if (!ac) return;
+    const t = ac.currentTime + at;
+    const osc = ac.createOscillator();
+    const amp = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    amp.gain.setValueAtTime(0.0001, t);
+    amp.gain.exponentialRampToValueAtTime(gain * (state.config.overlay.soundVolume / 100), t + 0.008);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t + length);
+    osc.connect(amp).connect(ac.destination);
+    osc.start(t);
+    osc.stop(t + length + 0.02);
+  },
+  tick(row) {
+    if (!this.on()) return;
+    const now = performance.now();
+    if (now - this.lastTick < tuning.tickThrottleMs) return;
+    this.lastTick = now;
+    this.note(1100 + row * 55 + Math.random() * 90, { length: 0.05, gain: 0.07 });
+  },
+  land(ratio) {
+    if (!this.on()) return;
+    const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+    const step = Math.max(0, Math.min(scale.length - 2, Math.round(Math.log2(Math.max(ratio, 0.25)) * 2 + 2)));
+    this.note(scale[step], { length: 0.22, type: "sine", gain: 0.22 });
+    this.note(scale[step + 1], { at: 0.07, length: 0.3, type: "sine", gain: 0.18 });
+  },
+  jackpot() {
+    if (!this.on()) return;
+    [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568].forEach((f, i) => this.note(f, { at: i * 0.075, length: 0.35, type: "square", gain: 0.08 }));
+    this.note(2093, { at: 0.48, length: 0.9, type: "sine", gain: 0.16 });
+  },
+};
+
+// balls
+
+function ballColor(drop) {
+  const p = state.palette;
+  if (drop.type === "gift") return p.gift;
+  if (drop.tier === "3") return p.tier3;
+  if (drop.tier === "2") return p.tier2;
+  return p.ball;
+}
+
+function spawnBall(drop) {
+  const g = state.geometry;
+  if (!g || els.boardBlock.hidden || !drop.path || drop.path.length !== g.rows) return false;
+  const o = state.config.overlay;
+  const grow = o.growBatchBalls && drop.count > 1 ? 1 + Math.min(0.6, Math.log10(drop.count) * 0.38) : 1;
+  const radius = Math.min(g.ballR * grow, g.slotW * 0.44);
+  const wobble = () => (Math.random() - 0.5) * g.slotW * 0.12;
+  const startY = anim().ballEntry === "pop" ? g.topY - g.rowGap * 0.95 : -radius * 2;
+  const points = [{ x: g.cx + wobble(), y: startY }];
+  let rights = 0;
+  for (let row = 0; row < g.rows; row += 1) {
+    const dir = drop.path[row] ? 1 : -1;
+    points.push({ x: pegX(g, row, rights) + wobble(), y: pegY(g, row) - g.pegR - radius, peg: `${row}:${rights}`, row, dir });
+    rights += drop.path[row];
+  }
+  points.push({ x: slotX(g, drop.slotIndex), y: g.bucketTop + g.bucketH * 0.42 });
+  const weights = points.slice(1).map((_, i) => (i === 0 ? 1.3 : i === points.length - 2 ? 1.25 : 1));
+  state.balls.push({
+    drop, rows: g.rows, points, weights, radius,
+    weightSum: weights.reduce((a, b) => a + b, 0),
+    color: ballColor(drop),
+    start: performance.now(),
+    duration: drop.durationMs || state.config.dropDurationMs,
+    lastSegment: -1, segmentStart: performance.now(),
+    trail: [], landedAt: null,
+  });
+  keepAnimating(drop.durationMs + 2500);
+  return true;
+}
+
+function ballPosition(ball, now) {
+  const g = state.geometry;
+  const progress = Math.min(1, (now - ball.start) / ball.duration);
+  let cursor = progress * ball.weightSum;
+  let seg = 0;
+  while (seg < ball.weights.length - 1 && cursor > ball.weights[seg]) {
+    cursor -= ball.weights[seg];
+    seg += 1;
+  }
+  const t = Math.min(1, cursor / ball.weights[seg]);
+  const a = ball.points[seg];
+  const b = ball.points[seg + 1];
+  if (seg !== ball.lastSegment) {
+    ball.lastSegment = seg;
+    ball.segmentStart = now;
+    if (a.peg) {
+      state.pegs.set(a.peg, { at: now, dir: a.dir });
+      sound.tick(a.row);
+    }
+  }
+  const fall = b.y - a.y;
+  let y;
+  let scale = 1;
+  if (seg === 0) {
+    if (anim().ballEntry === "pop") {
+      scale = easeOutBack(Math.min(1, t * 1.6));
+      y = a.y + fall * t * t;
+    } else {
+      y = a.y + fall * t * t;
+    }
+  } else {
+    const hop = g.rowGap * tuning.hop;
+    y = a.y - hop * t + (fall + hop) * t * t;
+  }
+  const eased = 0.6 * t + 0.4 * (1 - (1 - t) * (1 - t));
+  let squash = 0;
+  if (seg > 0 && anim().ballSquash && motionOk()) squash = Math.max(0, 1 - t / 0.2) * 0.2;
+  return { x: a.x + (b.x - a.x) * eased, y, done: progress >= 1, scale, squash };
+}
+
+function landBall(ball, now) {
+  const g = state.geometry;
+  const drop = ball.drop;
+  ball.landedAt = now;
+  state.buckets.set(drop.slotIndex, now);
+  const ratio = drop.baseMs ? drop.resultMs / drop.baseMs : 1;
+  const shows = state.config.overlay.floaterShows;
+  const text = shows === "label" ? drop.label : shows === "bonus" ? formatDelta(drop.resultMs - drop.baseMs) : formatDelta(drop.resultMs);
+  if (anim().floaterStyle !== "none") {
+    state.floaters.push({ text, color: drop.color, x: slotX(g, drop.slotIndex), y: g.bucketTop - 6, start: now, style: motionOk() ? anim().floaterStyle : "rise" });
+  }
+  if (drop.jackpot) celebrate(drop, now);
+  else sound.land(ratio);
+  keepAnimating(2600);
+}
+
+// jackpot
+
+function celebrate(drop, now) {
+  const g = state.geometry;
+  const a = anim();
+  sound.jackpot();
+  if (a.jackpotFlash && motionOk()) state.flashAt = now;
+  if (a.confetti && motionOk()) {
+    const colors = [drop.color, state.palette.accent, state.palette.peg, state.palette.ball];
+    for (let i = 0; i < a.confettiAmount; i += 1) {
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
+      const speed = 4 + Math.random() * 7;
+      state.confetti.push({
+        x: slotX(g, drop.slotIndex), y: g.bucketTop, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        spin: Math.random() * Math.PI, vs: (Math.random() - 0.5) * 0.4, w: 5 + Math.random() * 5, h: 8 + Math.random() * 6,
+        color: colors[i % colors.length], born: now,
+      });
+    }
+  }
+  if (a.jackpotShake && motionOk()) {
+    els.boardBlock.animate(
+      [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ transform: `translate(${(i % 2 ? 1 : -1) * (7 - i)}px, ${(i % 3 - 1) * (6 - i * 0.7)}px)` })).concat({ transform: "none" }),
+      { duration: 520, easing: "ease-out" },
+    );
+  }
+  els.banner.textContent = state.config.text.jackpotText;
+  els.banner.classList.remove("show");
+  void els.banner.offsetWidth;
+  els.banner.classList.add("show");
+  keepAnimating(2600);
+}
+
+// drawing
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function fitFont(text, maxWidth, startSize, family) {
+  let size = startSize;
+  do {
+    ctx.font = `${size}px ${family}`;
+    if (ctx.measureText(text).width <= maxWidth) break;
+    size -= 1;
+  } while (size > 8);
+  return size;
+}
+
+function drawBoard(now) {
+  const g = state.geometry;
+  const p = state.palette;
+  const a = anim();
+  ctx.clearRect(0, 0, g.width, g.height);
+
+  if (!isTransparent(p.board)) {
+    roundRect(0, 0, g.width, g.height, Math.min(tuning.boardCornerRadius, g.slotW * 0.4));
+    ctx.fillStyle = toRgba(p.board, 0.92);
+    ctx.fill();
+    const sheen = ctx.createLinearGradient(0, 0, 0, g.height);
+    sheen.addColorStop(0, "rgba(255,255,255,0.07)");
+    sheen.addColorStop(1, "rgba(0,0,0,0.2)");
+    ctx.fillStyle = sheen;
+    ctx.fill();
+  }
+
+  const flash = state.flashAt ? Math.max(0, 1 - (now - state.flashAt) / tuning.flashMs) : 0;
+  if (flash > 0) {
+    roundRect(0, 0, g.width, g.height, Math.min(tuning.boardCornerRadius, g.slotW * 0.4));
+    ctx.fillStyle = toRgba(p.accent, 0.35 * flash);
+    ctx.fill();
+  }
+
+  // pegs
+  for (let row = 0; row < g.rows; row += 1) {
+    for (let j = -1; j <= row + 1; j += 1) {
+      let x = pegX(g, row, j);
+      if (x < g.pegR + 4 || x > g.width - g.pegR - 4) continue;
+      const y = pegY(g, row);
+      const hit = state.pegs.get(`${row}:${j}`);
+      const age = hit ? now - hit.at : Infinity;
+      const glow = Math.max(0, 1 - age / tuning.pegGlowMs);
+      if (hit && a.pegWobble && motionOk() && age < tuning.pegWobbleMs) x += -hit.dir * g.pegR * 0.55 * Math.exp(-age / 110) * Math.cos(age / 16);
+      if (glow > 0) {
+        ctx.beginPath();
+        ctx.arc(x, y, g.pegR * (1.6 + glow * 1.8), 0, Math.PI * 2);
+        ctx.fillStyle = toRgba(p.accent, 0.45 * glow);
+        ctx.fill();
+      }
+      const brass = ctx.createRadialGradient(x - g.pegR * 0.35, y - g.pegR * 0.4, g.pegR * 0.15, x, y, g.pegR);
+      brass.addColorStop(0, "rgba(255,255,255,0.95)");
+      brass.addColorStop(0.45, glow > 0.3 ? p.accent : p.peg);
+      brass.addColorStop(1, "rgba(0,0,0,0.55)");
+      ctx.beginPath();
+      ctx.arc(x, y, g.pegR, 0, Math.PI * 2);
+      ctx.fillStyle = brass;
+      ctx.fill();
+    }
+  }
+
+  // slots
+  state.config.slots.forEach((slot, i) => {
+    const pulseAt = state.buckets.get(i);
+    const pulse = a.bucketPulse && pulseAt ? Math.max(0, 1 - (now - pulseAt) / tuning.bucketPulseMs) : 0;
+    const w = g.slotW - 6;
+    const x = slotX(g, i) - w / 2;
+    const y = g.bucketTop - pulse * 6;
+    roundRect(x, y, w, g.bucketH, Math.min(12, w * 0.22));
+    ctx.fillStyle = slot.color;
+    ctx.globalAlpha = 0.84 + pulse * 0.16;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "rgba(0,0,0,0.18)";
+    ctx.fillRect(x + 3, y + g.bucketH - 7, w - 6, 3);
+    if (pulse > 0) {
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = toRgba(p.text, pulse);
+      ctx.stroke();
+    }
+    const size = fitFont(slot.label, w - 8, Math.min(24, g.bucketH * 0.42), p.displayFont);
+    ctx.font = `${size}px ${p.displayFont}`;
+    ctx.fillStyle = p.bucketText;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(slot.label, x + w / 2, y + g.bucketH / 2 + 1);
+  });
+
+  // balls
+  for (const ball of state.balls) {
+    let pos;
+    if (ball.landedAt) {
+      const settle = (now - ball.landedAt) / tuning.settleMs;
+      const last = ball.points[ball.points.length - 1];
+      const bounce = motionOk() ? Math.abs(Math.sin(settle * Math.PI * 2.2)) * (1 - settle) * g.bucketH * 0.25 : 0;
+      pos = { x: last.x, y: last.y - bounce, alpha: Math.max(0, 1 - settle), scale: 1, squash: 0 };
+    } else {
+      pos = ballPosition(ball, now);
+      if (pos.done) landBall(ball, now);
+      pos.alpha = 1;
+    }
+    const r = ball.radius * pos.scale;
+    if (a.ballTrail && motionOk()) {
+      ball.trail.push({ x: pos.x, y: pos.y });
+      if (ball.trail.length > tuning.trailLength) ball.trail.shift();
+      ball.trail.forEach((pt, idx) => {
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, r * (0.3 + idx * 0.07), 0, Math.PI * 2);
+        ctx.fillStyle = toRgba(ball.color, 0.055 * idx * pos.alpha);
+        ctx.fill();
+      });
+    }
+    ctx.save();
+    ctx.globalAlpha = pos.alpha;
+    ctx.translate(pos.x, pos.y);
+    ctx.scale(1 + pos.squash, 1 - pos.squash);
+    ctx.shadowColor = "rgba(0,0,0,0.45)";
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 3;
+    const shine = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
+    shine.addColorStop(0, "#FFFFFF");
+    shine.addColorStop(0.5, ball.color);
+    shine.addColorStop(1, toRgba(ball.color, 0.75));
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = shine;
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+    if (ball.drop.count > 1 && r > 8) {
+      ctx.font = `700 ${Math.round(r * 0.72)}px ${p.bodyFont}`;
+      ctx.fillStyle = p.shadow;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(state.config.text.ballCountText.replace("{count}", ball.drop.count), 0, 1);
+    }
+    ctx.restore();
+
+    if (state.config.overlay.showBallNames && ball.drop.user && pos.alpha > 0.05) {
+      const max = tuning.nameTagMaxChars;
+      const name = ball.drop.user.length > max ? `${ball.drop.user.slice(0, max - 1)}…` : ball.drop.user;
+      ctx.font = `700 12px ${p.bodyFont}`;
+      const tw = ctx.measureText(name).width + 12;
+      const tx = Math.max(2, Math.min(g.width - tw - 2, pos.x - tw / 2));
+      const ty = pos.y - r - 22;
+      ctx.globalAlpha = pos.alpha * 0.95;
+      roundRect(tx, ty, tw, 17, 8);
+      ctx.fillStyle = p.nameTagBg;
+      ctx.fill();
+      ctx.fillStyle = p.nameTagText;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(name, tx + 6, ty + 9);
+      ctx.globalAlpha = 1;
+    }
+  }
+  state.balls = state.balls.filter((b) => !b.landedAt || now - b.landedAt < tuning.settleMs);
+
+  // floaters
+  for (const f of state.floaters) {
+    const age = (now - f.start) / tuning.floaterMs;
+    let size = Math.min(34, g.slotW * 0.55);
+    let y = f.y - age * g.rowGap * 2.2;
+    if (f.style === "pop") {
+      size *= age < 0.2 ? easeOutBack(age / 0.2) : 1;
+      y = f.y - g.rowGap * 0.9;
+    }
+    ctx.font = `${Math.max(1, size)}px ${p.displayFont}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.globalAlpha = Math.max(0, 1 - age * age);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = p.shadow;
+    ctx.strokeText(f.text, f.x, y);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, f.x, y);
+    ctx.globalAlpha = 1;
+  }
+  state.floaters = state.floaters.filter((f) => now - f.start < tuning.floaterMs);
+
+  // confetti
+  for (const c of state.confetti) {
+    c.vy += 0.28;
+    c.vx *= 0.99;
+    c.x += c.vx;
+    c.y += c.vy;
+    c.spin += c.vs;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - (now - c.born) / tuning.confettiMs);
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.spin);
+    ctx.fillStyle = c.color;
+    ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h * Math.abs(Math.cos(c.spin * 1.7)));
+    ctx.restore();
+  }
+  state.confetti = state.confetti.filter((c) => now - c.born < tuning.confettiMs && c.y < g.height + 40);
+}
+
+// feed
+
+function describe(entry) {
+  const t = state.config.text;
+  let template = t.subText;
+  if (entry.type === "gift") template = entry.count > 1 ? t.giftManyText : t.giftOneText;
+  else if (entry.type === "resub") template = t.resubText;
+  else if (entry.type === "custom") template = t.customText;
+  else if (entry.tier === "prime") template = t.primeText;
+  else if (entry.tier === "2" || entry.tier === "3") template = t.tierText;
+  return escapeHtml(template)
+    .replace(/\{user\}/g, `<span class="feedUser">${escapeHtml(entry.user || "someone")}</span>`)
+    .replace(/\{count\}/g, escapeHtml(entry.count))
+    .replace(/\{tier\}/g, escapeHtml(entry.tier));
+}
+
+function renderFeed(animateFirst) {
+  if (!state.config) return;
+  const effect = motionOk() ? anim().feedAnimation : "fade";
+  const items = state.feed.slice(0, state.config.overlay.feedLength);
+  els.feed.innerHTML = items
+    .map((e, i) => {
+      const cls = ["feedItem", e.jackpot ? "jackpot" : "", i === 0 && animateFirst && effect !== "none" ? `feedIn-${effect}` : ""].join(" ");
+      return `<li class="${cls}"><span class="feedChip" style="background:${escapeHtml(e.color || "#5BC0EB")}">${escapeHtml(e.label)}</span><span class="feedText">${describe(e)}</span><span class="feedResult">${formatDelta(e.resultMs)}</span></li>`;
+    })
+    .join("");
+}
+
+function addToFeed(entry) {
+  state.feed.unshift(entry);
+  state.feed = state.feed.slice(0, 12);
+  renderFeed(true);
+}
+
+// presence: the widget's entrance and exit. The server decides when; this decides how.
+
+const easings = {
+  smooth: "cubic-bezier(.22, .8, .26, 1)",
+  snappy: "cubic-bezier(.6, 0, .1, 1)",
+  bounce: "cubic-bezier(.34, 1.56, .64, 1)",
+  gentle: "ease-in-out",
+  linear: "linear",
+};
+
+function frames(effect, el) {
+  const d = anim().slideDistance;
+  const rect = el.getBoundingClientRect();
+  const off = {
+    slideLeft: d || rect.right + 20,
+    slideRight: d || window.innerWidth - rect.left + 20,
+    slideUp: d || window.innerHeight - rect.top + 20,
+    slideDown: d || rect.bottom + 20,
+  };
+  const fade = d ? 0 : 1; // sliding from fully off screen doesn't need a fade
+  switch (effect) {
+    case "fade": return [{ opacity: 0 }, { opacity: 1 }];
+    case "pop": return [{ opacity: 0, transform: "scale(0.5)" }, { opacity: 1, transform: "scale(1)" }];
+    case "zoom": return [{ opacity: 0, transform: "scale(1.4)" }, { opacity: 1, transform: "scale(1)" }];
+    case "slideLeft": return [{ opacity: fade, transform: `translateX(${-off.slideLeft}px)` }, { opacity: 1, transform: "translateX(0)" }];
+    case "slideRight": return [{ opacity: fade, transform: `translateX(${off.slideRight}px)` }, { opacity: 1, transform: "translateX(0)" }];
+    case "slideUp": return [{ opacity: fade, transform: `translateY(${off.slideUp}px)` }, { opacity: 1, transform: "translateY(0)" }];
+    case "slideDown":
+    case "drop": return [{ opacity: fade, transform: `translateY(${-off.slideDown}px)` }, { opacity: 1, transform: "translateY(0)" }];
+    case "flip": return [{ opacity: 0, transform: "perspective(900px) rotateX(-85deg)" }, { opacity: 1, transform: "perspective(900px) rotateX(0deg)" }];
+    default: return [{ opacity: 1 }, { opacity: 1 }];
+  }
+}
+
+function parts() {
+  return [els.boardBlock, els.feed].filter((el) => !el.hidden);
+}
+
+function settle(el, visible) {
+  el.getAnimations().forEach((a) => a.cancel());
+  el.classList.toggle("offstage", !visible && !isGhost);
+  el.classList.toggle("ghost", !visible && isGhost);
+}
+
+function playPresence(entering) {
+  const a = anim();
+  const reduce = !motionOk();
+  const effect = reduce ? "fade" : entering ? a.enterEffect : a.exitEffect;
+  const duration = Math.min(entering ? a.enterDurationMs : a.exitDurationMs, reduce ? 300 : 99999);
+  const easing = easings[entering ? a.enterEasing : a.exitEasing] || easings.smooth;
+  parts().forEach((el, index) => {
+    const from = getComputedStyle(el);
+    const current = { opacity: from.opacity, transform: from.transform === "none" ? "none" : from.transform };
+    const midway = el.getAnimations().some((x) => x.playState === "running");
+    el.getAnimations().forEach((x) => x.cancel());
+    el.classList.remove("offstage", "ghost");
+    const [hidden, shown] = frames(effect, el);
+    const delay = reduce ? 0 : index * a.staggerMs;
+    const keyframes = entering ? [midway ? current : hidden, shown] : [current, hidden];
+    if (duration === 0 || effect === "none") return settle(el, entering);
+    const run = el.animate(keyframes, { duration, delay, easing, fill: "both" });
+    run.onfinish = () => settle(el, entering);
+  });
+}
+
+function setPresence(next, animate) {
+  const visible = next === "shown" || next === "entering";
+  const wasVisible = state.presence === "shown" || state.presence === "entering";
+  state.presence = next;
+  if (!animate) return parts().forEach((el) => settle(el, visible));
+  if (visible !== wasVisible || next === "entering") playPresence(visible);
+}
+
+// messages
+
+function handle(msg) {
+  if (msg.type === "hello") {
+    applyConfig(msg.config);
+    state.feed = (msg.recent || []).slice(0, 12);
+    renderFeed(false);
+    setPresence(msg.presence, false);
+  } else if (msg.type === "config") {
+    applyConfig(msg.config);
+  } else if (msg.type === "widget") {
+    if (msg.state === "enter") setPresence("entering", true);
+    else if (msg.state === "exit") setPresence("exiting", true);
+    else if (msg.state === "shown" && state.presence !== "shown" && state.presence !== "entering") setPresence("shown", true);
+  } else if (msg.type === "drop") {
+    spawnBall(msg.drop);
+  } else if (msg.type === "landed") {
+    const entry = msg.entry;
+    if (entry.instant) {
+      if (entry.jackpot) celebrate(entry, performance.now());
+      else sound.land(entry.baseMs ? entry.resultMs / entry.baseMs : 1);
+    }
+    addToFeed(entry);
+  }
+}
+
+function connect() {
+  const role = isPreview ? "preview" : "overlay";
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?role=${role}`);
+  ws.onmessage = (event) => handle(JSON.parse(event.data));
+  ws.onclose = () => setTimeout(connect, 2000);
+  ws.onerror = () => ws.close();
+}
+
+// dashboard preview: show unsaved settings live, and replay the entrance on request
+
+if (isPreview) {
+  window.addEventListener("message", (event) => {
+    if (event.origin !== location.origin || !event.data) return;
+    if (event.data.type === "plinkathon:previewConfig") applyConfig(event.data.config);
+    if (event.data.type === "plinkathon:replayEntrance") {
+      setPresence("hidden", false);
+      requestAnimationFrame(() => setPresence("entering", true));
+      setTimeout(() => state.presence === "entering" && (state.presence = "shown"), anim().enterDurationMs + anim().staggerMs);
+    }
+    if (event.data.type === "plinkathon:replayExit") setPresence("exiting", true);
+  });
+}
+
+// demo: loads your real look from the server, then fakes drops locally. Nothing is sent anywhere.
+
+async function startDemo() {
+  const hello = await (await fetch("/api/public")).json();
+  handle({ ...hello, presence: "shown", recent: [] });
+  const names = ["mossyfrog", "PixelPanda", "big_tuna", "quietkid", "Velvet", "orbitron", "lemonade42", "Sir_Plinks"];
+  const types = [["sub", "1"], ["sub", "2"], ["gift", "1"], ["resub", "1"], ["sub", "3"], ["sub", "prime"]];
+  setInterval(() => {
+    const slots = state.config.slots;
+    const weights = slots.map((s) => Math.max(0, s.weight));
+    let roll = Math.random() * weights.reduce((x, y) => x + y, 0);
+    let slotIndex = 0;
+    while (roll > weights[slotIndex]) roll -= weights[slotIndex++];
+    const path = Array(slots.length - 1).fill(0).fill(1, 0, slotIndex).sort(() => Math.random() - 0.5);
+    const [type, tier] = types[Math.floor(Math.random() * types.length)];
+    const count = type === "gift" ? [1, 5, 10, 25][Math.floor(Math.random() * 4)] : 1;
+    const slot = slots[slotIndex];
+    const baseMs = 60_000 * count;
+    const resultMs = Math.max(0, slot.mode === "add" ? baseMs + slot.value * 1000 : baseMs * slot.value);
+    const drop = {
+      dropId: Math.random().toString(36).slice(2), user: names[Math.floor(Math.random() * names.length)], type, tier, count,
+      path, slotIndex, label: slot.label, color: slot.color, baseMs, resultMs, durationMs: state.config.dropDurationMs,
+      jackpot: state.config.jackpotAt > 0 && resultMs / baseMs >= state.config.jackpotAt,
+    };
+    spawnBall(drop);
+    setTimeout(() => addToFeed(drop), drop.durationMs);
+  }, 1900);
+}
+
+// render loop: redraws only while something moves, so an idle widget costs almost nothing in OBS
+
+function frame(now) {
+  if (state.config && state.geometry && !els.boardBlock.hidden && (state.dirty || now < state.animateUntil)) {
+    drawBoard(now);
+    state.dirty = false;
+  }
+  requestAnimationFrame(frame);
+}
+
+// Canvas text doesn't wait for web fonts, so load them up front and redraw once they arrive.
+function loadFonts() {
+  if (!document.fonts || !state.palette.displayFont) return;
+  Promise.all([document.fonts.load(`24px ${state.palette.displayFont}`), document.fonts.load(`700 12px ${state.palette.bodyFont}`)])
+    .catch(() => {})
+    .then(() => { state.dirty = true; });
+}
+document.fonts?.ready.then(() => { state.dirty = true; });
+window.addEventListener("resize", () => { state.dirty = true; });
+requestAnimationFrame(frame);
+if (isDemo) startDemo();
+else connect();
