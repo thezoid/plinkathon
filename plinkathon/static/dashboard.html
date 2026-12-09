@@ -113,7 +113,7 @@
   <dialog id="tokenDialog">
     <form method="dialog">
       <h2>Paste your API token</h2>
-      <p>This browser isn't on the PC running Plinkathon, so it needs the token. Find it in <code>data/settings.json</code> under <code>apiToken</code>.</p>
+      <p>Plinkathon skips the token only for a page opened as 127.0.0.1 or localhost on its own PC. Paste the token from <code>settings.json</code> in the data folder, under <code>apiToken</code>.</p>
       <input id="tokenInput" autocomplete="off" spellcheck="false" aria-label="API token">
       <div class="buttonRow end"><button class="primary" value="save">Use token</button></div>
     </form>

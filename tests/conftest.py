@@ -40,8 +40,7 @@ def receiver():
     return Receiver()
 
 
-@pytest.fixture
-def client(tmp_path, receiver):
+def startClient(tmp_path, receiver, **clientOptions):
     transport = httpx.MockTransport(receiver.handler)
 
     def factory():
@@ -51,11 +50,25 @@ def client(tmp_path, receiver):
         return engine
 
     app.state.engineFactory = factory
-    with TestClient(app) as testClient:
+    with TestClient(app, **clientOptions) as testClient:
         testClient.engine = app.state.engine
         testClient.token = app.state.engine.settings.access.apiToken
         testClient.authHeaders = {"Authorization": f"Bearer {testClient.token}"}
         yield testClient
+
+
+@pytest.fixture
+def client(tmp_path, receiver):
+    # Default TestClient: peer "testclient", Host "testserver", so it behaves like another machine.
+    yield from startClient(tmp_path, receiver)
+
+
+@pytest.fixture
+def localClient(tmp_path, receiver):
+    # Peer 127.0.0.1 and Host 127.0.0.1:8777, so it behaves like the streamer's own PC.
+    # Never request this and `client` in the same test: each one runs the app's lifespan
+    # and replaces app.state.engine.
+    yield from startClient(tmp_path, receiver, client=("127.0.0.1", 50000), base_url="http://127.0.0.1:8777")
 
 
 def waitForHealth(process, port, logPath, seconds=20.0):
