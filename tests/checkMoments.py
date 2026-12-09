@@ -11,13 +11,12 @@ Checks: a big gift bomb plays the big entrance (its length and first frame), the
 banner during the pause, then the ball; a single sub plays the normal entrance and no banner; custom
 entrance and exit keyframes play as written with app easing names mapped; keyframes that do not parse,
 make animate throw or hold url( play a fade with one console warning, never leave the board hidden and
-never make a request to another origin; Reduce motion ignores custom keyframes.
+never make a request to another origin; Reduce motion ignores custom keyframes; the preview's
+Play entrance and Play big entrance wait as long as the server does and show a sample banner.
 Screenshots for the end-of-phase visual check go to the folder given with --shots (a new temporary
 folder by default); the script does not judge them.
 
-The page is observed from inside: an init script records every animate call on the board block, and
-once the page has loaded showIncoming and spawnBall (global functions of a classic script) are wrapped
-to record when the banner shows and when a ball spawns.
+The page recorders and the preview messages live in checkMomentsPage.py.
 """
 
 import argparse
@@ -26,77 +25,9 @@ import tempfile
 import time
 from pathlib import Path
 
-from checkHarness import call, finish, freePort, launchBrowser, portIsClosed, report, startServer, stopServer
+from checkHarness import finish, freePort, launchBrowser, portIsClosed, report, startServer, stopServer
+from checkMomentsPage import boardAnimates, configure, openPage, previewSettings, replay, resetScript, sendEvent, waitHidden
 from checkSounds import waitFor
-
-recorderScript = """
-window.__animates = [];
-const animate = Element.prototype.animate;
-Element.prototype.animate = function (keyframes, options) {
-  const record = { t: performance.now(), id: this.id, duration: options && options.duration, easing: options && options.easing, ok: true };
-  try { record.frames = JSON.parse(JSON.stringify(keyframes)); } catch (err) { record.frames = null; }
-  window.__animates.push(record);
-  try { return animate.call(this, keyframes, options); } catch (err) { record.ok = false; throw err; }
-};
-"""
-hookScript = """
-(() => {
-  window.__rec = { shows: [], spawns: [] };
-  const showOriginal = window.showIncoming;
-  window.showIncoming = (drop, ms) => {
-    showOriginal(drop, ms);
-    window.__rec.shows.push({ t: performance.now(), text: els.incoming.textContent, classes: els.incoming.className, ms: els.incoming.style.getPropertyValue('--incomingMs') });
-  };
-  const spawnOriginal = window.spawnBall;
-  window.spawnBall = (drop) => { window.__rec.spawns.push({ t: performance.now() }); return spawnOriginal(drop); };
-})()
-"""
-resetScript = "window.__animates.length = 0; window.__rec.shows.length = 0; window.__rec.spawns.length = 0; els.incoming.className = 'incoming'; els.incoming.textContent = ''"
-counter = {"events": 0}
-
-
-def configure(port, animation=None, text=None, overlay=None, board=None):
-    """Save the settings; anything not given goes back to the quiet defaults this script tests against."""
-    animationPatch = {
-        "autoHide": True, "enterEffect": "fade", "enterDurationMs": 300, "enterEasing": "smooth", "beatMs": 100, "staggerMs": 0,
-        "exitEffect": "fade", "exitDurationMs": 200, "holdAfterMs": 1500, "reduceMotion": False,
-        "bigEventAt": 5, "bigEnterEffect": "zoom", "bigEnterDurationMs": 700, "bigEnterEasing": "smooth", "bigBeatMs": 900,
-        "customEnterKeyframes": "", "customExitKeyframes": "", **(animation or {}),
-    }
-    boardPatch = {"dropDurationMs": 800, "maxQueuedBalls": 100, "jackpotAt": 0, **(board or {})}
-    textPatch = {"incomingText": "Incoming: {user} gifted {count}", **(text or {})}
-    call(port, "PUT", "/api/settings", {"overlay": {"soundEnabled": False, **(overlay or {})}, "board": boardPatch, "animation": animationPatch, "text": textPatch})
-    time.sleep(0.3)
-
-
-def sendEvent(port, kind="sub", user=None, count=1):
-    counter["events"] += 1
-    body = {"type": kind, "user": user or f"viewer{counter['events']}"}
-    call(port, "POST", "/api/events", {**body, "count": count} if kind == "gift" else body)
-
-
-def openPage(browser, port, query, errors):
-    """A new overlay page with the recorders in place and its config loaded. page.seen collects console warnings and foreign requests."""
-    page = browser.new_page()
-    page.seen = {"warnings": [], "foreign": []}
-    page.add_init_script(recorderScript)
-    page.on("pageerror", lambda err: errors.append(str(err)))
-    page.on("console", lambda msg: msg.type == "warning" and page.seen["warnings"].append(msg.text))
-    page.on("request", lambda req: not req.url.startswith((f"http://127.0.0.1:{port}", "data:", "blob:")) and page.seen["foreign"].append(req.url))
-    page.goto(f"http://127.0.0.1:{port}/overlay?{query}")
-    waitFor(page, "state.config !== null")
-    page.evaluate(hookScript)
-    return page
-
-
-def waitHidden(page):
-    """The widget has left the screen, so the next event starts a fresh entrance."""
-    waitFor(page, "els.boardBlock.classList.contains('offstage')")
-    page.evaluate(resetScript)
-
-
-def boardAnimates(page):
-    return [a for a in page.evaluate("window.__animates") if a["id"] == "boardBlock"]
 
 
 def checkBigEntrance(page, port):
@@ -143,15 +74,6 @@ def checkSavedCustom(page, port):
     report("saved custom keyframes log no warning", not page.seen["warnings"], f"warnings: {page.seen['warnings']}")
 
 
-def previewSettings(page, patch):
-    """Send the preview a config with these animation fields changed, as the dashboard does for unsaved edits."""
-    page.evaluate("(patch) => { const c = JSON.parse(JSON.stringify(state.config)); Object.assign(c.animation, patch); window.postMessage({ type: 'plinkathon:previewConfig', config: c }, location.origin); }", patch)
-
-
-def replay(page, **fields):
-    page.evaluate("(fields) => window.postMessage({ type: 'plinkathon:replayEntrance', ...fields }, location.origin)", fields)
-
-
 def checkGuard(page):
     cases = (("keyframes that are not JSON", "not json"),
              ("offsets that go backwards, which make animate throw", '[{"opacity": 0, "offset": 0.8}, {"opacity": 1, "offset": 0.2}]'),
@@ -194,6 +116,81 @@ def checkRestartAndReduce(page):
     report("Reduce motion plays a 300 ms fade instead of custom keyframes", run.get("duration") == 300 and [list(f) for f in frames] == [["opacity"], ["opacity"]], f"run: {run}")
 
 
+def timeToShown(page, **fields):
+    """Post a replay and return {elapsed, t0}: ms until the preview counts as shown (-1 if it never does), and when the message was sent."""
+    return page.evaluate("""(fields) => new Promise((resolve) => {
+      const t0 = performance.now();
+      let seenEntering = false;
+      window.postMessage({ type: 'plinkathon:replayEntrance', ...fields }, location.origin);
+      const poll = () => {
+        seenEntering = seenEntering || state.presence === 'entering';
+        const elapsed = performance.now() - t0;
+        if ((seenEntering && state.presence === 'shown') || elapsed > 4000) resolve({ elapsed: state.presence === 'shown' ? elapsed : -1, t0 });
+        else requestAnimationFrame(poll);
+      };
+      requestAnimationFrame(poll);
+    })""", fields)
+
+
+def checkReplayTiming(page):
+    previewSettings(page, {"enterEffect": "fade", "enterDurationMs": 400, "staggerMs": 100, "beatMs": 200, "bigEventAt": 0, "bigEnterDurationMs": 600, "bigBeatMs": 800})
+    normal = timeToShown(page)["elapsed"]
+    report("Play entrance waits the entrance, stagger and pause (700 ms)", 680 <= normal <= 850, f"shown after {normal} ms")
+    page.evaluate(resetScript)
+    big = timeToShown(page, sequence="big")
+    runs, shows = boardAnimates(page), page.evaluate("window.__rec.shows")
+    report("Play big entrance waits the big entrance, stagger and pause (1500 ms)", 1480 <= big["elapsed"] <= 1650, f"shown after {big['elapsed']} ms")
+    report("Play big entrance plays the big effect and length", bool(runs) and runs[0]["duration"] == 600 and runs[0]["frames"][0].get("transform") == "scale(1.4)", f"runs: {runs}")
+    report("the sample banner is test_viewer with a count of 10 when big moments are off", bool(shows) and shows[0]["text"] == "Incoming: test_viewer gifted 10", f"shows: {shows}")
+    report("the sample banner starts when the pause starts", bool(shows) and 680 <= shows[0]["t"] - big["t0"] <= 850, f"shows: {shows}, sent at {big['t0']}")
+    previewSettings(page, {"bigEventAt": 25})
+    page.evaluate(resetScript)
+    timeToShown(page, sequence="big")
+    shows = page.evaluate("window.__rec.shows")
+    report("the sample banner counts the threshold when it is set", bool(shows) and shows[0]["text"] == "Incoming: test_viewer gifted 25", f"shows: {shows}")
+
+
+def checkBannerStates(page, feedPage):
+    previewSettings(page, {"incomingText": ""}, "text")
+    page.evaluate(resetScript)
+    timeToShown(page, sequence="big")
+    shows = page.evaluate("window.__rec.shows")
+    report("an empty incomingText shows no banner", bool(shows) and "show" not in shows[0]["classes"].split(), f"shows: {shows}")
+    previewSettings(page, {"incomingText": "Incoming: {user} gifted {count}"}, "text")
+    previewSettings(page, {"reduceMotion": True})
+    page.evaluate(resetScript)
+    timeToShown(page, sequence="big")
+    shows = page.evaluate("window.__rec.shows")
+    report("with Reduce motion the banner fades instead of bouncing", bool(shows) and {"show", "reduced"} <= set(shows[0]["classes"].split()), f"shows: {shows}")
+    previewSettings(page, {"reduceMotion": False})
+    moment = "([user, count]) => handle({ type: 'moment', kind: 'incoming', durationMs: 3000, drop: { user, type: 'gift', tier: '1', count } })"
+    page.evaluate(moment, ["first", 7])
+    time.sleep(0.3)
+    page.evaluate(moment, ["a&b <i>", 8])
+    time.sleep(0.05)
+    state = page.evaluate("({ text: els.incoming.textContent, age: els.incoming.getAnimations()[0]?.currentTime, html: els.incoming.innerHTML })")
+    report("a second moment restarts the banner with its new text as plain text", state["text"] == "Incoming: a&b <i> gifted 8" and state["age"] < 250 and "<i>" not in state["html"], f"state: {state}")
+    feedPage.evaluate(moment, ["feedonly", 3])
+    state = feedPage.evaluate("({ text: els.incoming.textContent, shown: els.incoming.classList.contains('show') })")
+    report("the feed-only overlay never shows the banner", state == {"text": "", "shown": False}, f"state: {state}")
+
+
+def takeShots(page, shots):
+    """The banner with a sample name, then a 25 character name with a count of 1000 at the default board width and at 360."""
+    previewSettings(page, {"enterDurationMs": 300, "staggerMs": 0, "beatMs": 100})
+    timeToShown(page)
+    moment = "(drop) => handle({ type: 'moment', kind: 'incoming', durationMs: 4000, drop: { ...drop, type: 'gift', tier: '1' } })"
+    for name, drop, width in (("incomingSample", {"user": "test_viewer", "count": 10}, 560), ("incomingLong560", {"user": "abcdefghijklmnopqrstuvwxy", "count": 1000}, 560),
+                              ("incomingLong360", {"user": "abcdefghijklmnopqrstuvwxy", "count": 1000}, 360)):
+        previewSettings(page, {"boardWidth": width}, "overlay")
+        page.evaluate(moment, drop)
+        time.sleep(0.5)
+        inside = page.evaluate("(() => { const b = els.incoming.getBoundingClientRect(), c = els.canvas.getBoundingClientRect(); return b.left >= c.left && b.right <= c.right && b.bottom < c.top + c.height / 2; })()")
+        path = shots / f"{name}.png"
+        page.screenshot(path=str(path))
+        report(f"screenshot {name}.png saved with the banner inside the board", path.exists() and path.stat().st_size > 0 and inside, f"{path}, inside: {inside}")
+
+
 def runChecks(port, shots):
     from playwright.sync_api import sync_playwright
 
@@ -209,6 +206,11 @@ def runChecks(port, shots):
         preview = openPage(browser, port, "preview&bg", pageErrors)
         checkGuard(preview)
         checkRestartAndReduce(preview)
+        previewSettings(preview, {"enterEffect": "fade", "reduceMotion": False, "customEnterKeyframes": ""})
+        feedPage = openPage(browser, port, "only=feed&bg", pageErrors)
+        checkReplayTiming(preview)
+        checkBannerStates(preview, feedPage)
+        takeShots(preview, shots)
         browser.close()
     report("no page errors", not pageErrors, "; ".join(pageErrors))
 

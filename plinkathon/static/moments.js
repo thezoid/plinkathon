@@ -54,3 +54,16 @@ function customKeyframes(text, easingTable) {
   if (!Array.isArray(list) || list.length < 2 || list.length > 12) throw new Error("needs a list of 2 to 12 frames");
   return list.map((frame) => customFrame(frame, easingTable));
 }
+
+// How long the server waits for an entrance, so the preview waits the same: Reduce motion shortens the
+// length to 300 ms and drops the stagger; the pause (beatMs) is part of the wait either way.
+function entranceMs(animation, name) {
+  const seq = sequenceOf(animation, name);
+  if (animation.reduceMotion) return Math.min(seq.durationMs, 300) + seq.beatMs;
+  return seq.durationMs + animation.staggerMs + seq.beatMs;
+}
+
+// The banner "Play big entrance" shows in the preview: a gift of the threshold size (10 when big moments are off).
+function sampleIncomingDrop(animation) {
+  return { user: "test_viewer", type: "gift", tier: "1", count: animation.bigEventAt > 0 ? animation.bigEventAt : 10 };
+}

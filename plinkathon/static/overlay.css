@@ -90,7 +90,10 @@ body.withBackdrop { background: #160F27; }
   margin: 0 auto;
   width: max-content;
   max-width: calc(100% - 32px);
-  padding: 8px 16px;
+  /* The padding is a transparent border: a line clamp shows the next line inside padding, but not inside a border. */
+  padding: 0;
+  border: solid transparent;
+  border-width: 8px 16px;
   border-radius: 12px;
   background: var(--nameTagBackground);
   color: var(--text);

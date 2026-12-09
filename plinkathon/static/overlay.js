@@ -63,6 +63,8 @@ const state = {
   presence: "hidden",
   animateUntil: 0,
   dirty: true,
+  replayTimers: [], // the preview's replay timers, so a second replay cancels the first
+  replayFrame: 0,
 };
 
 // helpers
@@ -829,15 +831,26 @@ function connect() {
 
 // dashboard preview: show unsaved settings live, and replay the entrance on request
 
+// Plays an entrance the way the server would wait for it: the entrance, the stagger and the pause pass
+// before the preview counts as shown, and a big entrance shows a sample banner when its pause starts.
+function replayEntrance(sequence) {
+  const name = sequence === "big" ? "big" : "normal";
+  const total = entranceMs(anim(), name);
+  const beatMs = sequenceOf(anim(), name).beatMs;
+  state.replayTimers.forEach(clearTimeout);
+  cancelAnimationFrame(state.replayFrame);
+  els.incoming.classList.remove("show");
+  setPresence("hidden", false);
+  state.replayFrame = requestAnimationFrame(() => setPresence("entering", true, name));
+  state.replayTimers = [setTimeout(() => state.presence === "entering" && (state.presence = "shown"), total)];
+  if (name === "big") state.replayTimers.push(setTimeout(() => showIncoming(sampleIncomingDrop(anim()), beatMs), total - beatMs));
+}
+
 if (isPreview) {
   window.addEventListener("message", (event) => {
     if (event.origin !== location.origin || !event.data) return;
     if (event.data.type === "plinkathon:previewConfig") applyConfig(event.data.config);
-    if (event.data.type === "plinkathon:replayEntrance") {
-      setPresence("hidden", false);
-      requestAnimationFrame(() => setPresence("entering", true));
-      setTimeout(() => state.presence === "entering" && (state.presence = "shown"), anim().enterDurationMs + anim().staggerMs);
-    }
+    if (event.data.type === "plinkathon:replayEntrance") replayEntrance(event.data.sequence);
     if (event.data.type === "plinkathon:replayExit") setPresence("exiting", true);
   });
 }
