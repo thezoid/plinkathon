@@ -20,6 +20,12 @@ However Plinkathon is started on Windows (unzipped exe, `run.bat`, `run.ps1`), i
 - The exe uses `PLINKATHON_DATA` if set, then a `data` folder next to the exe if one exists, then `%LOCALAPPDATA%\Plinkathon`. **Reversibility:** one-way: moving it later needs a migration of streamers' settings, queue and results
 - The Python install keeps using the project's `data` folder through `run.ps1`, `run.bat` and `run.sh`
 
+### Settings export
+- Export leaves out output header values. Header names may stay so the streamer knows what to fill in again. The export message says URLs are included and may hold keys. Import must not fail when header values are missing. **Reversibility:** costly: shared export files already in use depend on the shape
+
+### Build tool license
+- PyInstaller is approved as a build-time tool only. It is GPL-2.0-or-later with an exception for the built app. Record it in `docs/decisions.md`. It never becomes an app dependency
+
 ### Decided autonomously
 - [Paths] Q: "Where does path logic live?" → Selected: "one small `paths.py`, the only module that checks `sys.frozen`": internal module, easy to move
 - [Secrets] Q: "How is the secret list built?" → Selected: "derived from the schema's `secret` widget hint, for the server and the dashboard": no stored data changes
