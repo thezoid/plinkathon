@@ -363,6 +363,7 @@ function markDirty() {
   pushPreview();
   updateEv();
   updateTimeline();
+  refreshKeyframeLines();
 }
 
 // settings: rendering
