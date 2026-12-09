@@ -22,6 +22,8 @@ flowchart LR
 
 When the board is off, or the queue is past `maxQueuedBalls`, `resolve()` settles the result instantly (no animation) and it goes out the same way, marked `instant`.
 
+Per-slot effects (landing sound, confetti, number color) are looked up by `slotIndex` in the overlay when the ball lands. They never enter the roll or `queue.json` (see Slot effects below).
+
 ## Widget presence
 
 The server owns whether the widget is on screen, so every overlay agrees and outputs never fire before viewers can see the ball.
@@ -45,17 +47,23 @@ stateDiagram-v2
 | `plinkathon/__main__.py` | `python -m plinkathon` and the exe: prints the data folder, checks the folder, then binds the port and keeps that socket for uvicorn, all before the app is imported, then runs uvicorn with the app object and proxy headers off. Ctrl+C at any point returns normally (exit 0), and a start that never finished exits 3, as `uvicorn.run` does. `PLINKATHON_HOST=::` takes IPv4 clients too off Windows and stays IPv6 only on Windows, the OS defaults uvicorn's own bind kept |
 | `plinkathon/paths.py` | Where data lives, decided once at start. The only module that checks whether this is the exe |
 | `plinkathon/config.py` | Every setting, as Pydantic models. The dashboard form is generated from this schema |
+| `plinkathon/filenames.py` | The one plain file name rule for theme and sound files (`fileNameProblem`), decided from the name alone with no filesystem access, and the plain sentences for each way a name breaks it |
 | `plinkathon/redact.py` | Removes what the schema marks secret (the `secret` widget, `secretPart`), for exports and defaults. No hand-kept list |
 | `plinkathon/events.py` | `InboundEvent` (forgiving aliases), tier normalization, dedupe, gift batching, bomb suppression, `planDrops` |
 | `plinkathon/plinko.py` | Weighted slot pick, peg path for a slot, slot math, pass-through |
 | `plinkathon/engine.py` | Queue, presence state machine, launch and land, stats, logs, output dispatch, OBS notifications |
 | `plinkathon/outputs.py` | Builds and sends templated HTTP requests with retries and signatures |
 | `plinkathon/templates.py` | Result payload shape, `{placeholder}` rendering with context-aware escaping |
+| `plinkathon/sounds.py` | Lists `data/sounds`, gives each file a status (`ok`, `tooBig`, `notAudio`, `tooLong`, `badName`), reads clip length from the WAV and Ogg headers, and `findSound`, the one place that decides what `/sounds/{name}` serves. Holds the limits (2 MB, 15 seconds, 60 files) |
 | `plinkathon/obs.py` | Minimal obs-websocket v5 client (auth, requests, reconnect) |
 | `plinkathon/security.py` | Origin check, local trust, API token |
 | `plinkathon/app.py` | HTTP routes and `/ws` |
 | `plinkathon/static/overlay.*` | Canvas board, effects, sound, presence animations, live preview hook |
 | `plinkathon/static/dashboard.*` | Schema-driven settings, outputs editor, results with delivery status, preview |
+| `plinkathon/static/sound.js` | `soundFiles`: fetch, check, decode, cache and play sound files from `/sounds/{name}`, and the page's one `AudioContext`. Shared by the overlay and the dashboard's Play sound. Applies the 15 second limit again after decoding |
+| `plinkathon/static/landing.js` | Pure functions that turn the current config and a landing slot into choices: the slot, the sound choices in fallback order, whether to throw confetti, the number color |
+| `plinkathon/static/soundfield.js` | The dashboard's sound file field: file list from `/api/sounds`, status line, Play sound, volume slider |
+| `plinkathon/static/slotdetail.js` | The Board tab's Show effects row under each slot: landing sound, confetti, number color |
 | `plinkathon/themes/` | Example theme files, copied to `data/themes` on first run |
 | `packaging/` | Windows zip: `build.ps1` (PyInstaller, one folder, console, no UPX), `smokeTest.ps1` (proves the zip), `checkRunScripts.ps1` (proves `run.ps1` and `run.bat` from a fresh clone), the lock file, notices. Build tools only, never an app dependency |
 
@@ -85,6 +93,7 @@ The folder is chosen once by `paths.py` when the app starts, and printed. Order:
 | `queue.json` | on every queue change | atomic write. Balls mid-air at shutdown drop again |
 | `results.jsonl` | append only | `landed` lines and `delivery` lines. Recent history and stats rebuild from it on start |
 | `themes/*.css` | by the streamer | served at `/themes/<name>.css`, plain file names only |
+| `sounds/*.wav`, `sounds/*.ogg` | by the streamer | created empty at start. Served at `/sounds/<name>` when the name is plain and the file passes the size and length limits, listed by `/api/sounds` |
 
 ## Local trust
 
@@ -96,6 +105,10 @@ The folder is chosen once by `paths.py` when the app starts, and printed. Order:
 4. the Origin is not `null`
 
 `__main__.py` starts uvicorn with `proxy_headers=False`, so `request.client` is always the real TCP peer and no `X-Forwarded-For` or `FORWARDED_ALLOW_IPS` setting can rewrite it. A tunnel that sends `localhost` as the host and adds no header passes all four tests. The code cannot see it, which is why the setting text tells people to turn the setting off for tunnels.
+
+## Slot effects
+
+Each slot carries an optional landing sound, confetti choice and number color. The overlay reads them from its current config by `slotIndex` at the moment the ball lands, in `landingEffects` (animated landings and instant results alike). They never enter the roll, the `drop` message or `queue.json`, so a change saved while balls wait applies to those balls, and a result is the same with or without effects. A `slotIndex` that is null or past the end of the board gets an empty slot, so defaults apply.
 
 ## Timing model
 

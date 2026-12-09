@@ -9,7 +9,7 @@ Streamer.bot, SAMMI, Firebot, a script   ->   Plinkathon (board on stream)   -> 
             sub, resub, gift bomb                  ball drops, lands on 2x                   "add 120 seconds for PixelPanda"
 ```
 
-* OBS browser source with a high-fidelity board: peg wobble, name tags on balls, bigger balls for gift bombs, jackpot confetti and fanfare, synthesized sound
+* OBS browser source with a high-fidelity board: peg wobble, name tags on balls, bigger balls for gift bombs, jackpot confetti and fanfare, per-slot landing sound, confetti and number color, and sound that is synthesized by default or your own WAV and Ogg files
 * The widget can hide when idle and animate in (pop, slide, drop, flip and more) before the first ball falls, then leave on its own
 * Gift bombs drop **one** ball worth the whole batch (or split into several)
 * Results go out as templated HTTP requests, with presets for Streamer.bot and plain webhooks, signed with HMAC, retried and resendable
@@ -138,6 +138,25 @@ Twitch reports a gift bomb as one bomb event **and** one event per recipient. Pl
 
 Board details are switchable too: peg wobble, ball squash, trails, slot pulse, floating numbers, feed entry style, jackpot confetti, flash and shake, and a reduced motion mode.
 
+## Sounds
+
+Out of the box the tick, landing and jackpot sounds are synthesized. To use your own, copy `.wav` or `.ogg` files into `data/sounds` (inside the data folder from [Your data](#your-data)), then pick them on the **Look** tab. The file list updates when you click into a sound field, so you don't need to reload. Press **Play sound** to hear a file at the volumes you have typed, before you save.
+
+* **Three sounds, three volumes.** Tick, landing and jackpot each have a file and a volume. The volume sits on top of the master **Sound volume**, so 50 and 50 play at a quarter.
+* **Limits.** A file can be up to 2 MB and 15 seconds long, and the first 60 files are listed. File names are plain: letters, numbers, spaces, dots, dashes and underscores, like `tick.wav`, and not a name Windows reserves (`NUL`, `CON` and the like).
+* **If a file can't play**, the built-in sound plays instead. The Look tab says why under the field (not found, too big, not a readable WAV or Ogg file, too long, or a name to change). Nothing is shown on stream.
+* **Sound effects** off and `&mute` still silence everything. **Play sound** works either way.
+
+### Slot effects
+
+On the **Board** tab, **Show effects** opens a row under each slot with three choices:
+
+* **Landing sound.** A file from `data/sounds` that plays when a ball lands in that slot. It replaces the landing sound, and the jackpot sound too if the slot is a jackpot. If it can't play, the global landing or jackpot sound plays, then the built-in one.
+* **Confetti.** **Auto (jackpots only)** is the default, **Always** throws confetti on every landing in that slot and **Never** turns it off there. **Reduce motion** still turns confetti off everywhere.
+* **Number color.** The floating number uses this color instead of the slot color. **Use slot color** clears it.
+
+Slot effects are looked up when the ball lands, so a change you save applies to balls that are already waiting. They never change a result.
+
 ## Customize it
 
 See [docs/customizing.md](docs/customizing.md). In short: every setting lives in `plinkathon/config.py` and shows up in the dashboard by itself, themes are plain CSS files in `data/themes`, every word on screen is in the **Text** tab, and the overlay is plain JS with no build step.
@@ -161,6 +180,7 @@ The folder holds:
 * `queue.json` balls waiting to drop, with their results already rolled
 * `results.jsonl` an append-only log of every result and every delivery attempt
 * `themes/` your theme files
+* `sounds/` your WAV and Ogg sound files (see [Sounds](#sounds))
 
 ## Security
 
@@ -171,6 +191,7 @@ The folder holds:
 * Turn **Trust this PC** off if you share the port through a tunnel or proxy: a tunnel that sends `localhost` as the host and adds no header can't be told apart from this PC
 * Settings exports leave out your token, signing secret, OBS password and output header values. Output URLs and bodies are included and may hold keys, so read an export before you share it
 * The WebSocket stream is read only and carries no secrets or delivery errors
+* Files in `data/sounds` can be fetched by name at `/sounds/<name>` without the token, so OBS can play them, like theme files. Only plain-named WAV and Ogg files that pass the size and length limits are served. The list of files (`/api/sounds`) needs the token from other machines
 * Outgoing requests can be HMAC signed. Fonts are bundled and nothing calls out to third parties
 
 Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
@@ -190,6 +211,8 @@ Interactive docs at <http://127.0.0.1:8777/docs>.
 | GET, PUT | `/api/settings` | yes | Read or partially update settings |
 | POST | `/api/settings/export` | yes | The settings you send, without secrets and output header values. Nothing is saved |
 | GET | `/api/themes` | yes | The theme folder and the CSS files in it |
+| GET | `/api/sounds` | yes | The WAV and Ogg files in `data/sounds` with a status each, and the limits |
+| GET | `/sounds/{name}` | no | One sound file, so the overlay can play it |
 | GET | `/api/stats`, `/api/public`, `/api/health` | no | Totals, overlay config, version |
 | WS | `/ws` | no | Live, read-only stream |
 
@@ -207,7 +230,7 @@ powershell -File packaging\smokeTest.ps1 -Build
 powershell -File packaging\checkRunScripts.ps1
 ```
 
-* `smokeTest.ps1 -Build` builds the Windows zip, unpacks it, starts the exe with Python off `PATH` and checks pages, data folder, second copy, token rule, license and notices
+* `smokeTest.ps1 -Build` builds the Windows zip, unpacks it, starts the exe with Python off `PATH` and checks pages, a sound file served from the data folder, data folder, second copy, token rule, license and notices
 * `checkRunScripts.ps1` clones HEAD twice and starts `run.ps1` and `run.bat` from another folder. Run it in `powershell` and in `pwsh`, it checks the shell it runs in
 
 Architecture, decisions and the roadmap are in [docs/](docs/). Contributions welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).

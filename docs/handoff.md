@@ -1,10 +1,12 @@
 # Handoff
 
-Status as of 2026-12-09, version 0.2.0. Phase 1 of the roadmap in `.planning/` (foundations and the Windows download) is done and checked on the test PC, except for what "Not verified yet" lists. Built in a Claude chat session, staged into a local folder for Claude Code to take over, then extended phase by phase.
+Status as of 2026-12-09, version 0.2.0 (phase 3 changes are the v0.3 work and the version number has not been bumped). Phase 1 of the roadmap in `.planning/` (foundations and the Windows download) is done and checked on the test PC. Phase 3 (slot effects and sound packs) is done in code and checked in headless Chromium and the frozen exe, not in real OBS. Everything else is as "Not verified yet" lists. Built in a Claude chat session, staged into a local folder for Claude Code to take over, then extended phase by phase.
 
 ## What exists
 
 A working plinko widget: event intake with gift grouping, server-rolled results, crash-safe queue, high-fidelity canvas overlay with configurable entrance and exit animations, synthesized sound, jackpot effects, templated HTTP outputs with retries, signing, delivery tracking and resend, obs-websocket v5 integration, a schema-driven dashboard with live preview of unsaved settings, themes, import and export, AGPL licensing and public-repo files.
+
+Phase 3 added sound files and per-slot effects. The streamer's own WAV and Ogg files in `data/sounds` replace the synthesized tick, landing and jackpot sounds, each with its own volume, picked on the Look tab with a Play sound button (`plinkathon/sounds.py`, `filenames.py`, `static/sound.js`, `static/soundfield.js`). Each slot can have its own landing sound, a confetti choice (Auto, Always, Never) and a number color, set in the slot table's Show effects row and looked up when the ball lands (`static/landing.js`, `static/slotdetail.js`). The scripted browser checks are `tests/checkSounds.py`, `checkSlotEffects.py`, `checkSoundsDashboard.py` and `checkSlotTable.py`, built on `tests/checkHarness.py`. Decision 17 in `docs/decisions.md` records the `/sounds/{name}` route and its provisional public access.
 
 ## Verified
 
@@ -37,7 +39,8 @@ These need a real Windows streaming PC. Do them first.
 4. **A clean Windows 11 PC** with Smart App Control or Defender on (both are off on the test PC): what the exe and the zip do when Windows checks them.
 5. **Opening the browser from the exe.** The smoke test turns it off (`PLINKATHON_OPEN_BROWSER=0`), and a double-click in Explorer was not tried.
 6. **A PC with the `py` launcher but no Python.** It could not be set up here, so `run.bat` and `run.ps1` were not tried in that case.
-7. **A PC whose execution policy blocks scripts** (for example Restricted). The test PC allows local scripts (RemoteSigned), so `run.ps1` was not tried under a stricter policy. `run.bat` does not depend on it.
+7. **Sound files in OBS.** File playback, per-sound volume and per-slot landing sounds in an OBS 30 browser source with "Control audio via OBS", and a raid of instant jackpots on the stream PC (confetti cap, sound gaps). Phase 2 has not run, so phase 3 claims headless Chromium (a fake audio device, so what was checked is which audio buffers start and at what gain, not what is heard) and the frozen exe only.
+8. **A PC whose execution policy blocks scripts** (for example Restricted). The test PC allows local scripts (RemoteSigned), so `run.ps1` was not tried under a stricter policy. `run.bat` does not depend on it.
 
 ## First steps for Claude Code
 
@@ -61,8 +64,6 @@ Zoid asked for high-fidelity, fully configurable animations. The entrance and ex
 
 * **Per-event entrances.** Bigger events get bigger moments: e.g. gift bombs over N use a different entrance, a longer pause and a "incoming" banner. Done: settings for an alternate sequence with a threshold, tests for which sequence the server picks, timeline shows both.
 * **Attract mode.** While shown but idle (during the hold), an occasional ghost ball rolls so the widget never looks frozen. Done: toggle plus interval, no effect on results or outputs.
-* **Per-slot effects.** Each slot can pick its own landing sound, confetti and floater color. Done: new optional fields on `PlinkoSlot`, slot table shows them in an expandable row.
-* **Sound packs.** Optional audio files in `data/sounds` that replace the synthesized tick, land and jackpot sounds, with per-sound volume. Done: dashboard lists found files, falls back to synth when missing.
 * **Custom keyframes.** Advanced users paste Web Animations keyframes (JSON) as a custom entrance or exit. Done: validated server side, preview replays it, invalid JSON is refused with a clear message.
 * **Camera moments.** On a jackpot, a short zoom toward the winning slot. Done: toggle, respects reduced motion.
 
@@ -71,6 +72,17 @@ Zoid asked for high-fidelity, fully configurable animations. The entrance and ex
 * **Output presets for popular timers** that have a local or web API. Research which do, add presets with verified request shapes. Done: each preset tested against the real product or its documented API.
 * **Native Twitch EventSub intake** (optional) so a bot isn't required for subs. Keep it a plain input source: it creates `InboundEvent`s and nothing else. Done: OAuth device flow, token stored in settings as a secret, reconnects, tests with recorded payloads.
 * **YouTube memberships and Kick subs** through the same input-source shape.
+
+### From phase 3
+
+Small things the phase left. None changes behavior.
+
+* **Prune `soundFiles.entries`** (`plinkathon/static/sound.js`, `preload` and `load`). Every file name ever referenced in a long OBS or dashboard session keeps its decoded buffer, up to about 5.8 MB each at the 15 second limit.
+* **`getThemes` returns a folder path** (`plinkathon/app.py`). The sounds listing returns none. A small information-disclosure cleanup, behind the token.
+* **`overlay.js` is past 800 lines**, against the 300 line guideline. Splitting the sound object, the effects and the drawing into modules is its own refactor.
+* **Strict load of old fields.** A hand-edited bad value in a field from 0.2.0, or a `confetti` value outside auto, on and off, still resets `settings.json` (`SettingsStore.load`). The new sound names and colors are cleared instead.
+* **Move the helper copies into `tests/checkHarness.py`.** `checkExport.py` carries its own server helpers, and `checkSlotEffects.py` imports `waitFor`, `audit` and a few more from `checkSounds.py`.
+* **No linter in the dev extras.** `ruff` is not installed in `.venv`, so no lint step ran in phase 3. Adding it is a new dependency, so the owner decides.
 
 ### P2
 
