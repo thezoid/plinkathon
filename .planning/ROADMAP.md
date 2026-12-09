@@ -136,7 +136,7 @@ Plans:
   2. The dashboard offers a Mix It Up preset and a Stagetimer preset, each with a contract test of its exact request shape
   3. Each preset's README entry and dashboard note say which product version and date it was checked and whether it was replayed against the real product on this PC or checked against its documentation only; no preset ships for a timer with no documented API
   4. Before resending a result to a target where a resend could add the time twice, the dashboard says so and asks the streamer to confirm
-**Plans:** 3/5 plans executed
+**Plans:** 4/5 plans executed
 
 Plans:
 **Wave 1**
@@ -149,7 +149,7 @@ Plans:
 - [x] 05-03-PLAN.md: Dashboard preset select from the schema, the check note, the toast and the empty list copy (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 05-04-PLAN.md: Resend warning dialog from saved settings, the Escape fix and the skipped badge (wave 4)
+- [x] 05-04-PLAN.md: Resend warning dialog from saved settings, the Escape fix and the skipped badge (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 05-05-PLAN.md: Frozen exe check, README timer recipes, decision 20 and the phase gate (wave 5)
@@ -205,7 +205,7 @@ Phase 2 needs the owner to have installed OBS and Streamer.bot, and no later pha
 | 2. Real-world verification | 0/0 | Not started | - |
 | 3. Slot effects and sound packs | 7/7 | In Progress | - |
 | 4. Bigger moments | 7/7 | In Progress | - |
-| 5. Timer presets | 3/5 | In Progress | - |
+| 5. Timer presets | 4/5 | In Progress | - |
 | 6. Native Twitch intake | 0/0 | Not started | - |
 | 7. Kick through Streamer.bot | 0/0 | Not started | - |
 | 8. Public repo and release | 0/0 | Not started | - |
