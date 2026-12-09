@@ -1,6 +1,6 @@
 # Handoff
 
-Status as of 2026-12-08, version 0.2.0. Built in a Claude chat session, staged into a local folder for Claude Code to take over.
+Status as of 2026-12-08, version 0.2.0. Phase 1 of the roadmap in `.planning/` (foundations and the Windows download) is done and checked on the test PC, except for what "Not verified yet" lists. Built in a Claude chat session, staged into a local folder for Claude Code to take over, then extended phase by phase.
 
 ## What exists
 
@@ -8,15 +8,22 @@ A working plinko widget: event intake with gift grouping, server-rolled results,
 
 ## Verified
 
+Results that name a commit were run on the test PC at `b8d68c9`. Later commits of phase 1 change documents and planning files only.
+
 | What | How |
 | :-- | :-- |
-| Core logic | 41 pytest tests: odds, paths, intake, gift grouping, bomb suppression, templates and escaping, signing, presence state machine with a fake clock, queue persistence |
+| Core logic | 93 pytest tests (41 at the start of phase 1): odds, peg paths, intake, gift grouping, bomb suppression, templates and escaping, signing, presence state machine with a fake clock, queue persistence, local trust, schema-derived secrets, data folder choice, port and folder checks |
 | API end to end | TestClient with `httpx.MockTransport` as the downstream timer: delivery, failure, resend, pass-through, queue overflow, auth, cross-site refusal, theme path safety |
 | obs-websocket v5 auth and requests | against a fake obs-websocket server (`tests/test_obs.py`) |
 | Real HTTP delivery and HMAC | live run with `examples/webhookReceiver.py` verifying signatures and totalling seconds |
 | Overlay and dashboard rendering | Playwright in headless Chrome: entrance, balls with name tags and batch badges, jackpot (banner, flash, confetti), exit, every settings tab, live preview of an unsaved theme, Send test on a failing output. No console errors |
-| Docker | Built and run under WSL on 2026-12-08 with `docker run` flags matching the compose file: healthy in 5 seconds, uid 10001, read-only root, `/data` writable, unauthenticated `POST /api/events` gets 401. `docker compose up` itself was not run |
-| Windows test run | All 41 tests pass on Windows with Python 3.13 (2026-12-08) |
+| Docker | Built and run under WSL on 2026-12-08 with `docker run` flags matching the compose file: healthy in 5 seconds, uid 10001, read-only root, `/data` writable, unauthenticated `POST /api/events` gets 401. Run again at the end of phase 1 on commit `b8d68c9` (build, health, 401 without a token, image and container removed). `docker compose up` itself was not run |
+| Windows test run | All 93 tests pass on Windows with Python 3.13.13 (2026-12-08, last run at commit `b8d68c9`, with the checks below) |
+| Local trust | In process (`tests/test_trust.py`: each way to fail the four conditions, and that a token still works) and through a real uvicorn process (`testRealServerJudgesEachRequest`, with `FORWARDED_ALLOW_IPS=*`). The zip's exe answers 200 for a plain request and 401 with `X-Forwarded-For` (smoke test) |
+| Data folder | `tests/test_paths.py` for the order and for a real process that keeps every file in one folder. The exe, from another folder with Python off `PATH`: `PLINKATHON_DATA`, a `data` folder next to it, and `%LOCALAPPDATA%\Plinkathon` each land where `docs/decisions.md` entry 13 says, and the real `%LOCALAPPDATA%\Plinkathon` stayed absent (smoke test) |
+| Settings export and import | `python tests/checkExport.py` in headless Chromium: export keeps header names and the URL, leaves out secrets and header values, warns about keys; import works without header values; no page errors |
+| Windows zip | `packaging\smokeTest.ps1 -Build` on this PC at commit `b8d68c9`: zip built with PyInstaller 6.22.3 on Python 3.13.13, 35 checks pass in Windows PowerShell 5.1.26100.9818 and in PowerShell 7.6.10. The exe starts with Python removed from `PATH` and serves `/api/health`, `/overlay`, `/static/overlay.js` and `/themes/neon.css`. A second copy on the same port exits 1. The zip holds the license, `SOURCE.txt`, `THIRD_PARTY_NOTICES.txt` and `START-HERE.txt` |
+| Run scripts | `packaging\checkRunScripts.ps1`, one fresh clone per script, no `.venv`, started from another folder, at commit `b8d68c9`. Windows PowerShell 5.1.26100.9818: run.ps1 ok in 22 s, run.bat ok in 22 s, data in the clone. PowerShell 7.6.10: run.ps1 ok in 21 s, run.bat ok in 21 s, data in the clone. The effective execution policy on this PC was RemoteSigned in both shells |
 | Packaging | `pip wheel .` includes static files, fonts, themes and `License-Expression: AGPL-3.0-or-later` |
 
 ## Not verified yet
@@ -26,7 +33,10 @@ These need a real Windows streaming PC. Do them first.
 1. **OBS itself.** Browser source in OBS 30 and 31: Web Animations, canvas, Web Audio autoplay with "Control audio via OBS", transparent background. Check the overlay costs near zero CPU when idle (the render loop skips idle frames).
 2. **obs-websocket against real OBS:** password auth, `SetInputSettings` on GDI+ and FreeType text, `TriggerMediaInputAction`, `BroadcastCustomEvent`.
 3. **Streamer.bot.** Inbound: confirm the trigger variable names in the README (`%user%`, `%tier%`, `%gifts%`, `%fromGiftBomb%`). Outbound: confirm the HTTP server's DoAction endpoint, port and body shape used by the Streamer.bot preset (`POST http://127.0.0.1:7474/DoAction`, `{"action":{"name":...},"args":{...}}`).
-4. **Windows scripts:** `run.bat` and `run.ps1` on Windows PowerShell 5.1 and PowerShell 7, from a fresh clone with no `.venv`.
+4. **A clean Windows 11 PC** with Smart App Control or Defender on (both are off on the test PC): what the exe and the zip do when Windows checks them.
+5. **Opening the browser from the exe.** The smoke test turns it off (`PLINKATHON_OPEN_BROWSER=0`), and a double-click in Explorer was not tried.
+6. **A PC with the `py` launcher but no Python.** It could not be set up here, so `run.bat` and `run.ps1` were not tried in that case.
+7. **A PC whose execution policy blocks scripts** (for example Restricted). The test PC allows local scripts (RemoteSigned), so `run.ps1` was not tried under a stricter policy. `run.bat` does not depend on it.
 
 ## First steps for Claude Code
 
@@ -42,7 +52,7 @@ Ordered. Each item lists what done looks like.
 
 * **Real-world verification** (the list above). Done: every item checked on Windows with OBS 31 and current Streamer.bot, findings fixed, README examples corrected.
 * **Screenshots and a short clip for the README.** Done: `docs/media/` has an overlay GIF (entrance, drops, jackpot, exit) and a dashboard screenshot, linked from the README.
-* **Release workflow.** Done: tagging `v*` builds the wheel in CI and attaches it to a GitHub release with notes.
+* **Release workflow.** Done: tagging `v*` builds the wheel and the Windows zip in CI, checks that the built exe starts, and attaches both to a GitHub release with notes and checksums. Reuse `packaginguild.ps1` and `packaging\smokeTest.ps1`, refuse a modified tree for a release (`SOURCE.txt` already says "modified"), and read `THIRD_PARTY_NOTICES.txt` and `packaging/nativeNotices.txt` once before the first release. Optional: an exe icon and a version resource.
 
 ### P1, animation depth
 
@@ -78,4 +88,8 @@ Zoid asked for high-fidelity, fully configurable animations. The entrance and ex
 * An overlay that connects while a ball is mid-air won't animate that ball (it still gets the result in the list).
 * Changing the slot count while balls are queued: queued balls keep their rolled result, and overlays skip animating any whose path no longer fits the board.
 * `results.jsonl` is replayed fully on start. Fine for a long time, see P2.
+* A tunnel that sends `localhost` as the host and adds no forwarded or proxy header looks the same as this PC, so the token is skipped. Turn **Trust this PC** off before using one (README, `SECURITY.md`, decision 14).
+* `run.ps1` does not check that making `.venv` worked. If `venv` fails, the next line fails with its own message.
+* A source ZIP downloaded in a browser needs `run.bat`: Windows marks its files and refuses `run.ps1` under the default policy unless `Unblock-File` is run first.
+* The second-copy check covers one port. Two copies on different ports that share a data folder are not protected and overwrite each other's files.
 * The dashboard asks for the token in a browser on another machine (and in Docker, where requests don't come from 127.0.0.1). That's by design.
