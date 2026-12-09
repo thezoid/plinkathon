@@ -36,9 +36,9 @@
 
 ### Sound packs
 
-- [ ] **SND-01**: Streamer can drop audio files into `data/sounds` and choose them for tick, land and jackpot in the dashboard
+- [x] **SND-01**: Streamer can drop audio files into `data/sounds` and choose them for tick, land and jackpot in the dashboard
 - [ ] **SND-02**: Streamer can set the volume of each sound
-- [ ] **SND-03**: A missing or unreadable sound file falls back to the synthesized sound
+- [x] **SND-03**: A missing or unreadable sound file falls back to the synthesized sound
 
 ### Bigger moments
 
@@ -111,9 +111,9 @@ Each v1 requirement maps to exactly one phase.
 | SLOT-01 | Phase 3 | Pending |
 | SLOT-02 | Phase 3 | Pending |
 | SLOT-03 | Phase 3 | Pending |
-| SND-01 | Phase 3 | Pending |
+| SND-01 | Phase 3 | Complete |
 | SND-02 | Phase 3 | Pending |
-| SND-03 | Phase 3 | Pending |
+| SND-03 | Phase 3 | Complete |
 | MOM-01 | Phase 4 | Pending |
 | MOM-02 | Phase 4 | Pending |
 | MOM-03 | Phase 4 | Pending |

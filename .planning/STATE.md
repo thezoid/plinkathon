@@ -4,16 +4,16 @@ milestone: v1.0
 current_phase: 01
 current_phase_name: Foundations and Windows download
 status: verifying
-stopped_at: Completed 01-05-PLAN.md
-last_updated: "2026-12-09T04:08:39.919Z"
-last_activity: 2026-12-08
-last_activity_desc: Phase 01 execution started
-state_head: eb920919b804b8843a95367706d83a96a5190b6a
+stopped_at: Completed 03-01-PLAN.md
+last_updated: "2026-12-09T07:18:56.528Z"
+last_activity: "2026-12-08: Phase 01 execution started"
+state_head: 19fcf43e19591a81ff41afaebb41b3a2197b4281
 progress:
   total_phases: 8
   completed_phases: 0
-  total_plans: 5
-  completed_plans: 5
+  total_plans: 12
+  completed_plans: 6
+last_activity_desc: Phase 01 execution started
 ---
 
 # Project State
@@ -61,6 +61,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P03 | 11min | 2 tasks | 5 files |
 | Phase 01 P04 | 28min | 3 tasks | 7 files |
 | Phase 01 P05 | 80min | 3 tasks | 9 files |
+| Phase 03 P01 | 35min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -81,6 +82,7 @@ Recent decisions affecting current work:
 - [Phase 01]: [01-04] setuptools, pkg_resources and _distutils_hack excluded from the exe; the lock file keeps build tools below a marker line
 - [Phase 01]: [01-05] Docs name the tunnel that sends localhost as Host and adds no header as a gap the trust rule cannot see, and advise turning Trust this PC off before any tunnel or proxy
 - [Phase 01]: [01-05] The second-copy check covers one port; two copies on different ports must not share a data folder
+- [Phase 03]: findSound is the single place deciding what /sounds/{name} serves; scandir listing match, never a joined client path
 
 ### Pending Todos
 
@@ -121,6 +123,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T04:08:39.870Z
-Stopped at: Completed 01-05-PLAN.md
+Last session: 2026-12-09T07:18:56.230Z
+Stopped at: Completed 03-01-PLAN.md
 Resume file: None
