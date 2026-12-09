@@ -91,7 +91,7 @@ class OutputDispatcher:
     async def attempt(self, target: OutputTarget, request: dict) -> dict:
         """One try. `final` means retrying cannot help or could add the time twice.
 
-        A request that cannot be built, a refused connection and a connect or pool timeout never sent anything.
+        A request that cannot be built or is refused locally, a refused connection and a connect or pool timeout never sent anything.
         Any other transport failure (a timeout waiting for an answer, a reset, a dropped connection) may have reached
         the timer. An HTTP status is retried per the rules below, as decided in docs/decisions.md item 20.
         `maybeApplied` is True for a failure the timer may have acted on, and `deliver` keeps it as `mayHaveApplied`.
@@ -103,6 +103,9 @@ class OutputDispatcher:
             )
         except (httpx.InvalidURL, ValueError) as err:  # UnicodeError is a ValueError: a non-ASCII character in a header
             return {"ok": False, "error": f"the request could not be built: {err}. Check the URL and Headers.", "final": True, "maybeApplied": False}
+        except (httpx.LocalProtocolError, httpx.UnsupportedProtocol):
+            # Refused on this PC before anything went out. The error text is left out because it can quote a header value.
+            return {"ok": False, "error": "the request was refused before it was sent. Check the URL and Headers for stray characters.", "final": True, "maybeApplied": False}
         except (httpx.ConnectTimeout, httpx.PoolTimeout):
             return {"ok": False, "error": timeoutText(target), "final": False, "maybeApplied": False}  # never connected, so nothing was applied
         except httpx.TimeoutException:

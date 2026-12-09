@@ -258,6 +258,15 @@ def testARequestThatCannotBeBuiltIsARecordNotAnException(over):
     assert record["error"].startswith("the request could not be built: ") and record["error"].endswith("Check the URL and Headers.")
 
 
+@pytest.mark.parametrize("raises", [httpx.LocalProtocolError, httpx.UnsupportedProtocol])
+def testALocalRefusalIsNotCalledMaybeApplied(raises):
+    handler = Counter(raises)
+    record = deliverThrough(handler, targetWith(retries=2))
+    assert handler.calls == 1
+    assert (record["ok"], record["attempts"], record["mayHaveApplied"]) == (False, 1, False)
+    assert "Not retried" not in record["error"] and "slow" not in record["error"]
+
+
 def testTestSendWithAStrayCharacterInAHeaderAnswersWithARecord(client):
     target = {"name": "Draft", "url": "http://timer.local/add", "method": "GET", "headers": "Authorization: Bearer kéy"}
     response = client.post("/api/outputs/test", headers=client.authHeaders, json=target)
