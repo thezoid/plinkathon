@@ -19,7 +19,7 @@ from .events import InboundEvent
 from .filenames import fileNameProblem
 from .redact import withoutSecrets
 from .security import requireAuth, requireToken
-from .sounds import findSound, soundHeaders, soundTypes
+from .sounds import findSound, listSounds, soundHeaders, soundTypes
 from .templates import templateVariables
 
 staticDir = Path(__file__).parent / "static"
@@ -132,6 +132,12 @@ async def getTemplateVariables():
 @app.get("/api/themes", dependencies=[Depends(requireAuth)], tags=["settings"])
 async def getThemes(engine: Engine = Depends(getEngine)):
     return {"folder": str(engine.themesDir), "files": engine.listThemes()}
+
+
+@app.get("/api/sounds", dependencies=[Depends(requireAuth)], tags=["settings"])
+async def getSounds(engine: Engine = Depends(getEngine)):
+    """Files in data/sounds with a status each: ok, tooBig, notAudio, tooLong or badName."""
+    return listSounds(engine.soundsDir)
 
 
 # events in

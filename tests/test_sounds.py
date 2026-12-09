@@ -7,6 +7,7 @@ import pytest
 
 from plinkathon.engine import Engine
 from plinkathon.filenames import fileNameProblem
+from plinkathon.sounds import maxClipSeconds, maxListed, maxSoundBytes
 
 soundExtensions = (".wav", ".ogg")
 
@@ -69,3 +70,88 @@ def testHostileSoundNamesGet404(client):
 def testThemesUseSharedNameRule(client):
     assert client.get("/themes/neon.css").status_code == 200
     assert client.get("/themes/NUL.css").status_code == 404
+
+
+def writeBytes(path, data):
+    path.write_bytes(data)
+    return path
+
+
+def wavHeader(dataSize, rate=8000, byteRate=None):
+    byteRate = rate * 2 if byteRate is None else byteRate
+    fmt = b"fmt " + (16).to_bytes(4, "little") + (1).to_bytes(2, "little") + (1).to_bytes(2, "little")
+    fmt += rate.to_bytes(4, "little") + byteRate.to_bytes(4, "little") + (2).to_bytes(2, "little") + (16).to_bytes(2, "little")
+    return b"RIFF" + ((36 + dataSize) & 0xFFFFFFFF).to_bytes(4, "little") + b"WAVE" + fmt + b"data" + dataSize.to_bytes(4, "little")
+
+
+def listing(client):
+    response = client.get("/api/sounds", headers=client.authHeaders)
+    assert response.status_code == 200
+    return response.json()
+
+
+def statuses(client):
+    return {f["name"]: f["status"] for f in listing(client)["files"]}
+
+
+def testTooBigFileIsListedAndRefused(client):
+    path = client.engine.soundsDir / "big.wav"
+    writeBytes(path, wavHeader(10) + b"\x00" * (maxSoundBytes + 1))
+    assert statuses(client) == {"big.wav": "tooBig"}
+    assert client.get("/sounds/big.wav").status_code == 404
+
+
+def testNotAudioFilesAreListedAndRefused(client):
+    writeBytes(client.engine.soundsDir / "text.wav", b"this is plain text, not audio")
+    writeBytes(client.engine.soundsDir / "empty.ogg", b"")
+    assert statuses(client) == {"empty.ogg": "notAudio", "text.wav": "notAudio"}
+    assert client.get("/sounds/text.wav").status_code == 404
+    assert client.get("/sounds/empty.ogg").status_code == 404
+
+
+def testClipLengthLimitUsesHeaderDuration(client):
+    writeWav(client.engine.soundsDir / "long.wav", seconds=20)
+    writeWav(client.engine.soundsDir / "edge.wav", seconds=15)
+    assert statuses(client) == {"edge.wav": "ok", "long.wav": "tooLong"}
+    assert client.get("/sounds/long.wav").status_code == 404
+    assert client.get("/sounds/edge.wav").status_code == 200
+
+
+def testStreamingWavSizeComesFromFileSize(client):
+    writeBytes(client.engine.soundsDir / "live.wav", wavHeader(0xFFFFFFFF) + b"\x00" * 1600)
+    assert statuses(client) == {"live.wav": "ok"}
+
+
+def testZeroByteRateWavIsNotAudio(client):
+    writeBytes(client.engine.soundsDir / "zero.wav", wavHeader(100, byteRate=0) + b"\x00" * 100)
+    assert statuses(client) == {"zero.wav": "notAudio"}
+
+
+def testListingNeedsTokenAndCarriesLimits(client):
+    writeWav(client.engine.soundsDir / "tick.wav")
+    assert client.get("/api/sounds").status_code == 401
+    body = listing(client)
+    assert body["isTruncated"] is False
+    assert body["limits"] == {"maxBytes": maxSoundBytes, "maxFiles": maxListed, "maxSeconds": maxClipSeconds}
+    assert body["files"][0]["name"] == "tick.wav" and body["files"][0]["size"] > 44
+
+
+def testListingIsSortedAndOnlyShowsSoundFiles(client):
+    for name in ("b.wav", "A.wav", "c.wav"):
+        writeWav(client.engine.soundsDir / name)
+    writeBytes(client.engine.soundsDir / "notes.txt", b"hi")
+    writeBytes(client.engine.soundsDir / "tick.mp3", b"hi")
+    assert [f["name"] for f in listing(client)["files"]] == ["A.wav", "b.wav", "c.wav"]
+
+
+def testListingCutsOffAtSixtyFiles(client):
+    for i in range(maxListed + 1):
+        writeWav(client.engine.soundsDir / f"s{i:02d}.wav", seconds=0.01)
+    body = listing(client)
+    assert len(body["files"]) == maxListed and body["isTruncated"] is True
+
+
+def testListingHoldsNoFolderPath(client):
+    writeWav(client.engine.soundsDir / "tick.wav")
+    response = client.get("/api/sounds", headers=client.authHeaders)
+    assert str(client.engine.root) not in response.text and "folder" not in response.json()
