@@ -129,3 +129,50 @@ Not verified: a real OBS 30 browser source.
 _Fixed: 2026-12-09_
 _Fixer: gsd-code-fixer_
 _Iteration: 2_
+
+
+## Iteration 3
+
+**Fixed at:** 2026-12-09
+**Source review:** .planning/phases/04-bigger-moments/04-REVIEW.md (iteration 3)
+**Iteration:** 3
+
+**Summary:**
+- Findings in scope: 3 (fix scope: all)
+- Fixed: 3
+- Skipped: 0
+
+### WR-01: Whitespace-only keyframe text shows "Looks good" in the dashboard, then the save is refused
+
+**Status:** fixed
+**Files modified:** `plinkathon/static/keyframefield.js`, `tests/checkMomentsKeyframes.py`
+**Commit:** aaad559
+**Applied fix:** `keyframefield.js` has one `isBlankKeyframeText` helper, used in `keyframeLineState`, `scheduleKeyframeCheck` and `keyframePreviewText`, so blank text gets the empty-box line, sends no check and gives the preview no text. The review suggested `trim()`, but JavaScript's `trim` and Python's `str.strip` differ at both ends (a byte order mark is blank to JavaScript only; control characters 0x1C to 0x1F and 0x85 are blank to Python only), so the helper is a regex that names the Python set exactly. New check `checkBlank` in `checkMomentsKeyframes.py` (run by `checkMomentsDashboard.py`) types a space and a line break, then 0x1C, with Entrance on Custom keyframes, and expects the empty copy, no request and no preview text; it fails on the old `keyframefield.js` (the line said "Looks good" and a check request went out).
+
+### IN-01: The handoff still lists the "normal ball ahead of the first big ball" problem that iteration 1 fixed
+
+**Status:** fixed
+**Files modified:** `docs/handoff.md`
+**Commit:** 2182aa3
+**Applied fix:** The bullet now says what is still true: the big ball is held, and its banner shows, once the normal ball has launched and the big ball is next, so the banner shows a moment before the big ball launches. The phase 4 test row has the iteration 3 results.
+
+### IN-02: Discard leaves the keyframe preview gate on the last passed text
+
+**Status:** fixed
+**Files modified:** `plinkathon/static/dashboard.js`, `tests/checkMomentsKeyframes.py`
+**Commit:** 711496a
+**Applied fix:** The Discard handler calls `seedKeyframeChecks(ui.saved)` before it renders, as the review suggested. New check `checkDiscard` types other valid keyframes, makes every check request fail, presses Discard and expects the saved keyframes in the preview and the "Looks good" line; it fails on the old `dashboard.js` (the preview kept a fade and the line said the check failed).
+
+## Iteration 3 verification
+
+Run in the main checkout on `gsd/phase-04-bigger-moments`, not an isolated worktree: the repo's `.venv` and editable install live there. Each browser script started its own server on a scratch data folder and free port and stopped it; nothing touched the owner's port, folder or OBS.
+
+* `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider`: 356 passed, 2 skipped (no pytest rows added: both behaviour fixes are in dashboard JavaScript, which the repo tests in headless Chromium).
+* `checkMomentsDashboard.py` (23 ok, was 21; it runs the keyframe checks) and `checkMoments.py` (34 ok): passed. No other script touches the changed files.
+* `docs/handoff.md` phase 4 test row updated.
+
+Not verified: a real OBS 30 browser source (the dashboard runs in a normal browser, so this iteration changed nothing the overlay plays).
+
+_Fixed: 2026-12-09_
+_Fixer: gsd-code-fixer_
+_Iteration: 3_
