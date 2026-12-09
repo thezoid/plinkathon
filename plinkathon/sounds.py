@@ -38,11 +38,26 @@ def hasSoundExtension(name: str) -> bool:
 
 def soundEntries(folder: Path) -> list[os.DirEntry]:
     """Regular files with a sound extension, sorted by lower-cased name. Symlinks are skipped."""
-    if not folder.is_dir():
+    try:
+        with os.scandir(folder) as found:
+            entries = [e for e in found if hasSoundExtension(e.name) and isPlainFile(e)]
+    except OSError:
         return []
-    with os.scandir(folder) as found:
-        entries = [e for e in found if hasSoundExtension(e.name) and e.is_file(follow_symlinks=False)]
     return sorted(entries, key=lambda e: e.name.lower())
+
+
+def isPlainFile(entry: os.DirEntry) -> bool:
+    """A regular, non-symlink file whose size can be read. A file that vanished mid-scan is not one.
+
+    The stat result is cached on the entry, so later size reads cannot raise.
+    """
+    try:
+        if not entry.is_file(follow_symlinks=False):
+            return False
+        entry.stat(follow_symlinks=False)
+    except OSError:
+        return False
+    return True
 
 
 def wavSeconds(stream, fileSize: int) -> float | None:

@@ -143,6 +143,42 @@ def testWavWithLargeMetadataChunkBeforeDataIsOk(client):
     assert statuses(client)["nodata.wav"] == "notAudio"
 
 
+def testUnreadableFolderOrVanishedFileIsNotA500(client, monkeypatch):
+    writeWav(client.engine.soundsDir / "tick.wav")
+
+    class FakeEntry:
+        def __init__(self, name, folder):
+            self.name, self.path = name, str(folder / name)
+
+        def is_file(self, follow_symlinks=True):
+            return True
+
+        def stat(self, follow_symlinks=True):
+            raise FileNotFoundError(self.name)
+
+    class FakeScan:
+        def __init__(self, entries):
+            self.entries = entries
+
+        def __enter__(self):
+            return iter(self.entries)
+
+        def __exit__(self, *exc):
+            return False
+
+    folder = client.engine.soundsDir
+    monkeypatch.setattr("plinkathon.sounds.os.scandir", lambda _: FakeScan([FakeEntry("gone.wav", folder)]))
+    assert listing(client)["files"] == []
+    assert client.get("/sounds/gone.wav").status_code == 404
+
+    def refuse(_):
+        raise PermissionError("denied")
+
+    monkeypatch.setattr("plinkathon.sounds.os.scandir", refuse)
+    assert listing(client)["files"] == []
+    assert client.get("/sounds/tick.wav").status_code == 404
+
+
 def testListingNeedsTokenAndCarriesLimits(client):
     writeWav(client.engine.soundsDir / "tick.wav")
     assert client.get("/api/sounds").status_code == 401
