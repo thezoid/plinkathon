@@ -24,3 +24,33 @@ function landingSound(config, drop, slot) {
   const choices = slot.landSound ? [{ fileName: slot.landSound, volumePercent: o.landVolume }, globalChoice] : [globalChoice];
   return { kind: isJackpot ? "jackpot" : "land", choices };
 }
+
+// Whether this landing throws confetti. Reduce motion always wins; a slot set to Always or Never
+// beats the global toggle; Auto (or an old config with no field) keeps the jackpot rule.
+function wantsConfetti(config, drop, slot) {
+  const a = config.animation;
+  if (a.reduceMotion) return false;
+  if (slot.confetti === "on") return true;
+  if (slot.confetti === "off") return false;
+  return Boolean(drop.jackpot) && Boolean(a.confetti);
+}
+
+const colorProbe = document.createElement("canvas").getContext("2d");
+
+// A canvas silently ignores a fillStyle it cannot parse and keeps the previous one. Try the value
+// after each of two different colors: a real color ends up the same both times (so #000 passes),
+// a value the canvas refuses leaves each sentinel standing.
+function isColor(value) {
+  if (typeof value !== "string" || !value.trim()) return false;
+  const results = ["#000000", "#ffffff"].map((sentinel) => {
+    colorProbe.fillStyle = sentinel;
+    colorProbe.fillStyle = value;
+    return colorProbe.fillStyle;
+  });
+  return results[0] === results[1];
+}
+
+// The floating number takes the slot's number color when the canvas accepts it, else the slot color.
+function floaterColorFor(slot, drop) {
+  return isColor(slot.floaterColor) ? slot.floaterColor : drop.color;
+}

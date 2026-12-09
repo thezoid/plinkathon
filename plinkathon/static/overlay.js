@@ -35,6 +35,7 @@ const tuning = {
   bucketPulseMs: 700,
   flashMs: 500,
   confettiMs: 2300,
+  maxConfetti: 600, // confetti pieces on screen at once, so a flood of jackpots cannot swamp the stream PC
   hop: 0.9, // bounce height off each peg, in rows
   trailLength: 8,
   nameTagMaxChars: 16,
@@ -55,6 +56,7 @@ const state = {
   pegs: new Map(),
   buckets: new Map(),
   flashAt: 0,
+  lastCelebrateAt: -Infinity, // when flash, shake and banner last ran, for the jackpot gap
   feed: [],
   presence: "hidden",
   animateUntil: 0,
@@ -362,30 +364,39 @@ function landingEffects(drop, now, withFloater) {
   if (withFloater && anim().floaterStyle !== "none") {
     const shows = state.config.overlay.floaterShows;
     const text = shows === "label" ? drop.label : shows === "bonus" ? formatDelta(drop.resultMs - drop.baseMs) : formatDelta(drop.resultMs);
-    state.floaters.push({ text, color: drop.color, x: slotX(g, drop.slotIndex), y: g.bucketTop - 6, start: now, style: motionOk() ? anim().floaterStyle : "rise" });
+    state.floaters.push({ text, color: floaterColorFor(slot, drop), x: slotX(g, drop.slotIndex), y: g.bucketTop - 6, start: now, style: motionOk() ? anim().floaterStyle : "rise" });
   }
   if (drop.jackpot) celebrate(drop, now);
+  if (wantsConfetti(state.config, drop, slot)) throwConfetti(drop, now);
   playLanding(drop, slot);
 }
 
-// jackpot
+// confetti: at most confettiAmount pieces per landing, and never more than tuning.maxConfetti on screen
+
+function throwConfetti(drop, now) {
+  const g = state.geometry;
+  const count = Math.min(anim().confettiAmount, tuning.maxConfetti - state.confetti.length);
+  const colors = [drop.color, state.palette.accent, state.palette.peg, state.palette.ball];
+  for (let i = 0; i < count; i += 1) {
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
+    const speed = 4 + Math.random() * 7;
+    state.confetti.push({
+      x: slotX(g, drop.slotIndex), y: g.bucketTop, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      spin: Math.random() * Math.PI, vs: (Math.random() - 0.5) * 0.4, w: 5 + Math.random() * 5, h: 8 + Math.random() * 6,
+      color: colors[i % colors.length], born: now,
+    });
+  }
+  keepAnimating(tuning.confettiMs + 300);
+}
+
+// jackpot: flash, shake and banner. A raid of instant jackpots would restart them hundreds of times,
+// so one celebration per jackpotGapMs is enough.
 
 function celebrate(drop, now) {
-  const g = state.geometry;
+  if (now - state.lastCelebrateAt < tuning.jackpotGapMs) return;
+  state.lastCelebrateAt = now;
   const a = anim();
   if (a.jackpotFlash && motionOk()) state.flashAt = now;
-  if (a.confetti && motionOk()) {
-    const colors = [drop.color, state.palette.accent, state.palette.peg, state.palette.ball];
-    for (let i = 0; i < a.confettiAmount; i += 1) {
-      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
-      const speed = 4 + Math.random() * 7;
-      state.confetti.push({
-        x: slotX(g, drop.slotIndex), y: g.bucketTop, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-        spin: Math.random() * Math.PI, vs: (Math.random() - 0.5) * 0.4, w: 5 + Math.random() * 5, h: 8 + Math.random() * 6,
-        color: colors[i % colors.length], born: now,
-      });
-    }
-  }
   if (a.jackpotShake && motionOk()) {
     els.boardBlock.animate(
       [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ transform: `translate(${(i % 2 ? 1 : -1) * (7 - i)}px, ${(i % 3 - 1) * (6 - i * 0.7)}px)` })).concat({ transform: "none" }),
