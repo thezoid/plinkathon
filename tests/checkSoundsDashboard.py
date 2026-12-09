@@ -37,7 +37,7 @@ statusCopy = {
     "found": "Found in data/sounds",
     "notFound": "Not found in data/sounds, the built-in sound plays",
     "tooBig": "Over 2 MB, so the built-in sound plays. Use a shorter clip or a smaller file.",
-    "notAudio": "Not a WAV or Ogg file, so the built-in sound plays. Export it again as .wav or .ogg.",
+    "notAudio": "Not a WAV or Ogg Vorbis or Opus file, so the built-in sound plays. Export it again as .wav or .ogg.",
     "tooLong": "Longer than 15 seconds, so the built-in sound plays. Trim it and try again.",
     "badName": "Windows or Plinkathon can't use this file name, so the built-in sound plays. Rename the file, for example to tick.wav.",
     "rule": "Use a plain file name ending in .wav or .ogg, like tick.wav",

@@ -31,7 +31,7 @@ Stable class names: `.stage .widget .boardBlock .banner .feed .feedItem .feedChi
 
 ## Sound files
 
-Copy `.wav` or `.ogg` files into `data/sounds` (the data folder is printed when Plinkathon starts) and pick them on the **Look** tab for the tick, landing and jackpot sounds, or per slot under **Board > Show effects**. The README's Sounds section has the limits (2 MB, 15 seconds, 60 files, plain file names). A file that is missing or can't be read plays the built-in sound, and the Look tab says why. A slot's landing sound falls back to the global landing or jackpot sound first, then the built-in one.
+Copy `.wav` or `.ogg` files (Ogg Vorbis or Opus) into `data/sounds` (the data folder is printed when Plinkathon starts) and pick them on the **Look** tab for the tick, landing and jackpot sounds, or per slot under **Board > Show effects**. The README's Sounds section has the limits (2 MB, 15 seconds, 60 files, plain file names). A file that is missing or can't be read plays the built-in sound, and the Look tab says why. A slot's landing sound falls back to the global landing or jackpot sound first, then the built-in one.
 
 To change the limits, edit the constants at the top of `plinkathon/sounds.py` and `maxClipSeconds` in `plinkathon/static/sound.js`; a test keeps the two clip limits equal.
 
