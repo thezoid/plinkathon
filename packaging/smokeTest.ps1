@@ -15,6 +15,7 @@ if ($PSVersionTable.PSEdition -eq "Desktop") {
   $env:PSModulePath = [System.Environment]::GetEnvironmentVariable("PSModulePath", "Machine")
 }
 
+$lockMarker = "# build tools, not in the zip"
 $script:failed = $false
 $script:scratch = ""
 $script:startedIds = @()
@@ -149,6 +150,112 @@ function gitText {
   return $text
 }
 
+function readSourceUrl {
+  param([string]$repo)
+  $text = [System.IO.File]::ReadAllText((Join-Path $repo "plinkathon\__init__.py"))
+  return [regex]::Match($text, 'sourceUrl\s*=\s*"([^"]+)"').Groups[1].Value.TrimEnd("/")
+}
+
+function readShippedPackages {
+  param([string]$lock)
+  $names = @()
+  foreach ($line in [System.IO.File]::ReadAllLines($lock)) {
+    if ($line -eq $lockMarker) { break }
+    if ($line.Trim() -eq "" -or $line.StartsWith("#")) { continue }
+    $names += $line.Split("=")[0].Trim()
+  }
+  return $names
+}
+
+function hasText {
+  param([string]$text, [string]$term)
+  return $text.IndexOf($term, [System.StringComparison]::OrdinalIgnoreCase) -ge 0
+}
+
+function normalizeName {
+  param([string]$text)
+  return ($text.ToLower() -replace "[-_.]", "-")
+}
+
+function loadZipNames {
+  param([string]$zip)
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
+  try { return @($archive.Entries | ForEach-Object { $_.FullName }) } finally { $archive.Dispose() }
+}
+
+function checkZipEntries {
+  param([string[]]$names)
+  $slashes = @($names | Where-Object { $_.Contains("\") })
+  check "no backslash in zip entry names" ($slashes.Count -eq 0) "for example $($slashes | Select-Object -First 1)"
+  $badFolders = @(".venv", ".git", "data")
+  $badFiles = @("settings.json", "queue.json", "results.jsonl", ".env")
+  $found = @()
+  foreach ($name in $names) {
+    $parts = $name.TrimEnd("/").Split("/")
+    $isBadFolder = @($parts | Where-Object { $badFolders -contains $_ }).Count -gt 0
+    if ($isBadFolder -or ($badFiles -contains $parts[$parts.Count - 1])) { $found += $name }
+  }
+  check "no data, settings, .env, .venv or .git in the zip" ($found.Count -eq 0) "for example $($found | Select-Object -First 1)"
+}
+
+function checkTopFiles {
+  param([string]$exeFolder, [string]$repo)
+  foreach ($file in @("LICENSE", "SOURCE.txt", "THIRD_PARTY_NOTICES.txt", "START-HERE.txt")) {
+    check "$file is in the top folder" (Test-Path -LiteralPath (Join-Path $exeFolder $file)) "missing"
+  }
+  $licensePath = Join-Path $exeFolder "LICENSE"
+  if (-not (Test-Path -LiteralPath $licensePath)) { return }
+  $isSame = (Get-FileHash -Path $licensePath).Hash -eq (Get-FileHash -Path (Join-Path $repo "LICENSE")).Hash
+  check "LICENSE equals the repo file" $isSame "the files differ"
+}
+
+function checkSource {
+  param([string]$exeFolder, [string]$repo, [string]$version)
+  $path = Join-Path $exeFolder "SOURCE.txt"
+  if (-not (Test-Path -LiteralPath $path)) { return }
+  $text = [System.IO.File]::ReadAllText($path)
+  $commit = gitText $repo @("rev-parse", "HEAD")
+  $isModified = (gitText $repo @("status", "--porcelain")) -ne ""
+  check "SOURCE.txt holds the tag URL" $text.Contains("$(readSourceUrl $repo)/tree/v$version") "tag URL missing"
+  check "SOURCE.txt holds the commit" $text.Contains($commit) "commit missing"
+  check "SOURCE.txt says modified exactly when the tree is" ($text.Contains("Working tree: modified") -eq $isModified) "tree is modified: $isModified"
+}
+
+function checkNotices {
+  param([string]$exeFolder, [string]$repo)
+  $path = Join-Path $exeFolder "THIRD_PARTY_NOTICES.txt"
+  if (-not (Test-Path -LiteralPath $path)) { return }
+  $text = [System.IO.File]::ReadAllText($path)
+  $flat = normalizeName $text
+  $packages = @(readShippedPackages (Join-Path $repo "packaging\requirements.lock"))
+  $missing = @($packages | Where-Object { -not $flat.Contains((normalizeName $_)) })
+  check "notices name all $($packages.Count) packages of the lock file" ($missing.Count -eq 0) "missing: $($missing -join ', ')"
+  $terms = @("PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2", "OpenSSL", "libffi", "bzip2", "zlib", "liblzma", "libmpdec", "expat", "Bungee", "Atkinson Hyperlegible")
+  $absent = @($terms | Where-Object { -not (hasText $text $_) })
+  check "notices name the runtime, native libraries and fonts" ($absent.Count -eq 0) "missing: $($absent -join ', ')"
+}
+
+function checkDlls {
+  param([string]$exeFolder)
+  $known = @("python3*", "libcrypto*", "libssl*", "libffi*", "vcruntime*", "ucrtbase*", "api-ms-win-*")
+  $unknown = @()
+  foreach ($dll in @(Get-ChildItem -LiteralPath (Join-Path $exeFolder "_internal") -Recurse -File -Filter "*.dll")) {
+    $isKnown = @($known | Where-Object { $dll.Name -like $_ }).Count -gt 0
+    if (-not $isKnown) { $unknown += $dll.Name }
+  }
+  check "every dll in _internal is a library the notices name" ($unknown.Count -eq 0) "add to nativeNotices.txt: $($unknown -join ', ')"
+}
+
+function checkZipContents {
+  param([string]$zip, [string]$exeFolder, [string]$repo, [string]$version)
+  checkZipEntries (loadZipNames $zip)
+  checkTopFiles $exeFolder $repo
+  checkSource $exeFolder $repo $version
+  checkNotices $exeFolder $repo
+  checkDlls $exeFolder
+}
+
 function buildZip {
   param([string]$repo)
   $hostExe = (Get-Process -Id $PID).Path
@@ -224,6 +331,7 @@ function runSmoke {
   [System.IO.File]::WriteAllText((Join-Path $script:scratch "logs\empty.txt"), "")
   try {
     $exeFolder = extractZip $zipPath
+    checkZipContents $zipPath $exeFolder $repo $version
     checkFirstStart $exeFolder $version
   } finally {
     if ($script:failed) { showOutputs }

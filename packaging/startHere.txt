@@ -1,0 +1,27 @@
+Plinkathon for Windows
+
+Start it
+  1. Double-click plinkathon.exe. A window opens, and the dashboard opens in your browser at
+     http://127.0.0.1:8777/dashboard
+  2. Keep the window open while you stream. Closing it stops the board.
+  3. If the window looks stuck after you clicked inside it, press Enter.
+
+Windows may show a warning
+  Plinkathon is not signed yet, so Windows may say it protected your PC. Choose More info, then Run anyway, but
+  only if you downloaded this zip from the project's GitHub page. The link is in SOURCE.txt.
+
+Where your settings are kept
+  Settings, the queue and results are kept in %LOCALAPPDATA%\Plinkathon. They stay there when you unzip a newer
+  version, so you can unzip it anywhere.
+  To keep them next to the app instead, make a folder named data beside plinkathon.exe before the first start.
+  The window prints which folder it uses.
+
+If the port is taken
+  Plinkathon uses port 8777. To use another port, open a Command Prompt in this folder and run:
+    set PLINKATHON_PORT=8800
+    plinkathon.exe
+
+What else is in this folder
+  LICENSE                    the license (AGPL-3.0-or-later)
+  SOURCE.txt                 where to get the exact source code of this version
+  THIRD_PARTY_NOTICES.txt    licenses of the software inside this app

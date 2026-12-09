@@ -77,13 +77,127 @@ function makeStage {
   return $stage
 }
 
+function gitText {
+  param([string]$repo, [string[]]$arguments)
+  $text = (& git -C $repo @arguments | Out-String).Trim()
+  if ($LASTEXITCODE -ne 0) { throw "git $($arguments -join ' ') failed with exit code $LASTEXITCODE" }
+  return $text
+}
+
+function copyStaticFiles {
+  param([string]$repo, [string]$stage)
+  Copy-Item -LiteralPath (Join-Path $repo "LICENSE") -Destination (Join-Path $stage "LICENSE")
+  Copy-Item -LiteralPath (Join-Path $repo "packaging\startHere.txt") -Destination (Join-Path $stage "START-HERE.txt")
+}
+
+function writeSource {
+  param([string]$repo, [hashtable]$info, [string]$stage)
+  $tag = "v$($info.version)"
+  $commit = gitText $repo @("rev-parse", "HEAD")
+  $isModified = (gitText $repo @("status", "--porcelain")) -ne ""
+  $tags = (gitText $repo @("tag", "--points-at", "HEAD")) -split "\r?\n"
+  $lines = @(
+    "Plinkathon $tag",
+    "License: AGPL-3.0-or-later, see LICENSE",
+    "",
+    "Project: $($info.sourceUrl)",
+    "Tag: $($info.sourceUrl)/tree/$tag",
+    "Commit: $commit",
+    "Commit page: $($info.sourceUrl)/commit/$commit"
+  )
+  if ($isModified) {
+    $lines += "Working tree: modified. This zip holds changes that are not in that commit."
+  } else {
+    $lines += "Working tree: clean"
+  }
+  if ($tags -notcontains $tag) { $lines += "The tag is created when this version is published. Until then, use the commit." }
+  writeText (Join-Path $stage "SOURCE.txt") (($lines -join "`n") + "`n")
+}
+
+function readShippedPackages {
+  param([string]$lock)
+  $names = @()
+  foreach ($line in [System.IO.File]::ReadAllLines($lock)) {
+    if ($line -eq $lockMarker) { break }
+    if ($line.Trim() -eq "" -or $line.StartsWith("#")) { continue }
+    $names += $line.Split("=")[0].Trim()
+  }
+  return $names
+}
+
+function readNoticeFile {
+  param([string]$path)
+  return ([System.IO.File]::ReadAllText($path) -replace "`r`n", "`n").TrimEnd()
+}
+
+function packageNotices {
+  param([string]$repo, [string]$python)
+  $names = @(readShippedPackages (Join-Path $repo "packaging\requirements.lock"))
+  $output = Join-Path $repo "build\piplicenses.txt"
+  $arguments = @("-X", "utf8", "-m", "piplicenses", "--packages") + $names + @(
+    "--with-license-files", "--with-notice-files", "--with-urls", "--no-license-path",
+    "--format=plain-vertical", "--output-file", $output)
+  & $python @arguments | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "pip-licenses failed with exit code $LASTEXITCODE" }
+  return readNoticeFile $output
+}
+
+function runtimeNotices {
+  param([string]$repo, [string]$python)
+  $basePrefix = (& $python -c "import sys; print(sys.base_prefix)" | Out-String).Trim()
+  if ($LASTEXITCODE -ne 0) { throw "could not read sys.base_prefix" }
+  $pythonLicense = readNoticeFile (Join-Path $basePrefix "LICENSE.txt")
+  $native = readNoticeFile (Join-Path $repo "packaging\nativeNotices.txt")
+  return "Python license text, LICENSE.txt of the Python installation used for the build:`n`n$pythonLicense`n`n`n$native"
+}
+
+function fontNotices {
+  param([string]$repo)
+  $folder = Join-Path $repo "plinkathon\static\fonts"
+  $bungee = readNoticeFile (Join-Path $folder "OFL-Bungee.txt")
+  $atkinson = readNoticeFile (Join-Path $folder "OFL-AtkinsonHyperlegible.txt")
+  return "Bungee`n`n$bungee`n`n`nAtkinson Hyperlegible`n`n$atkinson"
+}
+
+function writeNotices {
+  param([string]$repo, [hashtable]$info, [string]$python, [string]$stage)
+  $intro = "Third-party notices for Plinkathon v$($info.version) for Windows`n`n" +
+    "This zip holds software from other projects. Their licenses and notices are below, in three parts.`n"
+  $part1 = "PART 1. PYTHON PACKAGES`n`n" +
+    "Each entry gives the package name, version, license name, project URL, and the license and notice files the package ships.`n" +
+    "A package that ships no license text is listed with its license name and URL only. Code written in Rust or C inside a`n" +
+    "package (pydantic-core, watchfiles, httptools, PyYAML) is covered only by the files its package ships.`n`n" + (packageNotices $repo $python)
+  $part2 = "PART 2. PYTHON RUNTIME AND NATIVE LIBRARIES`n`n" + (runtimeNotices $repo $python)
+  $part3 = "PART 3. FONTS`n`n" + (fontNotices $repo)
+  writeText (Join-Path $stage "THIRD_PARTY_NOTICES.txt") ($intro + "`n`n" + $part1 + "`n`n`n" + $part2 + "`n`n`n" + $part3 + "`n")
+}
+
+function writeZip {
+  # Not Compress-Archive: in 5.1 it writes some entry names with a backslash. Names here always use a forward slash.
+  param([string]$stage, [string]$zip)
+  Add-Type -AssemblyName System.IO.Compression
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $prefixLength = (Split-Path -Parent $stage).Length + 1
+  $stream = [System.IO.File]::Open($zip, [System.IO.FileMode]::Create)
+  $archive = New-Object System.IO.Compression.ZipArchive($stream, [System.IO.Compression.ZipArchiveMode]::Create)
+  try {
+    foreach ($file in (Get-ChildItem -LiteralPath $stage -Recurse -File | Sort-Object FullName)) {
+      $entryName = $file.FullName.Substring($prefixLength).Replace("\", "/")
+      $null = [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entryName, [System.IO.Compression.CompressionLevel]::Optimal)
+    }
+  } finally {
+    $archive.Dispose()
+    $stream.Dispose()
+  }
+}
+
 function makeZip {
   param([string]$repo, [hashtable]$info, [string]$stage)
   $dist = Join-Path $repo "dist"
   New-Item -ItemType Directory -Force -Path $dist | Out-Null
   $zip = Join-Path $dist "$($info.name).zip"
   if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
-  Compress-Archive -Path $stage -DestinationPath $zip -Force
+  writeZip $stage $zip
   $hash = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLower()
   writeText (Join-Path $dist "SHA256SUMS") "$hash  $($info.name).zip`n"
   return $zip
@@ -95,6 +209,9 @@ function runBuild {
   $python = prepareVenv $repo
   buildExe $repo $python
   $stage = makeStage $repo $info
+  copyStaticFiles $repo $stage
+  writeSource $repo $info $stage
+  writeNotices $repo $info $python $stage
   $zip = makeZip $repo $info $stage
   Write-Host $zip
 }
