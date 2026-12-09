@@ -1,0 +1,43 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-12-09T20:34:41.456Z",
+  "phase": "05",
+  "phase_name": "timer-presets",
+  "phase_dir": ".planning/phases/05-timer-presets",
+  "plan": 5,
+  "task": null,
+  "total_tasks": null,
+  "status": "paused",
+  "completed_tasks": [
+    {"id": 1, "name": "Phase 3 slot effects and sound packs, all gates, human_needed", "status": "done", "commit": "01481d3"},
+    {"id": 2, "name": "Phase 4 bigger moments, all gates, exe smoke at a3210cf, human_needed", "status": "done", "commit": "a3210cf"},
+    {"id": 3, "name": "Phase 5 timer presets, plans 05-01 to 05-05, all gates, exe smoke at b3d4442, human_needed", "status": "done", "commit": "2a16e1b"}
+  ],
+  "remaining_tasks": [
+    {"id": 4, "name": "Phase 2 real OBS verification", "status": "blocked"},
+    {"id": 5, "name": "Phase 6 native Twitch intake", "status": "blocked"},
+    {"id": 6, "name": "Phase 7 Streamer.bot", "status": "blocked"},
+    {"id": 7, "name": "Owner UAT and answers for phases 1, 3, 4, 5, then PRs to main", "status": "not_started"}
+  ],
+  "blockers": [
+    {"description": "Phase 6 needs the owner's Twitch Client ID", "type": "human_action", "workaround": "none"},
+    {"description": "Phases 2 and 7 need OBS and Streamer.bot installed on the test PC", "type": "human_action", "workaround": "headless Chromium checks only, recorded as such"}
+  ],
+  "async_jobs": [],
+  "human_actions_pending": [
+    {"action": "Answer one-word owner questions: phase 3 (sounds access, fallback order, settings import, design picks), phase 4 (5 in 04-07-SUMMARY.md), phase 5 (5 in 05-05-SUMMARY.md and decision 20)", "context": "builds follow the recommended defaults until answered", "blocking": false},
+    {"action": "Say yes to open the Phase 1 PR to main; stacked branches 03, 04, 05 follow", "context": "push or merge to main needs explicit yes", "blocking": true},
+    {"action": "Give the Twitch Client ID", "context": "Phase 6", "blocking": true},
+    {"action": "Install OBS 30 and Streamer.bot", "context": "Phases 2 and 7, plus OBS UAT for phases 3 to 5", "blocking": true},
+    {"action": "Replay Subathon Manager and Mix It Up presets against the real apps", "context": "presets were checked against documentation only", "blocking": false},
+    {"action": "Close the running copy in the export test folder, then say update exe", "context": "owner's copy runs on port 8777 and must not be touched by agents", "blocking": false}
+  ],
+  "decisions": [
+    {"decision": "Each phase branch stacks on the previous unmerged phase branch", "rationale": "keeps settings baseline and smoke test current without merging to main", "phase": "03-05"},
+    {"decision": "Provisional owner choices recorded as 'Provisional, owner to confirm' in each CONTEXT.md and SUMMARY", "rationale": "owner asleep during autonomous run", "phase": "03-05"},
+    {"decision": "Timer presets ship as documentation-only checks with version and date", "rationale": "none of the timer apps is installed on the test PC", "phase": "05"}
+  ],
+  "uncommitted_files": [],
+  "next_action": "Collect the owner's one-word answers; apply any that differ from the defaults; then on 'yes' open the Phase 1 PR to main. If the Client ID arrives, run /gsd-autonomous --from 6.",
+  "context_notes": "All branches pushed: gsd/phase-03-slot-effects-and-sound-packs, gsd/phase-04-bigger-moments, gsd/phase-05-timer-presets. Tests 423 passed, 2 skipped at 2a16e1b. Phase 5 review lists 3 findings but all were fixed in iteration 3 (REVIEW-FIX.md)."
+}
