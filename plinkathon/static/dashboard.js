@@ -833,11 +833,13 @@ async function importSettings(file) {
     let needsHeaders = false;
     let badTargets = false;
     if (known.includes("outputs") && "targets" in data.outputs) {
-      if (Array.isArray(data.outputs.targets)) {
-        data.outputs = { ...data.outputs, targets: completeTargets(data.outputs.targets) };
-        needsHeaders = hasEmptyHeaderValue(data.outputs.targets);
+      const listed = data.outputs.targets;
+      const completed = Array.isArray(listed) ? completeTargets(listed) : [];
+      if (Array.isArray(listed) && (completed.length || !listed.length)) {
+        data.outputs = { ...data.outputs, targets: completed };
+        needsHeaders = hasEmptyHeaderValue(completed);
       } else {
-        // Not a list: leave the current outputs alone rather than replace them with an empty list.
+        // Not a list, or a list with no usable entry: leave the current outputs alone rather than replace them with an empty list.
         const { targets, ...rest } = data.outputs;
         data.outputs = rest;
         badTargets = true;

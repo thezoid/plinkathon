@@ -142,15 +142,17 @@ def checkMissingHeadersKey(page, path, folder):
 
 
 def checkBadTargets(page, folder):
-    bad = Path(folder) / "badTargets.json"
-    bad.write_text(json.dumps({"outputs": {"targets": None}}), encoding="utf-8")
-    page.reload()
-    page.wait_for_selector("#tab-outputs")
-    page.set_input_files("#importFile", str(bad))
-    message = waitForToast(page, "isn't valid")
-    report("import with a bad outputs list says so", "current outputs were kept" in message, message)
-    page.click("#tab-outputs")
-    report("bad outputs list keeps the current output", page.locator('[id="f-outputs.targets-0-url"]').input_value() == outputUrl)
+    cases = [("not a list", None), ("a list with no objects", [1, "x", None])]
+    for label, targets in cases:
+        bad = Path(folder) / "badTargets.json"
+        bad.write_text(json.dumps({"outputs": {"targets": targets}}), encoding="utf-8")
+        page.reload()
+        page.wait_for_selector("#tab-outputs")
+        page.set_input_files("#importFile", str(bad))
+        message = waitForToast(page, "isn't valid")
+        report(f"import with an outputs list that is {label} says so", "current outputs were kept" in message, message)
+        page.click("#tab-outputs")
+        report(f"outputs list that is {label} keeps the current output", page.locator('[id="f-outputs.targets-0-url"]').input_value() == outputUrl)
 
 
 def runChecks(port, folder):
