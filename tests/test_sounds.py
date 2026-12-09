@@ -466,3 +466,15 @@ def testDashboardNameRuleMirrorsServer():
     for count, prefix in re.findall(r"\{ length: (\d+) \}, \(_, i\) => `([A-Z]+)\$\{i \+ 1\}`", line):
         names |= {f"{prefix}{i}" for i in range(1, int(count) + 1)}
     assert names == deviceNames
+
+
+@pytest.mark.parametrize("field", ["tickVolume", "landVolume", "jackpotVolume"])
+@pytest.mark.parametrize("value, accepted", [(0, True), (100, True), (-1, False), (101, False)])
+def testEachSoundVolumeKeepsToZeroToOneHundred(client, field, value, accepted):
+    assert (putOverlay(client, {field: value}).status_code == 200) is accepted
+
+
+def testSlotConfettiOnlyTakesAutoOnOrOff(client):
+    for choice in ("auto", "on", "off"):
+        assert putSlots(client, {"confetti": choice}).status_code == 200
+    assert putSlots(client, {"confetti": "sometimes"}).status_code == 422
