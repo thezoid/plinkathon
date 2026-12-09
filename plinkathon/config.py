@@ -391,7 +391,7 @@ class AnimationSettings(BaseModel):
     ghostBalls: bool = Field(
         False,
         title="Ghost balls",
-        description="Faint balls roll now and then while the widget is on screen with nothing falling. They have no name, sound or result, and never keep the widget up. Off while Reduce motion is on. With auto-hide on, they need Stay on screen after the last landing to be longer than the time between ghost balls plus one fall.",
+        description="Faint balls roll now and then while the widget is on screen with nothing falling. They have no name, sound or result, and never keep the widget up. Off while Reduce motion is on.",
     )
     ghostEveryMs: int = Field(
         8000,
