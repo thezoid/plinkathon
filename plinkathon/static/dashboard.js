@@ -143,13 +143,15 @@ function askForToken() {
   });
 }
 
-function confirmAction(title, text, okLabel = "Confirm") {
+function confirmAction(title, text, okLabel = "Confirm", cancelLabel = "Cancel") {
   return new Promise((resolve) => {
     const dialog = $("confirmDialog");
     $("confirmTitle").textContent = title;
     $("confirmText").textContent = text;
     $("confirmOk").textContent = okLabel;
+    $("confirmCancel").textContent = cancelLabel;
     dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok"), { once: true });
+    dialog.returnValue = "";  // Escape leaves returnValue as it was, so a stale "ok" would count as confirmed
     dialog.showModal();
   });
 }
@@ -250,17 +252,20 @@ function renderResults() {
     }
     if (entry.instant) badges.push(el("span", { class: "badge tag", text: entry.slotIndex === null ? "board off" : "no animation (queue full)", title: "Rolled without a ball on screen" }));
     if (entry.jackpot) badges.push(el("span", { class: "badge tag", text: "jackpot" }));
-    if (Object.values(entry.deliveries).some((r) => !r.ok)) {
-      badges.push(el("button", { type: "button", class: "small", text: "Resend failed", onclick: () => resend(entry.dropId) }));
+    if (Object.values(entry.deliveries).some(isFailedRecord)) {
+      badges.push(el("button", { type: "button", class: "small", text: "Resend failed", onclick: () => resend(entry) }));
     }
     return el("li", {}, [el("span", { class: "when", text: when }), who, chip, delta, badges.length ? el("div", { class: "deliveries" }, badges) : null]);
   }));
   $("activityEmpty").hidden = ui.results.length > 0;
 }
 
-async function resend(dropId) {
+// Asks first when a resend could add the time twice. The set comes from the saved settings, as the server's does.
+async function resend(entry) {
+  const { targets, caution } = resendTargets(entry, ui.saved?.outputs.targets || []);
+  if (caution.length && !(await confirmAction(resendTitle(targets), resendText(caution, entry), "Resend result", "Don't resend"))) return;
   try {
-    const { resending } = await apiFetch(`/api/results/${dropId}/resend`, { method: "POST" });
+    const { resending } = await apiFetch(`/api/results/${entry.dropId}/resend`, { method: "POST" });
     toast(resending.length ? `Resending to ${resending.join(", ")}` : "Nothing to resend");
   } catch (err) {
     toast(err.message, true);
