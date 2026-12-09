@@ -31,7 +31,7 @@ import secrets
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
 from . import keyframes, paths
@@ -306,6 +306,14 @@ class LookSettings(BaseModel):
 
 # animation
 
+# Each effect field that can be Custom keyframes, with the field holding its keyframe text.
+# The message is shown when the effect is custom and the text is empty.
+customPairs = (("enterEffect", "customEnterKeyframes"), ("exitEffect", "customExitKeyframes"))
+emptyCustomMessages = {
+    "enterEffect": "Entrance is set to Custom keyframes, so add keyframes here or pick another entrance.",
+    "exitEffect": "Exit is set to Custom keyframes, so add keyframes here or pick another exit.",
+}
+
 effectNames = Literal["fade", "pop", "zoom", "slideLeft", "slideRight", "slideUp", "slideDown", "drop", "flip", "none", "custom"]
 easingNames = Literal["smooth", "snappy", "bounce", "gentle", "linear"]
 enterKeyframesExample = '[{"opacity": 0, "transform": "scale(0.6)"}, {"opacity": 1, "transform": "scale(1)"}]'
@@ -373,6 +381,22 @@ class AnimationSettings(BaseModel):
     @classmethod
     def keyframeText(cls, value: str, info: ValidationInfo) -> str:
         return checkKeyframeText(value, info)
+
+    @model_validator(mode="after")
+    def customNeedsKeyframes(self, info: ValidationInfo) -> AnimationSettings:
+        """A Custom keyframes effect with no keyframes is refused on save and plays a fade when read from disk.
+
+        A model validator, because field validators do not run for a field the file leaves out.
+        """
+        fromDisk = bool(info.context and info.context.get("fromDisk"))
+        for effectField, textField in customPairs:
+            if getattr(self, effectField) != "custom" or getattr(self, textField):
+                continue
+            if not fromDisk:
+                raise PydanticCustomError("keyframes", emptyCustomMessages[effectField])
+            print(f"[plinkathon] settings.json: {effectField} is Custom keyframes with no keyframes, so it plays a fade")
+            setattr(self, effectField, "fade")
+        return self
 
     def entranceTotalMs(self) -> int:
         if self.reduceMotion:

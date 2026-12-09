@@ -1,0 +1,157 @@
+{
+  "board": {
+    "enabled": true,
+    "slots": [
+      {
+        "label": "Lose",
+        "mode": "add",
+        "value": -30.0,
+        "weight": 2.0,
+        "color": "#9B8AC4",
+        "landSound": "",
+        "confetti": "auto",
+        "floaterColor": ""
+      },
+      {
+        "label": "2x",
+        "mode": "multiply",
+        "value": 2.0,
+        "weight": 5.0,
+        "color": "#F2C14E",
+        "landSound": "land.wav",
+        "confetti": "on",
+        "floaterColor": "#FFD166"
+      },
+      {
+        "label": "10x",
+        "mode": "multiply",
+        "value": 10.0,
+        "weight": 1.0,
+        "color": "#FF5D8F",
+        "landSound": "",
+        "confetti": "auto",
+        "floaterColor": ""
+      }
+    ],
+    "jackpotAt": 5.0,
+    "dropDurationMs": 3500,
+    "dropSpacingMs": 350,
+    "maxBallsInFlight": 5,
+    "maxQueuedBalls": 100
+  },
+  "events": {
+    "secondsPerSub": 60.0,
+    "tier1Multiplier": 1.0,
+    "tier2Multiplier": 2.0,
+    "tier3Multiplier": 5.0,
+    "primeMultiplier": 1.0,
+    "resubsCount": true,
+    "globalMultiplier": 1.0,
+    "groupGiftBatches": true,
+    "maxBallsPerBatch": 10,
+    "giftBatchWindowMs": 1500,
+    "suppressBombChildren": true,
+    "bombSuppressSeconds": 60,
+    "customEventsDrop": true
+  },
+  "overlay": {
+    "boardWidth": 640,
+    "pegScale": 1.0,
+    "ballScale": 1.0,
+    "rowSpacing": 0.8,
+    "feedPosition": "below",
+    "feedLength": 5,
+    "floaterShows": "result",
+    "showBallNames": true,
+    "growBatchBalls": true,
+    "soundEnabled": true,
+    "soundVolume": 40,
+    "tickSound": "tick.wav",
+    "tickVolume": 100,
+    "landSound": "",
+    "landVolume": 100,
+    "jackpotSound": "",
+    "jackpotVolume": 100,
+    "displayFont": "Bungee, 'Arial Black', sans-serif",
+    "bodyFont": "'Atkinson Hyperlegible', 'Segoe UI', sans-serif",
+    "textColor": "#FFF4E0",
+    "accentColor": "#FF5D8F",
+    "pegColor": "#F2C14E",
+    "boardColor": "#2A1E47",
+    "bucketTextColor": "#1E1433",
+    "ballColor": "#FFF4E0",
+    "tier2BallColor": "#5BC0EB",
+    "tier3BallColor": "#F2C14E",
+    "giftBallColor": "#FF5D8F",
+    "themeFile": "neon.css",
+    "customCss": ""
+  },
+  "animation": {
+    "autoHide": true,
+    "enterEffect": "pop",
+    "enterDurationMs": 650,
+    "enterEasing": "bounce",
+    "beatMs": 250,
+    "holdAfterMs": 3500,
+    "exitEffect": "fade",
+    "exitDurationMs": 500,
+    "exitEasing": "smooth",
+    "slideDistance": 240,
+    "staggerMs": 120,
+    "ballEntry": "fall",
+    "pegWobble": true,
+    "ballSquash": true,
+    "ballTrail": true,
+    "bucketPulse": true,
+    "floaterStyle": "rise",
+    "feedAnimation": "slide",
+    "confetti": true,
+    "confettiAmount": 110,
+    "jackpotFlash": true,
+    "jackpotShake": true,
+    "reduceMotion": false
+  },
+  "text": {
+    "subText": "{user} subbed",
+    "primeText": "{user} subbed with Prime",
+    "tierText": "{user} subbed at tier {tier}",
+    "resubText": "{user} resubbed",
+    "giftOneText": "{user} gifted a sub",
+    "giftManyText": "{user} gifted {count}",
+    "customText": "{user} boosted",
+    "jackpotText": "Jackpot!",
+    "ballCountText": "\u00d7{count}"
+  },
+  "outputs": {
+    "targets": [
+      {
+        "name": "Timer",
+        "enabled": true,
+        "fireOn": "land",
+        "method": "POST",
+        "url": "http://127.0.0.1:9/add?s={resultSeconds}",
+        "headers": "Authorization: Bearer fake-header-value",
+        "bodyTemplate": "{json}",
+        "sign": true,
+        "timeoutMs": 3000,
+        "retries": 2
+      }
+    ],
+    "signingSecret": "fake-signing-secret-phase3"
+  },
+  "obs": {
+    "enabled": false,
+    "host": "127.0.0.1",
+    "port": 4455,
+    "password": "fake-obs-password-phase3",
+    "broadcastCustomEvents": true,
+    "lastDropTextSource": "",
+    "lastDropTextTemplate": "{user}  {label}  +{result}",
+    "dropMediaSource": "",
+    "jackpotMediaSource": ""
+  },
+  "access": {
+    "apiToken": "fake-api-token-phase3",
+    "allowLocalWithoutToken": true
+  }
+}

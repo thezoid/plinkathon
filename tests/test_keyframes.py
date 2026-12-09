@@ -2,11 +2,13 @@
 """Custom keyframes: the validator, the save refusals and how a settings file on disk is read."""
 
 import json
+from pathlib import Path
 from typing import get_args
 
 import pytest
 
 from plinkathon import config, keyframes
+from plinkathon.engine import Engine
 from plinkathon.keyframes import problem
 
 enterExample = '[{"opacity": 0, "transform": "scale(0.6)"}, {"opacity": 1, "transform": "scale(1)"}]'
@@ -272,3 +274,70 @@ def testTheBuiltInFlipPasses():
 def testTextOverFourKilobytesIsRefused():
     big = frames({"opacity": 0, "transform": "scale(1)"}, {"opacity": 1, "easing": "x" * 5000})
     assert problem(big, "exit") == "Exit keyframes are over 4 KB. Use fewer frames or shorter values."
+
+
+# the empty and Custom keyframes pair
+
+emptyEnter = "Entrance is set to Custom keyframes, so add keyframes here or pick another entrance."
+emptyExit = "Exit is set to Custom keyframes, so add keyframes here or pick another exit."
+
+
+@pytest.mark.parametrize("field, text, message", [("enterEffect", "customEnterKeyframes", emptyEnter), ("exitEffect", "customExitKeyframes", emptyExit)])
+def testCustomEffectWithNoKeyframesIsRefusedOnSave(client, field, text, message):
+    for empty in ("", "   "):
+        response = putAnimation(client, **{field: "custom", text: empty})
+        assert response.status_code == 422
+        assert detailOf(response)["msg"] == message
+    assert client.get("/api/settings", headers=client.authHeaders).json()["animation"][field] != "custom"
+
+
+def testCustomEffectOnAnAlreadySavedTextIsFine(client):
+    assert putAnimation(client, customEnterKeyframes=enterExample).status_code == 200
+    assert putAnimation(client, enterEffect="custom").status_code == 200
+
+
+# a settings.json on disk
+
+fixturesDir = Path(__file__).parent / "fixtures"
+
+
+def writeHandEdited(folder, patchFn):
+    document = json.loads((fixturesDir / "settings-0.2.0.json").read_text(encoding="utf-8"))
+    patchFn(document)
+    (folder / "settings.json").write_text(json.dumps(document), encoding="utf-8")
+    return document
+
+
+def testBadKeyframesOnDiskAreClearedAndTheFileStillLoads(tmp_path, capsys):
+    def hurt(document):
+        document["animation"].update(enterEffect="custom", customEnterKeyframes=scaleKey)
+
+    original = writeHandEdited(tmp_path, hurt)
+    settings = Engine(tmp_path).settings
+    assert settings.animation.customEnterKeyframes == "" and settings.animation.enterEffect == "fade"
+    assert settings.access.apiToken == original["access"]["apiToken"]
+    assert not (tmp_path / "settings.broken.json").exists()
+    printed = capsys.readouterr().out
+    assert printed.count("settings.json: customEnterKeyframes ") == 1
+    assert printed.count("settings.json: enterEffect ") == 1
+    assert "scale is not supported in OBS 30" in printed
+
+
+def testCustomEffectWithNoKeyframesKeyOnDiskFallsBackToFade(tmp_path):
+    original = writeHandEdited(tmp_path, lambda document: document["animation"].update(exitEffect="custom"))
+    assert "customExitKeyframes" not in original["animation"]
+    settings = Engine(tmp_path).settings
+    assert settings.animation.exitEffect == "fade"
+    assert settings.access.apiToken == original["access"]["apiToken"]
+    assert not (tmp_path / "settings.broken.json").exists()
+
+
+def testGoodKeyframesOnDiskLoadUnchangedAndQuietly(tmp_path, capsys):
+    def patch(document):
+        document["animation"].update(enterEffect="custom", customEnterKeyframes=enterExample, exitEffect="custom", customExitKeyframes=exitExample)
+
+    writeHandEdited(tmp_path, patch)
+    animation = Engine(tmp_path).settings.animation
+    assert (animation.enterEffect, animation.customEnterKeyframes) == ("custom", enterExample)
+    assert (animation.exitEffect, animation.customExitKeyframes) == ("custom", exitExample)
+    assert "settings.json" not in capsys.readouterr().out

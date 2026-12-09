@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from plinkathon.config import Settings
 from plinkathon.engine import Engine
 from plinkathon.filenames import deviceNames, fileNameProblem, maxNameLength, plainName
 from plinkathon.sounds import maxClipSeconds, maxListed, maxSoundBytes, oggSeconds
@@ -425,6 +426,25 @@ def testSettingsFrom020LoadUnchanged(tmp_path):
     assert (look.tickSound, look.landSound, look.jackpotSound) == ("", "", "")
     assert (look.tickVolume, look.landVolume, look.jackpotVolume) == (100, 100, 100)
     assert all((s.landSound, s.confetti, s.floaterColor) == ("", "auto", "") for s in settings.board.slots)
+    assert target.read_bytes() == before
+
+
+@pytest.mark.parametrize("name", ["settings-0.2.0.json", "settings-phase3.json"])
+def testOldSettingsKeepValuesAndTakeNewDefaults(tmp_path, name):
+    """Generic on purpose: a field a later phase adds to animation or text needs no edit here."""
+    target = tmp_path / "settings.json"
+    shutil.copyfile(fixturesDir / name, target)
+    before = target.read_bytes()
+    fixture = json.loads(before)
+    settings = Engine(tmp_path).settings
+    assert not (tmp_path / "settings.broken.json").exists()
+    sameWhereWritten(fixture, settings.model_dump())
+    defaults = Settings().model_dump()
+    loaded = settings.model_dump()
+    for section in ("animation", "text"):
+        for key in defaults[section]:
+            if key not in fixture[section]:
+                assert loaded[section][key] == defaults[section][key], f"{section}.{key}"
     assert target.read_bytes() == before
 
 
