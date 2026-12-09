@@ -22,7 +22,7 @@ from fastapi import WebSocket
 from . import paths
 from .config import OutputTarget, Settings, SettingsStore, atomicWriteJson
 from .events import EventIntake, InboundEvent, planDrops
-from .moments import firstBigDrop, isBigUnit
+from .moments import firstBigDrop, isBigUnit, momentMessage, nextQueued
 from .obs import ObsClient
 from .outputs import OutputDispatcher
 from .plinko import passThrough, rollDrop
@@ -65,6 +65,7 @@ class Engine:
         self.presence = "hidden" if self.settings.animation.autoHide else "shown"
         self.presenceUntil = 0
         self.presenceSequence = "normal"
+        self.holds: dict[str, dict] = {}  # dropId -> announceAt, releaseAt, announced (memory only)
         self.lastActivityMs = 0
         self.peekUntil = 0
         self.ensureThemes()
@@ -233,12 +234,31 @@ class Engine:
             name = "big" if firstBigDrop(self.queue) else "normal"
             self.presenceSequence = name
             self.setPresence("entering", now, anim.entranceTotalMs(name), name)
+            bigDrop = firstBigDrop(self.queue) if name == "big" else None
+            if bigDrop:  # the pause sits inside the big entrance's own time, so it is not added twice
+                self.startHold(bigDrop, self.presenceUntil - anim.bigBeatMs, self.presenceUntil)
         elif self.presence == "entering" and now >= self.presenceUntil:
             self.presence = "shown"
         elif self.presence == "shown" and not wanted:
             self.setPresence("exiting", now, anim.exitTotalMs())
         elif self.presence == "exiting" and now >= self.presenceUntil:
             self.presence = "hidden"
+
+    def startHold(self, drop: dict, announceAt: int, releaseAt: int) -> None:
+        self.holds[drop["dropId"]] = {"announceAt": announceAt, "releaseAt": releaseAt, "announced": False}
+
+    def announceMoments(self) -> None:
+        """Hold a big ball that reached the head of the queue on a shown widget, and announce each hold once."""
+        now = self.clock()
+        head = nextQueued(self.queue)
+        if self.presence == "shown" and head and head.get("big") and head["dropId"] not in self.holds:
+            self.startHold(head, now, now + self.settings.animation.bigBeatMs)
+        queued = {d["dropId"]: d for d in self.queue if d["state"] == "queued"}
+        self.holds = {k: v for k, v in self.holds.items() if k in queued}
+        for dropId, hold in self.holds.items():
+            if not hold["announced"] and now >= hold["announceAt"]:
+                hold["announced"] = True
+                self.broadcast(momentMessage(queued[dropId], hold["releaseAt"] - hold["announceAt"]))
 
     def peek(self, seconds: float) -> None:
         """Show the widget for a while with no event, for positioning it in OBS or testing animations."""
@@ -257,6 +277,10 @@ class Engine:
                 break
             if drop["state"] != "queued":
                 continue
+            hold = self.holds.get(drop["dropId"])
+            if hold and now < hold["releaseAt"]:
+                break  # a big ball waits out its pause and the balls behind it wait too
+            self.holds.pop(drop["dropId"], None)
             drop["state"] = "falling"
             self.lastLaunchMs = now
             entry = self.makeEntry(drop, instant=False)
@@ -369,16 +393,20 @@ class Engine:
 
     # background loop
 
+    def tickOnce(self) -> None:
+        for unit in self.intake.flushDue(self.clock()):
+            self.enqueueUnit(unit)
+        self.updatePresence()
+        self.announceMoments()
+        self.launchReady()
+
     async def tickLoop(self) -> None:
         tick = 0
         while True:
             await asyncio.sleep(0.1)
             tick += 1
             try:
-                for unit in self.intake.flushDue(self.clock()):
-                    self.enqueueUnit(unit)
-                self.updatePresence()
-                self.launchReady()
+                self.tickOnce()
                 if tick % 100 == 0:
                     self.broadcastStatus()
             except Exception as err:  # never let the loop die mid-stream

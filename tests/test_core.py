@@ -4,6 +4,7 @@ import random
 from collections import Counter
 
 import pytest
+from conftest import FakeClock
 from pydantic import ValidationError
 
 from plinkathon.config import EventSettings, LookSettings, OutputSettings, OutputTarget, PlinkoSlot, Settings, defaultSlots
@@ -175,14 +176,6 @@ def testThemeFileMustBePlainName():
 
 
 # widget presence
-
-
-class FakeClock:
-    def __init__(self):
-        self.now = 1_000_000
-
-    def __call__(self):
-        return self.now
 
 
 def testEntranceGatesTheFirstBall(tmp_path):
