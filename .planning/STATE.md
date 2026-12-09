@@ -4,15 +4,15 @@ milestone: v1.0
 current_phase: 01
 current_phase_name: Foundations and Windows download
 status: verifying
-stopped_at: Completed 03-06-PLAN.md
-last_updated: "2026-12-09T08:16:12.105Z"
+stopped_at: Completed 03-07-PLAN.md
+last_updated: "2026-12-09T08:29:20.605Z"
 last_activity: "2026-12-08: Phase 01 execution started"
-state_head: 6fc62fe62fdd843fb1e746d9a788035504e2e94b
+state_head: 1a9a4005bc4035cd13e269069ceca4aeabff168e
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 12
-  completed_plans: 11
+  completed_plans: 12
 last_activity_desc: Phase 01 execution started
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 Phase: 01 (Foundations and Windows download): EXECUTING
 Plan: 5 of 5
-Status: Phase complete — ready for verification
+Status: Phase complete, ready for verification
 Last activity: 2026-12-08: Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -67,6 +67,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 03 P04 | 12min | 2 tasks | 4 files |
 | Phase 03 P05 | 20min | 2 tasks | 5 files |
 | Phase 03 P06 | 40min | 2 tasks | 5 files |
+| Phase 03 P07 | 40min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -93,6 +94,7 @@ Recent decisions affecting current work:
 - [Phase 03]: A slot's own landing sound wins over the jackpot sound on that slot and plays at the landing volume
 - [Phase 03]: Sound status lines take their limits from the listing and show the cut-off note after every status
 - [Phase 03]: 03-06: open slot effects rows are tracked by index in the slot editor closure and reset on save, discard and import
+- [Phase 03]: Decision 17: /sounds/{name} served without the token, provisional, narrower fallback is serving only referenced names
 
 ### Pending Todos
 
@@ -133,6 +135,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T08:16:11.760Z
-Stopped at: Completed 03-06-PLAN.md
+Last session: 2026-12-09T08:29:20.313Z
+Stopped at: Completed 03-07-PLAN.md
 Resume file: None
