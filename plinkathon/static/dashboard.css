@@ -227,7 +227,8 @@ div:has(> .slotTable) { container-type: inline-size; }
 /* animation timeline */
 
 .timeline { display: flex; height: 34px; border-radius: 10px; overflow: hidden; margin-top: 10px; font-size: 12px; font-weight: 700; color: var(--plum); }
-.timeline span { display: flex; align-items: center; justify-content: center; min-width: 0; overflow: hidden; white-space: nowrap; padding: 0 6px; }
+.timeline span { display: block; min-width: 0; overflow: hidden; white-space: nowrap; padding: 0 8px; line-height: 34px; text-align: center; }
+.timeline span.tight { color: transparent; }
 .timelineLegend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: var(--muted); }
 .timelineRowLabel { display: block; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .timelineRow + .timelineRow { margin-top: 16px; }

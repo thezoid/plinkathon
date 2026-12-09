@@ -28,9 +28,28 @@ function timelineSegments(animation, board, name, incomingText = ui.draft.text.i
 
 // One row: an optional label, the bar (hidden from screen readers, the legend says the same) and the legend.
 function timelineRow({ label, segments, notes, isFirst }) {
-  const bar = el("div", { class: "timeline", "aria-hidden": "true", id: isFirst ? "timeline" : undefined }, segments.map(([name, ms, color]) => el("span", { style: `flex:${ms};background:${color}`, text: name })));
+  const bar = el("div", { class: "timeline", "aria-hidden": "true", id: isFirst ? "timeline" : undefined }, segments.map(([name, ms, color]) => el("span", { style: `flex:${ms};background:${color}`, title: name, text: name })));
   const legend = el("div", { class: "timelineLegend", id: isFirst ? "timelineLegend" : undefined }, [...segments.map(([name, ms]) => el("span", { text: `${name} ${(ms / 1000).toFixed(2)} s` })), ...notes.map((text) => el("span", { text }))]);
   return el("div", { class: "timelineRow" }, [label ? el("span", { class: "timelineRowLabel", text: label }) : null, bar, legend]);
+}
+
+// Hide the label of any segment too short to hold its text, so a clipped word never reads as a defect.
+// The legend under the bar repeats every name, so nothing is lost.
+function fitTimelineLabels(host) {
+  const spans = [...host.querySelectorAll(".timeline span")];
+  spans.forEach((span) => span.classList.remove("tight"));
+  spans.forEach((span) => span.classList.toggle("tight", span.scrollWidth > span.clientWidth));
+}
+
+let timelineWatched = null;
+let timelineObserver = null;
+
+function watchTimelineWidth(host) {
+  if (timelineWatched === host || typeof ResizeObserver === "undefined") return;
+  timelineObserver?.disconnect();
+  timelineObserver = new ResizeObserver(() => fitTimelineLabels(host));
+  timelineObserver.observe(host);
+  timelineWatched = host;
 }
 
 function timelineAlreadyShown(animation, incomingText) {
@@ -49,6 +68,8 @@ function updateTimeline() {
     rows.push(timelineRow({ label: `Big moment (${animation.bigEventAt} or more subs)`, segments: timelineSegments(animation, board, "big", text.incomingText), notes: [timelineAlreadyShown(animation, text.incomingText)], isFirst: false }));
   }
   host.replaceChildren(...rows);
+  fitTimelineLabels(host);
+  watchTimelineWidth(host);
 }
 
 function timelineBox() {

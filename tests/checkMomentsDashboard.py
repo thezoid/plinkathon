@@ -95,6 +95,19 @@ def shoot(page, locator, path):
     return path
 
 
+def checkLabelsFit(page, width):
+    """Every timeline label that is still visible fits its segment; a segment too short for its word hides it."""
+    probe = """() => Array.from(document.querySelectorAll('#panel-animation .timeline span'))
+      .filter((s) => !s.classList.contains('tight') && s.scrollWidth > s.clientWidth).map((s) => s.textContent)"""
+    try:
+        page.wait_for_function(f"() => ({probe})().length === 0", timeout=3000)
+    except Exception:
+        pass
+    clipped = page.evaluate(probe)
+    tight = page.evaluate("() => document.querySelectorAll('#panel-animation .timeline span.tight').length")
+    report(f"at {width} px no timeline label is clipped (labels that cannot fit are hidden: {tight})", clipped == [], f"clipped={clipped}")
+
+
 def takeShots(page, shotsDir):
     saved = []
     setField(page, "f-animation-bigEventAt", 10)
@@ -102,6 +115,7 @@ def takeShots(page, shotsDir):
     page.wait_for_function("(id) => document.getElementById(id).getAttribute('aria-invalid') === 'true' && document.getElementById(id).parentElement.querySelector('.keyframeStatusText').textContent.includes(\"isn't allowed in transform\")", arg=enterField, timeout=3000)
     for width in (1280, 560):
         page.set_viewport_size({"width": width, "height": 900})
+        checkLabelsFit(page, width)
         box = page.locator("#timelineRows").locator("xpath=ancestor::div[contains(@class, 'extraBox')]")
         saved.append(shoot(page, box, shotsDir / f"timelineTwoRows{width}.png"))
         saved.append(shoot(page, page.locator(f"#{enterField}").locator("xpath=ancestor::div[contains(@class, 'field')][1]"), shotsDir / f"keyframeMessage{width}.png"))
