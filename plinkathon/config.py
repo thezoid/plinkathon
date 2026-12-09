@@ -383,7 +383,7 @@ class AccessSettings(BaseModel):
     allowLocalWithoutToken: bool = Field(
         True,
         title="Trust this PC",
-        description="Requests made on this PC to 127.0.0.1 or localhost skip the token. Anything through a tunnel or proxy, and GET hooks, always need it. Turn this off if you share the port.",
+        description="Requests made on this PC to 127.0.0.1 or localhost skip the token. GET hooks always need it. Turn this off if you use a tunnel or proxy: some look the same as this PC.",
     )
 
 
