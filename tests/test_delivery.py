@@ -151,3 +151,57 @@ def testSkipZeroSchemaTextAndPlace():
         "A ball that lands on 0 seconds sends nothing to this output. Turn this on for timers that turn 0 into a default amount, like Subathon Manager."
     )
     assert props["skipZero"]["default"] is False
+
+
+# resendSafe and the timeout rule
+
+
+@pytest.mark.parametrize("raises", [httpx.ReadTimeout, httpx.WriteTimeout])
+def testTimeoutAfterTheRequestWentOutIsNotRetriedByDefault(raises):
+    handler = Counter(raises)
+    record = deliverThrough(handler, targetWith(retries=2))
+    assert handler.calls == 1
+    assert (record["ok"], record["attempts"], record["error"]) == (False, 1, notRetried)
+
+
+def testTimeoutIsRetriedWhenSafeToResend():
+    handler = Counter(httpx.ReadTimeout)
+    record = deliverThrough(handler, targetWith(retries=1, resendSafe=True))
+    assert handler.calls == 2
+    assert (record["ok"], record["attempts"], record["error"]) == (False, 2, "no answer within 3000 ms")
+
+
+@pytest.mark.parametrize("raises", [httpx.ConnectTimeout, httpx.ConnectError])
+def testNoConnectionIsStillRetried(raises):
+    handler = Counter(raises)
+    deliverThrough(handler, targetWith(retries=1))
+    assert handler.calls == 2
+
+
+def testServerErrorsRetryAndOtherClientErrorsDoNot():
+    server = Counter(status=500)
+    deliverThrough(server, targetWith(retries=1))
+    assert server.calls == 2
+    client = Counter(status=400)
+    deliverThrough(client, targetWith(retries=1))
+    assert client.calls == 1
+
+
+def testTimerPresetsAreNeverSafeToResendYet():
+    timers = [preset for preset in outputPresets if preset["key"] in ("subathonManager", "mixItUp", "stagetimer")]
+    assert [preset["target"]["resendSafe"] for preset in timers] == [False, False, False]
+    assert not any(preset["target"].get("resendSafe") for preset in outputPresets)
+
+
+def testOutputCardFieldOrderAndCopy():
+    props = OutputTarget.model_json_schema()["properties"]
+    assert list(props) == [
+        "name", "enabled", "fireOn", "method", "url", "headers", "bodyTemplate", "sign", "skipZero", "timeoutMs", "retries", "resendSafe",
+    ]
+    assert props["resendSafe"]["title"] == "Safe to resend"
+    assert props["resendSafe"]["description"] == "Turn on only if this target ignores a result it already has, so a resend can't add the time twice."
+    assert props["resendSafe"]["default"] is False
+    assert props["retries"]["description"] == (
+        "Tries again after a refused connection or a server error. After no answer in time, it tries again only when Safe to resend is on, "
+        "since the first try may have added the time."
+    )

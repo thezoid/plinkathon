@@ -76,24 +76,42 @@ class OutputDispatcher:
         attempts, error, status = 0, None, None
         for attempt in range(target.retries + 1):
             attempts = attempt + 1
-            try:
-                resp = await self.client.request(
-                    request["method"], request["url"], headers=request["headers"],
-                    content=request["body"] or None, timeout=target.timeoutMs / 1000,
-                )
-                status = resp.status_code
-                if status < 400:
-                    return {"ok": True, "status": status, "error": None, "attempts": attempts, "ms": int((time.time() - started) * 1000)}
-                error = f"HTTP {status}: {resp.text[:160].strip()}"
-                if status < 500 and status != 429:
-                    break  # a 4xx won't fix itself on retry
-            except httpx.TimeoutException:
-                error = f"no answer within {target.timeoutMs} ms"
-            except httpx.HTTPError as err:
-                error = describeHttpError(err)
+            outcome = await self.attempt(target, request)
+            status = outcome.get("status", status)
+            if outcome["ok"]:
+                return {"ok": True, "status": status, "error": None, "attempts": attempts, "ms": int((time.time() - started) * 1000)}
+            error = outcome["error"]
+            if outcome["final"]:
+                break
             if attempt < target.retries:
                 await asyncio.sleep(0.5 * (3**attempt))
         return {"ok": False, "status": status, "error": error, "attempts": attempts, "ms": int((time.time() - started) * 1000)}
+
+    async def attempt(self, target: OutputTarget, request: dict) -> dict:
+        """One try. `final` means retrying cannot help or could add the time twice."""
+        try:
+            resp = await self.client.request(
+                request["method"], request["url"], headers=request["headers"],
+                content=request["body"] or None, timeout=target.timeoutMs / 1000,
+            )
+        except (httpx.ConnectTimeout, httpx.PoolTimeout):
+            return {"ok": False, "error": timeoutText(target), "final": False}  # never connected, so nothing was applied
+        except httpx.TimeoutException:
+            # The request went out and nothing came back: the timer may have applied it.
+            return {"ok": False, "error": timeoutText(target) + ("" if target.resendSafe else notRetriedText), "final": not target.resendSafe}
+        except httpx.HTTPError as err:
+            return {"ok": False, "error": describeHttpError(err), "final": False}
+        if resp.status_code < 400:
+            return {"ok": True, "status": resp.status_code}
+        retryable = resp.status_code >= 500 or resp.status_code == 429  # a 4xx won't fix itself on retry
+        return {"ok": False, "status": resp.status_code, "error": f"HTTP {resp.status_code}: {resp.text[:160].strip()}", "final": not retryable}
+
+
+notRetriedText = ". Not retried, because the first try may have added the time. Check your timer, then resend if it's missing."
+
+
+def timeoutText(target: OutputTarget) -> str:
+    return f"no answer within {target.timeoutMs} ms"
 
 
 def skippedRecord() -> dict:

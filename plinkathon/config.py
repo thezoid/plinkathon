@@ -519,7 +519,18 @@ class OutputTarget(BaseModel):
         description="A ball that lands on 0 seconds sends nothing to this output. Turn this on for timers that turn 0 into a default amount, like Subathon Manager.",
     )
     timeoutMs: int = Field(3000, ge=250, le=30000, title="Timeout (ms)")
-    retries: int = Field(2, ge=0, le=5, title="Retries")
+    retries: int = Field(
+        2,
+        ge=0,
+        le=5,
+        title="Retries",
+        description="Tries again after a refused connection or a server error. After no answer in time, it tries again only when Safe to resend is on, since the first try may have added the time.",
+    )
+    resendSafe: bool = Field(
+        False,
+        title="Safe to resend",
+        description="Turn on only if this target ignores a result it already has, so a resend can't add the time twice.",
+    )
 
 
 class OutputSettings(BaseModel):

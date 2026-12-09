@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from plinkathon.config import Settings
+from plinkathon.config import OutputTarget, Settings
 from plinkathon.engine import Engine
 from plinkathon.filenames import deviceNames, fileNameProblem, maxNameLength, plainName
 from plinkathon.sounds import maxClipSeconds, maxListed, maxSoundBytes, oggSeconds
@@ -445,6 +445,11 @@ def testOldSettingsKeepValuesAndTakeNewDefaults(tmp_path, name):
         for key in defaults[section]:
             if key not in fixture[section]:
                 assert loaded[section][key] == defaults[section][key], f"{section}.{key}"
+    outputDefaults = OutputTarget().model_dump()
+    for written, kept in zip(fixture["outputs"]["targets"], loaded["outputs"]["targets"]):
+        for key in outputDefaults:
+            expected = written[key] if key in written else outputDefaults[key]
+            assert kept[key] == expected, f"outputs.targets.{key}"
     assert target.read_bytes() == before
 
 
