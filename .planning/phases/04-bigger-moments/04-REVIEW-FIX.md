@@ -176,3 +176,49 @@ Not verified: a real OBS 30 browser source (the dashboard runs in a normal brows
 _Fixed: 2026-12-09_
 _Fixer: gsd-code-fixer_
 _Iteration: 3_
+
+## UI fixes
+
+**Source review:** `.planning/phases/04-bigger-moments/04-UI-REVIEW.md` ("Top fixes", four WARNING items, no BLOCKER).
+**Fixed at:** 2026-12-09
+**Summary:** 3 fixed, 1 verified with no change needed.
+
+### UI-01: The ghost balls description was longer than the contract row
+
+**Status:** fixed
+**Files modified:** `plinkathon/config.py`
+**Commit:** 643fbc1
+**Applied fix:** The `ghostBalls` description is the 04-UI-SPEC row again, without the auto-hide sentence. The sentence is not lost: the README's ghost balls paragraph already says that **Stay on screen after the last landing** has to be longer than the time between ghost balls plus one fall. This answers owner question 4 in the safe direction (out of the field, kept in the docs); if the owner wants it back in the field, it is one edit in `config.py` plus a spec row.
+
+### UI-02: Timeline labels clipped in short segments at 560 px
+
+**Status:** fixed
+**Files modified:** `plinkathon/static/timeline.js`, `plinkathon/static/dashboard.css`, `tests/checkMomentsDashboard.py`
+**Commit:** 94346ad
+**Applied fix:** After every render, and whenever the rows change width (a `ResizeObserver`), `fitTimelineLabels` marks a segment `tight` when its text is wider than the segment, and `.timeline span.tight` makes the label transparent. The legend under the bar repeats every name, and each segment has a `title`. Segments are now block elements with a 34 px line height so `scrollWidth` reports overflow reliably; horizontal padding went from 6 to 8 px (on the 4, 8, 16 scale). New check `checkLabelsFit` in `checkMomentsDashboard.py` asserts that no visible label is clipped at 1280 and 560 px (at 560 px four labels are hidden, at 1280 px one). Screenshots looked at: no clipped word at either width.
+
+### UI-03: The fixed save bar covered the field being edited at 560 px
+
+**Status:** fixed
+**Files modified:** `plinkathon/static/dashboard.css`, `tests/checkMomentsDashboard.py`
+**Commit:** 8b246e1
+**Applied fix:** The bar is `position: fixed` and was 76 px tall at 560 px, so a field scrolled or focused to the bottom edge sat under it (measured: the Exit keyframes text area ended at 800 px with the bar starting at 704 px). The review's suggestion was panel padding; the body already pads its end, so the gap was in how a field scrolls into view, not in the page length. `html { scroll-padding-bottom: 128px }` keeps a focused or scrolled-to field above the bar, with room for a check line. Measured after: the area ends at 672 px, the bar starts at 704 px, at 560 and 1280 px. New check `checkSaveBarClearance` asserts this at both widths. The 1280 px overlap in the full-page capture was a screenshot artifact (a fixed element drawn mid-page), as the review suspected.
+
+### UI-04: Incoming banner with a long name at a 360 px board (unverified in the review)
+
+**Status:** verified, no change
+**Files modified:** none
+**Evidence:** `python tests/checkMoments.py --shots <folder>` (34 ok) saves `incomingLong560.png` and `incomingLong360.png` with a 25 character name and a 4 digit count, and its check asserts the banner box is inside the board and in its top half. Looked at both images: at 560 px the banner wraps to two lines and shows the whole text; at 360 px it holds two lines inside the board, and because the unbroken 25 character name fills the second line the line clamp ellipsis cuts the end, so "gifted 1000" is not shown. That is the spec's backstop ("wraps to at most two lines inside the board") and it needs a name at the Twitch maximum length on the narrowest board, so it was left as specified. If the owner wants the count to survive, the options are a smaller banner font under a narrow board or a third line; both change the spec.
+
+## UI fixes verification
+
+Run in the main checkout on `gsd/phase-04-bigger-moments`, not an isolated worktree (the task said to stay on the branch; the repo's `.venv` and the frozen build are here). Every browser script and the smoke test started its own server or exe on a scratch data folder and a free port and stopped it by its own handle. The owner's own copy, its port, the repo data folder, the real `%LOCALAPPDATA%\Plinkathon` folder and OBS were not touched.
+
+* `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider`: 356 passed, 2 skipped (the earlier count for this branch in the handoff; no pytest rows were added, the fixes are in the dashboard and are covered by the browser script).
+* `tests/checkMomentsDashboard.py`: 27 ok, no FAIL (was 23; four new lines). `tests/checkMoments.py`: 34 ok. `tests/checkSoundsDashboard.py`: all checks passed (it shares the dashboard and the timeline).
+* From a clean tree at `8b246e1`: `powershell -NoProfile -File packaging/smokeTest.ps1 -Build` (Windows PowerShell 5.1.26100.9818): 49 ok, no FAIL, `smoke ok: plinkathon-v0.2.0-windows.zip, commit 8b246e1`. `pwsh -NoProfile -File packaging/smokeTest.ps1` (PowerShell 7.6.10) on the same zip: 49 ok, no FAIL, same final line. Recorded in the phase 4 rows of `docs/handoff.md`.
+
+Not verified: a real OBS 30 browser source (none of these fixes touch `overlay.*`; the dashboard runs in a normal browser).
+
+_Fixed: 2026-12-09_
+_Fixer: gsd-code-fixer_
