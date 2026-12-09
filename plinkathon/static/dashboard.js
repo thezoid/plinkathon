@@ -20,19 +20,6 @@ const slotPresets = {
   spicy: { name: "Spicy 11", slots: [["10x", 10, 1, "#FF5D8F"], ["3x", 3, 10, "#F2C14E"], ["1.5x", 1.5, 45, "#3DDC97"], ["1x", 1, 120, "#5BC0EB"], ["0.5x", 0.5, 210, "#9B8AC4"], ["0x", 0, 252, "#45386E"], ["0.5x", 0.5, 210, "#9B8AC4"], ["1x", 1, 120, "#5BC0EB"], ["1.5x", 1.5, 45, "#3DDC97"], ["3x", 3, 10, "#F2C14E"], ["10x", 10, 1, "#FF5D8F"]] },
 };
 
-const outputPresets = {
-  streamerbot: {
-    label: "Streamer.bot action",
-    target: {
-      name: "Streamer.bot", method: "POST", url: "http://127.0.0.1:7474/DoAction", sign: false, fireOn: "land",
-      bodyTemplate: '{\n  "action": { "name": "Plinko Result" },\n  "args": {\n    "user": "{user}",\n    "resultSeconds": {resultSeconds},\n    "bonusSeconds": {bonusSeconds},\n    "multiplier": {multiplier},\n    "label": "{label}",\n    "count": {count}\n  }\n}',
-    },
-  },
-  webhook: { label: "Webhook (full JSON)", target: { name: "Webhook", method: "POST", url: "http://127.0.0.1:9000/plinkathon", bodyTemplate: "{json}", sign: true } },
-  getUrl: { label: "Simple GET link", target: { name: "GET link", method: "GET", url: "http://127.0.0.1:8080/add?seconds={resultSeconds}&user={user}", sign: false } },
-  blank: { label: "Blank", target: {} },
-};
-
 const themePresets = [
   { name: "Pachinko plum", file: "", colors: { textColor: "#FFF4E0", accentColor: "#FF5D8F", pegColor: "#F2C14E", boardColor: "#2A1E47", bucketTextColor: "#1E1433", ballColor: "#FFF4E0", tier2BallColor: "#5BC0EB", tier3BallColor: "#F2C14E", giftBallColor: "#FF5D8F" } },
   { name: "Neon", file: "neon.css", colors: { textColor: "#EAFBFF", accentColor: "#FF2BD6", pegColor: "#35F0FF", boardColor: "transparent", bucketTextColor: "#07121A", ballColor: "#FFFFFF", tier2BallColor: "#7CFFB2", tier3BallColor: "#FFE45C", giftBallColor: "#FF2BD6" } },
@@ -698,17 +685,21 @@ function renderObjectList(prop, binding, path) {
     if (!items.length) list.append(el("p", { class: "empty", text: "No outputs yet. Add one below to send results to your timer or bot." }));
   };
 
-  const presetSelect = el("select", { "aria-label": "Output type" }, Object.entries(outputPresets).map(([k, p]) => el("option", { value: k, text: p.label })));
+  const presets = prop.presets || [];
+  const chosenPreset = () => presets.find((p) => p.key === presetSelect.value);
+  const presetSelect = el("select", { "aria-label": "Output type", onchange: () => fillPresetNote(presetNote, chosenPreset()) }, presets.map((p) => el("option", { value: p.key, text: p.label })));
+  const presetNote = el("p", { class: "hint presetNote", "aria-live": "polite" });
   const add = el("button", { type: "button", class: "primary small", text: "Add output", onclick: () => {
     const items = binding.get();
     if (items.length >= (prop.maxItems || 20)) return toast("That's the most outputs allowed", true);
-    items.push({ ...itemDefaults(def), ...clone(outputPresets[presetSelect.value].target) });
+    items.push({ ...itemDefaults(def), ...clone(chosenPreset().target) });
     markDirty();
     redraw();
   } });
 
   redraw();
-  wrap.append(list, el("div", { class: "slotTools" }, [presetSelect, add]));
+  fillPresetNote(presetNote, chosenPreset());
+  wrap.append(list, el("div", { class: "slotTools" }, [presetSelect, add]), presetNote);
   return wrap;
 }
 
