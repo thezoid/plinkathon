@@ -124,6 +124,7 @@ None.
 |-------|-------|--------|
 | 01 | verification_deferred_human: waits on the owner's settings import choice (protect, ask or leave) and the real-PC checks in 01-VERIFICATION.md | /gsd-verify-work 1 |
 | 02 | waiting_on_installs: needs OBS 30, current OBS and Streamer.bot on the test PC; roadmap lets phases 3 to 7 run first | /gsd-autonomous --only 2 |
+| 03 | human_needed: code, review, security, validation and smoke done at 01481d3; waits on owner question 1 (token-free /sounds/{name}), the fallback order answer, the provisional design picks and real OBS playback (phase 2) | /gsd-verify-work 3 |
 
 ## Deferred Items
 
