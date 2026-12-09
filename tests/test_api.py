@@ -118,7 +118,9 @@ def testGetHookAlwaysNeedsToken(client):
 def testPeekAndThemes(client):
     client.put("/api/settings", headers=client.authHeaders, json={"animation": {"autoHide": True}})
     assert client.post("/api/widget/peek?seconds=2", headers=client.authHeaders).status_code == 200
-    themes = client.get("/api/themes").json()["files"]
+    denied = client.get("/api/themes")
+    assert denied.status_code == 401 and "folder" not in denied.text
+    themes = client.get("/api/themes", headers=client.authHeaders).json()["files"]
     assert "neon.css" in themes
     assert client.get("/themes/neon.css").status_code == 200
     assert client.get("/themes/..%2Fsettings.json").status_code == 404

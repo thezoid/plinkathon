@@ -121,7 +121,7 @@ async def getTemplateVariables():
     return [{"name": name, "description": text} for name, text in templateVariables]
 
 
-@app.get("/api/themes", tags=["settings"])
+@app.get("/api/themes", dependencies=[Depends(requireAuth)], tags=["settings"])
 async def getThemes(engine: Engine = Depends(getEngine)):
     return {"folder": str(engine.themesDir), "files": engine.listThemes()}
 
