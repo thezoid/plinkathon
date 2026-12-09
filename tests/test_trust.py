@@ -4,7 +4,7 @@
 import http.client
 
 import pytest
-from conftest import freePort
+from conftest import freePort, startClient
 
 import plinkathon.app
 from plinkathon.__main__ import main
@@ -94,3 +94,30 @@ def testMainHandsUvicornTheAppWithProxyHeadersOff(monkeypatch, tmp_path):
     assert config.app is plinkathon.app.app
     assert config.proxy_headers is False
     assert heldPorts == [port]  # the port is held from the check into uvicorn
+
+
+def testRepeatedHostHeaderNeedsTheToken(localClient):
+    twoHosts = [("Host", "127.0.0.1:8777"), ("Host", "other.example")]
+    assert localClient.get("/api/settings", headers=twoHosts).status_code == 401
+    assert localClient.get("/api/settings", headers=[*twoHosts, *localClient.authHeaders.items()]).status_code == 200
+
+
+def testAnyXForwardedHeaderNeedsTheTokenEvenIfNotListed(localClient):
+    headers = {"X-Forwarded-Proto": "https"}
+    assert localClient.get("/api/settings", headers=headers).status_code == 401
+
+
+@pytest.fixture
+def lanClient(tmp_path, receiver):
+    # A correct local Host header, but the peer is another machine on the network.
+    yield from startClient(tmp_path, receiver, client=("192.168.1.50", 50000), base_url="http://127.0.0.1:8777")
+
+
+def testLanPeerWithALocalHostHeaderNeedsTheToken(lanClient):
+    assert lanClient.get("/api/settings").status_code == 401
+    assert lanClient.get("/api/settings", headers=lanClient.authHeaders).status_code == 200
+
+
+def testHostHeaderGivenAsAListStillCountsAsLocalWhenSingle(localClient):
+    # Guards the repeated-Host test above: the list form itself must not be what trips the rule.
+    assert localClient.get("/api/settings", headers=[("Host", "127.0.0.1:8777")]).status_code == 200
