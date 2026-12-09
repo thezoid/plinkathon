@@ -18,14 +18,17 @@ Streamer.bot, SAMMI, Firebot, a script   ->   Plinkathon (board on stream)   -> 
 
 ## Quick start
 
-You need Python 3.10 or newer.
+On Windows you can start it without Python. Every other way needs Python 3.10 or newer.
 
 | System | Run |
 | :-- | :-- |
-| Windows | double-click `run.bat`, or `.\run.ps1` in PowerShell |
+| Windows, without Python | unzip the Windows zip and double-click `plinkathon.exe` |
+| Windows, with Python | double-click `run.bat`, or `.\run.ps1` in PowerShell |
 | macOS, Linux | `./run.sh` |
 | Any, with pip | `pip install .` then `plinkathon` |
 | Docker | `docker compose up -d` |
+
+The first Windows zip is published with the first release. Until then, `powershell -File packaging\build.ps1` makes one in `dist\` (it needs Python 3.13 and git). If you download the source as a ZIP, use `run.bat`, or run `Unblock-File .\run.ps1` first, because Windows refuses scripts that came from the web.
 
 The dashboard opens at <http://127.0.0.1:8777/dashboard>. Press **Sub** under **Try it** and watch the preview.
 
@@ -77,7 +80,7 @@ curl -X POST http://127.0.0.1:8777/api/events \
 | `fromBomb` | true, false | on per-recipient gift events |
 | `id` | text | optional. Repeats are ignored, so retries are safe |
 
-Send a list to post several at once. From the same PC no token is needed; from anywhere else send `Authorization: Bearer TOKEN`.
+Send a list to post several at once. On the same PC, requests to `127.0.0.1` or `localhost` need no token. From anywhere else send `Authorization: Bearer TOKEN`, and do the same through a tunnel or proxy (see [Security](#security) for the one case a tunnel can hide).
 
 ## Get results out
 
@@ -141,7 +144,18 @@ See [docs/customizing.md](docs/customizing.md). In short: every setting lives in
 
 ## Your data
 
-Everything lives in `./data` (set `PLINKATHON_DATA` to move it):
+Plinkathon decides the folder once, when it starts, and prints it: `data folder: ... (from ...)`. Set `PLINKATHON_DATA` to use another folder with any way of starting.
+
+| How you start it | Data folder |
+| :-- | :-- |
+| `plinkathon.exe` | `PLINKATHON_DATA` if set, then a `data` folder next to the exe if one exists, then `%LOCALAPPDATA%\Plinkathon` |
+| `run.bat`, `run.ps1`, `run.sh` | the project's `data` folder |
+| `python -m plinkathon` or `plinkathon` | `data` in the current folder |
+| Docker | `/data` (a volume) |
+
+The exe keeps your data outside its own folder by default, so unzipping a newer version leaves your settings alone. A second copy on the same port stops with a message. Two copies on different ports must not share one data folder, because each would overwrite the other's settings and queue.
+
+The folder holds:
 
 * `settings.json` your settings, including the API token
 * `queue.json` balls waiting to drop, with their results already rolled
@@ -152,7 +166,10 @@ Everything lives in `./data` (set `PLINKATHON_DATA` to move it):
 
 * Listens on `127.0.0.1` unless you set `PLINKATHON_HOST`
 * Cross-site browser requests are rejected, so a web page can't send fake subs to your board
-* Writes need the API token unless they come from this PC (you can turn that off). GET hooks always need it
+* Writes need the API token unless they come from this PC. GET hooks always need it
+* "From this PC" is strict. All of these must hold: the request comes from the loopback address, its Host is `127.0.0.1`, `localhost` or `[::1]`, it carries no forwarded or proxy header (`X-Forwarded-For`, `Forwarded`, `Via` and similar), and its Origin is not `null`. Anything else needs the token, even with **Trust this PC** on
+* Turn **Trust this PC** off if you share the port through a tunnel or proxy: a tunnel that sends `localhost` as the host and adds no header can't be told apart from this PC
+* Settings exports leave out your token, signing secret, OBS password and output header values. Output URLs and bodies are included and may hold keys, so read an export before you share it
 * The WebSocket stream is read only and carries no secrets or delivery errors
 * Outgoing requests can be HMAC signed. Fonts are bundled and nothing calls out to third parties
 
@@ -171,6 +188,8 @@ Interactive docs at <http://127.0.0.1:8777/docs>.
 | POST | `/api/outputs/test` | yes | Send a sample result to an output |
 | POST | `/api/widget/peek?seconds=10` | yes | Bring the widget on screen |
 | GET, PUT | `/api/settings` | yes | Read or partially update settings |
+| POST | `/api/settings/export` | yes | The settings you send, without secrets and output header values. Nothing is saved |
+| GET | `/api/themes` | yes | The theme folder and the CSS files in it |
 | GET | `/api/stats`, `/api/public`, `/api/health` | no | Totals, overlay config, version |
 | WS | `/ws` | no | Live, read-only stream |
 
@@ -180,6 +199,16 @@ Interactive docs at <http://127.0.0.1:8777/docs>.
 pip install -e ".[dev]"
 python -m pytest -q
 ```
+
+Run the tests with the project's own Python (the `.venv` that `run.bat` makes, or your own), not a `pytest` that belongs to another install.
+
+```powershell
+powershell -File packaging\smokeTest.ps1 -Build
+powershell -File packaging\checkRunScripts.ps1
+```
+
+* `smokeTest.ps1 -Build` builds the Windows zip, unpacks it, starts the exe with Python off `PATH` and checks pages, data folder, second copy, token rule, license and notices
+* `checkRunScripts.ps1` clones HEAD twice and starts `run.ps1` and `run.bat` from another folder. Run it in `powershell` and in `pwsh`, it checks the shell it runs in
 
 Architecture, decisions and the roadmap are in [docs/](docs/). Contributions welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 

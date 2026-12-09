@@ -11,7 +11,7 @@ From least to most effort.
 * **Text:** every word the overlay shows, with `{user}`, `{count}` and `{tier}`.
 * **Send results:** outputs with templated URL, headers and body.
 
-**Export** and **Import** move a setup between PCs or share it with other streamers. Exports leave out your token, signing secret, OBS password and the values of output headers (the header names stay, and Import asks you to fill the values in again). Output URLs and bodies are included and may hold keys, so check them before you share a file.
+**Export** and **Import** move a setup between PCs or share it with other streamers. Exports leave out your token, signing secret, OBS password and output header values (the header names stay, and Import asks you to fill the values in again). Output URLs and bodies are included and may hold keys, so check them before you share a file. The server does the stripping (`POST /api/settings/export`), reading the schema hints, so the file you download is already clean.
 
 ## Theme files
 
@@ -33,7 +33,7 @@ Stable class names: `.stage .widget .boardBlock .banner .feed .feedItem .feedChi
 
 | You want | Edit |
 | :-- | :-- |
-| A new setting | Add a `Field` to the right model in `plinkathon/config.py`. It appears in the dashboard. Use `json_schema_extra=widget("color")` etc. for special inputs and `labels(...)` for dropdown names |
+| A new setting | Add a `Field` to the right model in `plinkathon/config.py`. It appears in the dashboard. Use `json_schema_extra=widget("color")` etc. for special inputs and `labels(...)` for dropdown names. The `secret` hint masks the field and keeps it out of exports and defaults, with no other list to update |
 | A new output preset | `outputPresets` in `plinkathon/static/dashboard.js` |
 | A new slot preset or starting look | `slotPresets`, `themePresets` in `dashboard.js` |
 | A new template variable | `templateValues` and `templateVariables` in `plinkathon/templates.py` |

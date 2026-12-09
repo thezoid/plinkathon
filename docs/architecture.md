@@ -42,7 +42,10 @@ stateDiagram-v2
 
 | File | Responsibility |
 | :-- | :-- |
+| `plinkathon/__main__.py` | `python -m plinkathon` and the exe: prints the data folder, checks the folder and port before the app starts, then runs uvicorn with the app object and proxy headers off |
+| `plinkathon/paths.py` | Where data lives, decided once at start. The only module that checks whether this is the exe |
 | `plinkathon/config.py` | Every setting, as Pydantic models. The dashboard form is generated from this schema |
+| `plinkathon/redact.py` | Removes what the schema marks secret (the `secret` widget, `secretPart`), for exports and defaults. No hand-kept list |
 | `plinkathon/events.py` | `InboundEvent` (forgiving aliases), tier normalization, dedupe, gift batching, bomb suppression, `planDrops` |
 | `plinkathon/plinko.py` | Weighted slot pick, peg path for a slot, slot math, pass-through |
 | `plinkathon/engine.py` | Queue, presence state machine, launch and land, stats, logs, output dispatch, OBS notifications |
@@ -54,6 +57,7 @@ stateDiagram-v2
 | `plinkathon/static/overlay.*` | Canvas board, effects, sound, presence animations, live preview hook |
 | `plinkathon/static/dashboard.*` | Schema-driven settings, outputs editor, results with delivery status, preview |
 | `plinkathon/themes/` | Example theme files, copied to `data/themes` on first run |
+| `packaging/` | Windows zip: `build.ps1` (PyInstaller, one folder, console, no UPX), `smokeTest.ps1` (proves the zip), `checkRunScripts.ps1` (proves `run.ps1` and `run.bat` from a fresh clone), the lock file, notices. Build tools only, never an app dependency |
 
 ## `/ws` messages
 
@@ -73,12 +77,25 @@ Clients identify with `?role=overlay|preview|dashboard|client`. Only `overlay` c
 
 ## Data files
 
+The folder is chosen once by `paths.py` when the app starts, and printed. Order: `PLINKATHON_DATA` if set; for the exe, a `data` folder next to it if one exists, otherwise `%LOCALAPPDATA%\Plinkathon`; for the Python install, `data` in the current folder (the project's folder when started with `run.bat`, `run.ps1` or `run.sh`). Docker sets `PLINKATHON_DATA=/data`.
+
 | File | Written | Notes |
 | :-- | :-- | :-- |
 | `settings.json` | on save | atomic write. A broken file is moved aside as `settings.broken.json` |
 | `queue.json` | on every queue change | atomic write. Balls mid-air at shutdown drop again |
 | `results.jsonl` | append only | `landed` lines and `delivery` lines. Recent history and stats rebuild from it on start |
 | `themes/*.css` | by the streamer | served at `/themes/<name>.css`, plain file names only |
+
+## Local trust
+
+`isLocal` in `security.py` decides whether a request may skip the token (when `allowLocalWithoutToken` is on). It looks at that one request and remembers nothing. All four must hold:
+
+1. the client address is a loopback address
+2. the Host header is exactly `127.0.0.1`, `localhost` or `[::1]`, with an optional port
+3. no forwarded or proxy header is present (`Forwarded`, `Via`, `X-Real-IP`, `CF-Connecting-IP`, anything starting with `X-Forwarded-` and the others listed in `forwardedHeaders`)
+4. the Origin is not `null`
+
+`__main__.py` starts uvicorn with `proxy_headers=False`, so `request.client` is always the real TCP peer and no `X-Forwarded-For` or `FORWARDED_ALLOW_IPS` setting can rewrite it. A tunnel that sends `localhost` as the host and adds no header passes all four tests. The code cannot see it, which is why the setting text tells people to turn the setting off for tunnels.
 
 ## Timing model
 
