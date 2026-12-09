@@ -126,6 +126,20 @@ function getText {
   return (Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 10).Content
 }
 
+function postJson {
+  # Returns @{ status; body } and never throws: an HTTP error gives its status and a null body
+  param([string]$url, $body)
+  $json = ConvertTo-Json -InputObject $body -Compress -Depth 5
+  try {
+    $response = Invoke-WebRequest -Uri $url -Method Post -ContentType "application/json" -Body $json -UseBasicParsing -TimeoutSec 10
+    return @{ status = [int]$response.StatusCode; body = ($response.Content | ConvertFrom-Json) }
+  } catch {
+    $failure = $_.Exception.Response
+    if ($null -eq $failure) { return @{ status = 0; body = $null } }
+    return @{ status = [int]$failure.StatusCode; body = $null }
+  }
+}
+
 function waitForHealth {
   param([int]$port, $process)
   $deadline = (Get-Date).AddSeconds(30)
@@ -373,6 +387,24 @@ function checkSoundFiles {
   }
 }
 
+function checkMomentFiles {
+  param([string]$base)
+  foreach ($file in @("moments.js", "keyframefield.js", "timeline.js")) {
+    check "/static/$file is served" ((getStatus "$base/static/$file") -eq 200) "not 200"
+  }
+  $badText = '[{"opacity": 0, "scale": 0.6}, {"opacity": 1, "scale": 1}]'
+  $refused = postJson "$base/api/keyframes/check" @{ kind = "enter"; text = $badText }
+  $isRefused = $refused.status -eq 200 -and $null -ne $refused.body -and $refused.body.ok -eq $false
+  check "the keyframe check refuses a separate scale key" $isRefused "status $($refused.status)"
+  $expected = "Entrance keyframes, frame 1: scale is not supported in OBS 30."
+  $message = if ($null -ne $refused.body) { [string]$refused.body.message } else { "" }
+  check "the keyframe check names the frame and the key" ($message.StartsWith($expected)) "message: $message"
+  $goodText = '[{"opacity": 0, "transform": "scale(0.6)"}, {"opacity": 1, "transform": "scale(1)"}]'
+  $accepted = postJson "$base/api/keyframes/check" @{ kind = "enter"; text = $goodText }
+  $isAccepted = $accepted.status -eq 200 -and $null -ne $accepted.body -and $accepted.body.ok -eq $true
+  check "the keyframe check accepts the example entrance" $isAccepted "status $($accepted.status)"
+}
+
 function checkTokenRule {
   param([string]$base)
   $plain = getStatus "$base/api/settings"
@@ -405,6 +437,7 @@ function checkFirstStart {
     check "exe starts and answers /api/health without Python on PATH" $true
     checkPages "http://127.0.0.1:$port" $version $exeFolder $dataFolder
     checkSoundFiles "http://127.0.0.1:$port" $dataFolder
+    checkMomentFiles "http://127.0.0.1:$port"
     checkTokenRule "http://127.0.0.1:$port"
     checkSecondCopy $exeFolder $variables $dataFolder
   } finally {
