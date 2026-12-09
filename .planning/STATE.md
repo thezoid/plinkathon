@@ -4,16 +4,16 @@ milestone: v1.0
 current_phase: 01
 current_phase_name: Foundations and Windows download
 status: executing
-stopped_at: Completed 01-01-PLAN.md
-last_updated: "2026-12-09T02:41:26.040Z"
+stopped_at: Completed 01-02-PLAN.md
+last_updated: "2026-12-09T02:54:28.004Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 01 execution started
-state_head: d2364a85d9bbf9c8d18d1f4a39b367a8cea062cd
+state_head: 6383fde6d4087bf05ce62c38ce7abc9595f3c96b
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 5
-  completed_plans: 1
+  completed_plans: 2
 ---
 
 # Project State
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 01 (Foundations and Windows download) — EXECUTING
-Plan: 2 of 5
+Plan: 3 of 5
 Status: Ready to execute
 Last activity: 2026-12-08 — Phase 01 execution started
 
@@ -57,6 +57,7 @@ Progress: [░░░░░░░░░░] 0%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 01 P01 | 7min | 2 tasks | 5 files |
+| Phase 01 P02 | 13min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -70,6 +71,7 @@ Recent decisions affecting current work:
 - [Roadmap]: Kick stays a Streamer.bot recipe in v1; native Kick is v2 (KICK-04)
 - [Phase 1, Tier 2]: exe data folder order is `PLINKATHON_DATA`, then a `data` folder next to the exe if it exists, then `%LOCALAPPDATA%\Plinkathon`, then the working directory for the Python install. Reverse in `paths.py`
 - [Phase 01]: [Phase 1, Tier 2]: local trust header list is forwardedHeaders in security.py plus the x-forwarded- prefix; reverse by editing it
+- [Phase 01]: [Phase 1, Tier 2]: export stripping runs on the server (POST /api/settings/export through redact.withoutSecrets); reverse by porting stripNode to JS
 
 ### Pending Todos
 
@@ -103,6 +105,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T02:41:25.994Z
-Stopped at: Completed 01-01-PLAN.md
+Last session: 2026-12-09T02:54:27.959Z
+Stopped at: Completed 01-02-PLAN.md
 Resume file: None

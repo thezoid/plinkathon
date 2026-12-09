@@ -33,12 +33,12 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. A request that carries forwarded headers, a null Origin, or a Host header outside 127.0.0.1, localhost and ::1, is asked for the token even with "Trust this PC" on, while a plain local dashboard or Streamer.bot request still works; a regression test covers both
   4. From a fresh clone with no `.venv`, `run.bat` and `run.ps1` start the app in Windows PowerShell 5.1 and in PowerShell 7, with the result recorded per shell (a shell that is not installed is recorded as not checked)
   5. A streamer can unzip the Windows zip and start Plinkathon with Python removed from PATH; the zip holds the license, a SOURCE.txt naming the exact tag URL and commit, and third-party notices (Python runtime, native libraries, fonts); a smoke script builds the zip, starts the exe on a scratch data folder and fetches `/api/health`, `/overlay` and `/static/overlay.js` (checked on this PC; a clean machine with Smart App Control is not claimed)
-**Plans:** 1/5 plans executed
+**Plans:** 2/5 plans executed
 
 Plans:
 **Wave 1**
 - [x] 01-01-PLAN.md: Only a strict local request skips the token (wave 1)
-- [ ] 01-02-PLAN.md: The schema hint defines secrets, export and import without header values (wave 1)
+- [x] 01-02-PLAN.md: The schema hint defines secrets, export and import without header values (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 01-03-PLAN.md: One data folder rule, and a failed start that says why (wave 2)
@@ -145,7 +145,7 @@ Phase 2 needs the owner to have installed OBS and Streamer.bot, and no later pha
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundations and Windows download | 1/5 | In Progress | - |
+| 1. Foundations and Windows download | 2/5 | In Progress | - |
 | 2. Real-world verification | 0/0 | Not started | - |
 | 3. Slot effects and sound packs | 0/0 | Not started | - |
 | 4. Bigger moments | 0/0 | Not started | - |
