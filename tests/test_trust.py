@@ -83,7 +83,12 @@ def testMainHandsUvicornTheAppWithProxyHeadersOff(monkeypatch, tmp_path):
     monkeypatch.setenv("PLINKATHON_PORT", str(port))
     monkeypatch.setenv("PLINKATHON_OPEN_BROWSER", "0")
     calls = []
-    monkeypatch.setattr("uvicorn.Server.run", lambda self, sockets=None: calls.append((self.config, [held.getsockname()[1] for held in sockets])))
+
+    def fakeRun(self, sockets=None):
+        calls.append((self.config, [held.getsockname()[1] for held in sockets]))
+        self.started = True  # a run that never started would exit with uvicorn's failure code
+
+    monkeypatch.setattr("uvicorn.Server.run", fakeRun)
     main()
     (config, heldPorts), = calls
     assert config.app is plinkathon.app.app

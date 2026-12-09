@@ -19,6 +19,8 @@ import uvicorn
 
 from . import paths
 
+STARTUP_FAILURE = 3  # uvicorn.run's exit code for a start that never finished
+
 
 def claimPort(host: str, port: int) -> tuple[socket.socket | None, str | None]:
     """(socket, None) when this process now holds the port, else (None, message). The caller keeps
@@ -67,7 +69,13 @@ def serve() -> None:
             threading.Timer(1.5, webbrowser.open, args=[f"http://127.0.0.1:{port}/dashboard"]).start()
         # Proxy header handling stays off: request.client is always the TCP peer, whatever X-Forwarded-For or FORWARDED_ALLOW_IPS say.
         config = uvicorn.Config(app, host=host, port=port, log_level="warning", proxy_headers=False)
-        uvicorn.Server(config).run(sockets=[listener])
+        server = uvicorn.Server(config)
+        try:
+            server.run(sockets=[listener])
+        except KeyboardInterrupt:
+            pass  # uvicorn re-raises the Ctrl+C it already shut down for; uvicorn.run swallows it too
+        if not server.started:
+            raise SystemExit(STARTUP_FAILURE)  # never exit 0 after a start that failed, whatever uvicorn version
     finally:
         listener.close()  # a crashed copy must not keep the port while its window waits for Enter
 

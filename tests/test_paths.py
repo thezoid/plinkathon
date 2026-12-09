@@ -259,3 +259,105 @@ def testFrozenCrashPrintsTheTracebackThenWaits(monkeypatch, busyPortStart, capsy
     assert stopped.value.code == 1
     assert "RuntimeError: boom" in capsys.readouterr().err
     assert len(busyPortStart) == 1
+
+
+@pytest.fixture
+def freePortStart(monkeypatch, tmp_path):
+    """A start on a free port. Records how often main() waited for Enter."""
+    port = freePort()
+    monkeypatch.setenv("PLINKATHON_DATA", str(tmp_path / "data"))
+    monkeypatch.setenv("PLINKATHON_PORT", str(port))
+    monkeypatch.setenv("PLINKATHON_HOST", "127.0.0.1")
+    monkeypatch.setenv("PLINKATHON_OPEN_BROWSER", "0")
+    waits = []
+    monkeypatch.setattr("builtins.input", lambda *args: waits.append(args) or "")
+    monkeypatch.setattr(sys, "stdin", FakeTerminal())
+    return port, waits
+
+
+def fakeServerRun(started, interrupted):
+    def run(self, sockets=None):
+        self.started = started
+        if interrupted:
+            raise KeyboardInterrupt
+
+    return run
+
+
+def assertPortIsFree(port):
+    with socket.create_server(("127.0.0.1", port)):
+        pass
+
+
+@pytest.mark.parametrize("frozen", [False, True], ids=["python", "frozen"])
+def testCtrlCAfterStartReturnsQuietlyWithoutWaiting(monkeypatch, freePortStart, frozen):
+    port, waits = freePortStart
+    monkeypatch.setattr(paths, "isFrozen", lambda: frozen)
+    monkeypatch.setattr("uvicorn.Server.run", fakeServerRun(started=True, interrupted=True))
+    main()
+    assert waits == []
+    assertPortIsFree(port)
+
+
+def testStartThatNeverFinishedExitsWithUvicornsFailureCode(monkeypatch, freePortStart):
+    port, waits = freePortStart
+    monkeypatch.setattr(paths, "isFrozen", lambda: False)
+    monkeypatch.setattr("uvicorn.Server.run", fakeServerRun(started=False, interrupted=False))
+    with pytest.raises(SystemExit) as stopped:
+        main()
+    assert stopped.value.code == 3
+    assert waits == []
+    assertPortIsFree(port)
+
+
+def testFrozenStartThatNeverFinishedWaitsForEnterOnce(monkeypatch, freePortStart):
+    port, waits = freePortStart
+    monkeypatch.setattr(paths, "isFrozen", lambda: True)
+    monkeypatch.setattr("uvicorn.Server.run", fakeServerRun(started=False, interrupted=False))
+    with pytest.raises(SystemExit) as stopped:
+        main()
+    assert stopped.value.code == 1
+    assert len(waits) == 1
+    assertPortIsFree(port)
+
+
+def testRealCtrlCAfterStartEndsWithExitZeroAndNoTraceback(tmp_path):
+    """The wrapper raises SIGINT inside the child once /api/health answers, which is what Ctrl+C does
+    to a console copy, without sending a console event that could reach the test runner."""
+    wrapper = tmp_path / "interruptedStart.py"
+    wrapper.write_text(
+        """import os
+import signal
+import threading
+import time
+
+import httpx
+
+from plinkathon.__main__ import main
+
+
+def interruptWhenUp():
+    url = "http://127.0.0.1:" + os.environ["PLINKATHON_PORT"] + "/api/health"
+    for _ in range(200):
+        try:
+            if httpx.get(url, timeout=1).status_code == 200:
+                break
+        except httpx.HTTPError:
+            pass
+        time.sleep(0.1)
+    signal.raise_signal(signal.SIGINT)
+
+
+threading.Thread(target=interruptWhenUp, daemon=True).start()
+main()
+print("main returned")
+""",
+        encoding="utf-8",
+    )
+    port = freePort()
+    environment = {**os.environ, "PYTHONPATH": str(repoRoot), "PLINKATHON_DATA": str(tmp_path / "data"), "PLINKATHON_PORT": str(port), "PLINKATHON_HOST": "127.0.0.1", "PLINKATHON_OPEN_BROWSER": "0"}
+    finished = subprocess.run([sys.executable, str(wrapper)], cwd=str(tmp_path), env=environment, capture_output=True, text=True, timeout=40)
+    assert finished.returncode == 0, finished.stdout + finished.stderr
+    assert "Traceback" not in finished.stderr
+    assert "main returned" in finished.stdout
+    assertPortIsFree(port)
