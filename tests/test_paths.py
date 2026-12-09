@@ -5,16 +5,17 @@ import os
 import socket
 import subprocess
 import sys
+import time
 
 import httpx
 import pytest
 
 from plinkathon import paths
-from plinkathon.__main__ import main, portProblem
+from plinkathon.__main__ import claimPort, main
 from plinkathon.config import SettingsStore
 from plinkathon.engine import Engine
 
-from conftest import freePort, repoRoot
+from conftest import freePort, repoRoot, waitForHealth
 
 
 def resolve(env, frozen, exeFolder, cwd):
@@ -119,15 +120,26 @@ def testFolderProblemNamesTheFolderAndTheSetting(tmp_path):
     assert "PLINKATHON_DATA" in message
 
 
-def testPortProblemIsNoneForAFreePort():
-    assert portProblem("127.0.0.1", freePort()) is None
+@pytest.mark.parametrize("host", ["127.0.0.1", "0.0.0.0", "::1"])
+def testClaimPortHoldsAFreePort(host):
+    if ":" in host and not socket.has_ipv6:
+        pytest.skip("no IPv6 on this machine")
+    port = freePort()
+    listener, problem = claimPort(host, port)
+    assert problem is None
+    with listener:
+        assert listener.getsockname()[1] == port
+        again, message = claimPort(host, port)
+    assert again is None
+    assert f"Port {port} is already in use" in message
 
 
-def testPortProblemNamesAPortThatIsInUse():
+def testClaimPortNamesAPortThatIsInUse():
     with socket.create_server(("127.0.0.1", 0)) as holder:
         port = holder.getsockname()[1]
-        message = portProblem("127.0.0.1", port)
-    assert str(port) in message
+        listener, message = claimPort("127.0.0.1", port)
+    assert listener is None
+    assert f"Port {port} is already in use" in message
     assert "PLINKATHON_PORT" in message
 
 
@@ -142,7 +154,52 @@ def testSecondCopyStopsBeforeTouchingTheFirstCopysFiles(startServer, tmp_path):
     assert {name: (dataFolder / name).read_bytes() for name in before} == before
     assert httpx.get(f"http://127.0.0.1:{port}/api/health").status_code == 200
     assert second.returncode == 1
-    assert str(port) in second.stdout
+    assert f"Port {port} is already in use" in second.stdout
+
+
+def testTwoCopiesStartedTogetherRunStartupOnce(tmp_path):
+    marker = tmp_path / "startups.txt"
+    wrapper = tmp_path / "countedStart.py"
+    wrapper.write_text(
+        """import os
+from plinkathon.__main__ import main
+from plinkathon.engine import Engine
+
+realStart = Engine.start
+
+
+async def countedStart(self):
+    with open(os.environ["STARTUP_MARKER"], "a") as marker:
+        print("started", file=marker)
+    await realStart(self)
+
+
+Engine.start = countedStart
+main()
+""",
+        encoding="utf-8",
+    )
+    port = freePort()
+    environment = {**os.environ, "PYTHONPATH": str(repoRoot), "PLINKATHON_DATA": str(tmp_path / "data"), "PLINKATHON_PORT": str(port), "PLINKATHON_HOST": "127.0.0.1", "PLINKATHON_OPEN_BROWSER": "0", "STARTUP_MARKER": str(marker)}
+    logPaths = [tmp_path / "copyA.log", tmp_path / "copyB.log"]
+    logFiles = [open(logPath, "wb") for logPath in logPaths]
+    copies = [subprocess.Popen([sys.executable, str(wrapper)], cwd=str(tmp_path), env=environment, stdout=logFile, stderr=subprocess.STDOUT) for logFile in logFiles]
+    try:
+        end = time.time() + 20
+        while time.time() < end and all(copy.poll() is None for copy in copies):
+            time.sleep(0.05)
+        running = [index for index, copy in enumerate(copies) if copy.poll() is None]
+        assert len(running) == 1, "exactly one copy should still be running"
+        winner = running[0]
+        waitForHealth(copies[winner], port, logPaths[winner])
+        assert copies[1 - winner].returncode == 1
+        assert marker.read_text(encoding="utf-8").split() == ["started"]
+    finally:
+        for copy in copies:
+            copy.kill()
+            copy.wait()
+        for logFile in logFiles:
+            logFile.close()
 
 
 class FakeTerminal:
@@ -184,8 +241,8 @@ def testOtherStartsExitWithoutWaiting(monkeypatch, busyPortStart, frozen, stdin)
 def testFrozenCrashPrintsTheTracebackThenWaits(monkeypatch, busyPortStart, capsys):
     monkeypatch.setattr(paths, "isFrozen", lambda: True)
     monkeypatch.setattr(sys, "stdin", FakeTerminal())
-    monkeypatch.setattr("plinkathon.__main__.portProblem", lambda host, port: None)
-    monkeypatch.setattr("uvicorn.run", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("boom")))
+    monkeypatch.setattr("plinkathon.__main__.claimPort", lambda host, port: (socket.socket(), None))
+    monkeypatch.setattr("uvicorn.Server.run", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("boom")))
     with pytest.raises(SystemExit) as stopped:
         main()
     assert stopped.value.code == 1

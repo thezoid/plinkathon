@@ -20,19 +20,19 @@ import uvicorn
 from . import paths
 
 
-def portProblem(host: str, port: int) -> str | None:
-    """None when this process could listen on the port. Checked before the app starts, so a
-    second copy never loads or rewrites the first copy's queue on its way out."""
+def claimPort(host: str, port: int) -> tuple[socket.socket | None, str | None]:
+    """(socket, None) when this process now holds the port, else (None, message). The caller keeps
+    the socket open and hands it to uvicorn, so two copies started at the same moment cannot both
+    get past this check, and a second copy never loads or rewrites the first copy's queue."""
     family = socket.AF_INET6 if ":" in host else socket.AF_INET
     try:
-        socket.create_server((host, port), family=family).close()
+        return socket.create_server((host, port), family=family), None
     except OSError:
-        return (
+        return None, (
             f"Port {port} is already in use or not allowed. "
             f"If Plinkathon is already running, use http://127.0.0.1:{port}/dashboard. "
             "Otherwise set PLINKATHON_PORT to another port."
         )
-    return None
 
 
 def serve() -> None:
@@ -41,16 +41,23 @@ def serve() -> None:
     print(f"[plinkathon] dashboard: http://127.0.0.1:{port}/dashboard   overlay: http://127.0.0.1:{port}/overlay")
     folder, reason = paths.dataDirWithReason()
     print(f"[plinkathon] data folder: {folder} (from {reason})")
-    problem = paths.folderProblem(folder) or portProblem(host, port)
+    listener = None
+    problem = paths.folderProblem(folder)
+    if problem is None:
+        listener, problem = claimPort(host, port)
     if problem:
         print(f"[plinkathon] {problem}")
         raise SystemExit(1)
-    from .app import app  # the object, not a "module:app" string, so a frozen build finds it
+    try:
+        from .app import app  # the object, not a "module:app" string, so a frozen build finds it
 
-    if os.environ.get("PLINKATHON_OPEN_BROWSER", "1") == "1" and host in ("127.0.0.1", "localhost"):
-        threading.Timer(1.5, webbrowser.open, args=[f"http://127.0.0.1:{port}/dashboard"]).start()
-    # Proxy header handling stays off: request.client is always the TCP peer, whatever X-Forwarded-For or FORWARDED_ALLOW_IPS say.
-    uvicorn.run(app, host=host, port=port, log_level="warning", proxy_headers=False)
+        if os.environ.get("PLINKATHON_OPEN_BROWSER", "1") == "1" and host in ("127.0.0.1", "localhost"):
+            threading.Timer(1.5, webbrowser.open, args=[f"http://127.0.0.1:{port}/dashboard"]).start()
+        # Proxy header handling stays off: request.client is always the TCP peer, whatever X-Forwarded-For or FORWARDED_ALLOW_IPS say.
+        config = uvicorn.Config(app, host=host, port=port, log_level="warning", proxy_headers=False)
+        uvicorn.Server(config).run(sockets=[listener])
+    finally:
+        listener.close()  # a crashed copy must not keep the port while its window waits for Enter
 
 
 def pauseBeforeClosing() -> None:

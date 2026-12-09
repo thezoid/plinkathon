@@ -76,12 +76,14 @@ def testTurnedOffNeedsTheTokenEvenLocally(localClient):
 
 
 def testMainHandsUvicornTheAppWithProxyHeadersOff(monkeypatch, tmp_path):
+    port = freePort()
     monkeypatch.setenv("PLINKATHON_DATA", str(tmp_path))
-    monkeypatch.setenv("PLINKATHON_PORT", str(freePort()))
+    monkeypatch.setenv("PLINKATHON_PORT", str(port))
     monkeypatch.setenv("PLINKATHON_OPEN_BROWSER", "0")
     calls = []
-    monkeypatch.setattr("uvicorn.run", lambda *args, **kwargs: calls.append((args, kwargs)))
+    monkeypatch.setattr("uvicorn.Server.run", lambda self, sockets=None: calls.append((self.config, [held.getsockname()[1] for held in sockets])))
     main()
-    (args, kwargs), = calls
-    assert args[0] is plinkathon.app.app
-    assert kwargs["proxy_headers"] is False
+    (config, heldPorts), = calls
+    assert config.app is plinkathon.app.app
+    assert config.proxy_headers is False
+    assert heldPorts == [port]  # the port is held from the check into uvicorn
