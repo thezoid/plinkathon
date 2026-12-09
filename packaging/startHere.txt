@@ -14,6 +14,7 @@ Where your settings are kept
   Settings, the queue and results are kept in %LOCALAPPDATA%\Plinkathon. They stay there when you unzip a newer
   version, so you can unzip it anywhere.
   To keep them next to the app instead, make a folder named data beside plinkathon.exe before the first start.
+  To use any other folder, set PLINKATHON_DATA to its path before you start. It wins over both.
   The window prints which folder it uses.
 
 If the port is taken
