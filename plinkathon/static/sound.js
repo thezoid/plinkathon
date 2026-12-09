@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Sound files for Plinkathon: fetch, check, decode and play WAV and Ogg files from data/sounds.
+// Shared by the overlay and the dashboard ("Play sound"), so it holds no feel constants: gaps and
+// voice caps belong to the caller (`tuning` in overlay.js). Failures go to console.warn only, never
+// to the page, and a file that cannot be used simply never becomes ready, so the caller plays its
+// built-in sound instead.
+
+const soundFiles = {
+  // Longest clip that is decoded. Matches maxClipSeconds in plinkathon/sounds.py, and
+  // tests/test_sounds.py keeps the two equal.
+  maxClipSeconds: 15,
+  ctx: null,
+  entries: new Map(), // file name -> { status: "loading" | "ok" | "failed", buffer, etag, reason }
+  inFlight: new Map(), // file name -> the promise of the fetch running now
+  voices: 0, // file sounds playing at this moment
+
+  // The one AudioContext of the page, or null when Web Audio is missing.
+  audio() {
+    if (!this.ctx) {
+      const Ctor = window.AudioContext || window.webkitAudioContext;
+      if (!Ctor) return null;
+      this.ctx = new Ctor();
+    }
+    if (this.ctx.state === "suspended") this.ctx.resume();
+    return this.ctx;
+  },
+
+  isReady(name) {
+    return this.entries.get(name)?.status === "ok";
+  },
+
+  // Fetch and decode one file. One fetch per name at a time; the promise never rejects.
+  load(name) {
+    if (this.inFlight.has(name)) return this.inFlight.get(name);
+    if (!this.entries.has(name)) this.entries.set(name, { status: "loading", buffer: null, etag: "", reason: "" });
+    const run = this.fetchAndDecode(name)
+      .catch(() => this.fail(name, "fetch"))
+      .then(() => this.entries.get(name))
+      .finally(() => this.inFlight.delete(name));
+    this.inFlight.set(name, run);
+    return run;
+  },
+
+  async fetchAndDecode(name) {
+    const entry = this.entries.get(name);
+    const response = await fetch(`/sounds/${encodeURIComponent(name)}`, { cache: "no-cache" });
+    if (!response.ok) return this.fail(name, "fetch");
+    const etag = response.headers.get("ETag") || "";
+    if (entry.status === "ok" && etag && etag === entry.etag) {
+      // Starlette answers a matching If-None-Match with a full 200, so the skip is ours.
+      if (response.body) response.body.cancel().catch(() => {});
+      return;
+    }
+    const ac = this.audio();
+    if (!ac) return this.fail(name, "decode");
+    const bytes = await response.arrayBuffer(); // decodeAudioData detaches it: never reused
+    let buffer;
+    try {
+      buffer = await ac.decodeAudioData(bytes);
+    } catch (err) {
+      return this.fail(name, "decode");
+    }
+    if (!buffer || buffer.length === 0) return this.fail(name, "decode"); // a truncated file can decode to nothing
+    if (buffer.duration > this.maxClipSeconds) return this.fail(name, "tooLong");
+    Object.assign(entry, { status: "ok", buffer, etag, reason: "" });
+  },
+
+  fail(name, reason) {
+    const entry = this.entries.get(name);
+    const repeated = entry.status === "failed" && entry.reason === reason;
+    Object.assign(entry, { status: "failed", buffer: null, etag: "", reason });
+    if (!repeated) console.warn(`plinkathon: sound ${name} could not be loaded (${this.reasonText(reason)}), playing the built-in sound`);
+  },
+
+  reasonText(reason) {
+    if (reason === "tooLong") return `longer than ${this.maxClipSeconds} seconds`;
+    if (reason === "decode") return "not a readable WAV or Ogg file";
+    return "not found";
+  },
+
+  // Start a loaded file at this level (1 is full). Returns the source, or null when the file is not
+  // ready or `maxVoices` files are already playing.
+  play(name, level, maxVoices) {
+    if (!this.isReady(name) || this.voices >= maxVoices) return null;
+    const ac = this.audio();
+    if (!ac) return null;
+    const source = ac.createBufferSource();
+    const amp = ac.createGain();
+    amp.gain.value = level;
+    source.buffer = this.entries.get(name).buffer;
+    source.connect(amp);
+    amp.connect(ac.destination);
+    source.onended = () => { this.voices -= 1; };
+    source.start();
+    this.voices += 1;
+    return source;
+  },
+
+  // Load every distinct non-empty name. A failed name is tried again, so a fixed file plays
+  // after the next save. Never throws.
+  preload(names) {
+    new Set(names).forEach((name) => {
+      if (name) this.load(name);
+    });
+  },
+};

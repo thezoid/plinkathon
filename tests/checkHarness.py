@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Shared helpers for the check*.py browser scripts. Not a pytest file (the name keeps pytest from collecting it).
+
+The scripts start their own server on a scratch data folder and a free port, drive it with the
+local API and a Playwright browser, and always stop the server through the process handle they
+started. Playwright is not a project dependency: it comes from the Python that runs the script.
+"""
+
+import json
+import math
+import os
+import socket
+import struct
+import subprocess
+import sys
+import time
+import urllib.request
+import wave
+from pathlib import Path
+
+repoRoot = Path(__file__).resolve().parent.parent
+failures = []
+
+
+def report(name, passed, detail=""):
+    print(f"{'ok  ' if passed else 'FAIL'} {name}" + ("" if passed else f": {detail}"))
+    if not passed:
+        failures.append(name)
+
+
+def finish():
+    """Print the summary line and exit 1 when any check failed."""
+    print(f"{len(failures)} failed" if failures else "all checks passed")
+    sys.exit(1 if failures else 0)
+
+
+def venvPython():
+    for relative in ("Scripts/python.exe", "bin/python"):
+        path = repoRoot / ".venv" / relative
+        if path.exists():
+            return str(path)
+    raise SystemExit("No .venv found. Create it first: py -3.13 -m venv .venv, then pip install -r requirements-dev.txt")
+
+
+def freePort():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def call(port, method, path, body=None):
+    request = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method=method, data=json.dumps(body).encode() if body is not None else None)
+    request.add_header("Content-Type", "application/json")
+    with urllib.request.urlopen(request, timeout=10) as resp:
+        return json.loads(resp.read())
+
+
+def startServer(dataDir, port, logFile):
+    env = {**os.environ, "PYTHONPATH": str(repoRoot), "PLINKATHON_DATA": str(dataDir), "PLINKATHON_PORT": str(port), "PLINKATHON_HOST": "127.0.0.1", "PLINKATHON_OPEN_BROWSER": "0"}
+    process = subprocess.Popen([venvPython(), "-m", "plinkathon"], cwd=str(dataDir), env=env, stdout=logFile, stderr=subprocess.STDOUT)
+    end = time.time() + 20
+    while time.time() < end:
+        if process.poll() is not None:
+            raise SystemExit("server exited early, see its log")
+        try:
+            call(port, "GET", "/api/health")
+            return process
+        except OSError:
+            time.sleep(0.2)
+    stopServer(process)
+    raise SystemExit("server did not answer /api/health in 20 seconds")
+
+
+def stopServer(process):
+    """Stop the process this script started (by its handle, so its exact PID), killing it after 10 seconds."""
+    process.terminate()
+    try:
+        process.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
+def portIsClosed(port):
+    with socket.socket() as probe:
+        probe.settimeout(1)
+        return probe.connect_ex(("127.0.0.1", port)) != 0
+
+
+def writeWav(path, seconds, rate=8000, frequency=440):
+    """A 16-bit mono sine wave."""
+    frames = int(seconds * rate)
+    samples = (int(9000 * math.sin(2 * math.pi * frequency * i / rate)) for i in range(frames))
+    with wave.open(str(path), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(rate)
+        out.writeframes(b"".join(struct.pack("<h", s) for s in samples))
+
+
+# Wraps the Web Audio calls the overlay makes, so a check can see what really started. The overlay
+# is not changed for this: it records the duration of each file buffer started, a count of
+# oscillators (the synthesized sounds) and the gain value each buffer was connected through.
+auditScript = """
+window.__audit = { files: [], synth: 0, levels: [] };
+const srcStart = AudioBufferSourceNode.prototype.start;
+AudioBufferSourceNode.prototype.start = function (...args) {
+  window.__audit.files.push(this.buffer ? this.buffer.duration : 0);
+  return srcStart.apply(this, args);
+};
+const oscStart = OscillatorNode.prototype.start;
+OscillatorNode.prototype.start = function (...args) {
+  window.__audit.synth += 1;
+  return oscStart.apply(this, args);
+};
+const srcConnect = AudioBufferSourceNode.prototype.connect;
+AudioBufferSourceNode.prototype.connect = function (destination, ...rest) {
+  if (destination instanceof GainNode) window.__audit.levels.push(destination.gain.value);
+  return srcConnect.call(this, destination, ...rest);
+};
+"""
+
+
+def launchBrowser(playwright):
+    """Chromium that plays audio with no click, as OBS does."""
+    return playwright.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])

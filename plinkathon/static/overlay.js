@@ -39,6 +39,9 @@ const tuning = {
   trailLength: 8,
   nameTagMaxChars: 16,
   tickThrottleMs: 28, // minimum gap between peg tick sounds
+  landGapMs: 70, // minimum gap between landing sounds, so a flood of instant results is one sound
+  jackpotGapMs: 400, // minimum gap between jackpot sounds
+  maxFileVoices: 6, // sound files playing at once; past this a sound stays quiet
   boardCornerRadius: 28,
 };
 
@@ -125,6 +128,7 @@ function readPalette() {
 function applyConfig(config) {
   const previousTheme = state.config?.overlay.themeFile;
   state.config = config;
+  if (sound.on()) soundFiles.preload(referencedSounds(config));
   const o = config.overlay;
   els.settingsVars.textContent = cssVarBlock(o);
   els.customCss.textContent = o.customCss || "";
@@ -178,25 +182,42 @@ const pegX = (g, row, j) => g.cx + ((2 * j - row) * g.slotW) / 2;
 const pegY = (g, row) => g.topY + row * g.rowGap;
 const slotX = (g, i) => g.cx + ((2 * i - g.rows) * g.slotW) / 2;
 
-// sound: synthesized with Web Audio, so there are no files to ship or license
+// sound: synthesized with Web Audio, so there are no files to ship or license. A file chosen in the
+// settings plays instead when it is ready (static/sound.js); anything else plays the synthesized note.
 
 const sound = {
-  ctx: null,
+  lastAt: {}, // when each kind of sound last played, for its minimum gap
   lastTick: 0,
   on() {
     const o = state.config?.overlay;
     return o && o.soundEnabled && o.soundVolume > 0 && !params.has("mute") && (!isPreview || params.has("sound"));
   },
   audio() {
-    if (!this.ctx) {
-      const Ctor = window.AudioContext || window.webkitAudioContext;
-      if (!Ctor) return null;
-      this.ctx = new Ctor();
-    }
-    if (this.ctx.state === "suspended") this.ctx.resume();
-    return this.ctx;
+    return soundFiles.audio();
   },
-  note(freq, { at = 0, length = 0.12, type = "triangle", gain = 0.2 } = {}) {
+  // The one place that combines the master volume with one sound's own volume (both in percent).
+  level(volumePercent) {
+    return (state.config.overlay.soundVolume / 100) * ((volumePercent ?? 100) / 100);
+  },
+  gapFor(kind) {
+    if (kind === "tick") return tuning.tickThrottleMs;
+    return kind === "jackpot" ? tuning.jackpotGapMs : tuning.landGapMs;
+  },
+  // Every sound goes through here: on, gap, level, then the file or the synthesized note.
+  playKind(kind, fileName, volumePercent, synth) {
+    if (!this.on()) return;
+    const now = performance.now();
+    if (now - (this.lastAt[kind] ?? -Infinity) < this.gapFor(kind)) return;
+    this.lastAt[kind] = now;
+    const level = this.level(volumePercent);
+    if (!(level > 0)) return; // a ramp to 0 throws, and a throw here would end the render loop
+    if (fileName && soundFiles.isReady(fileName)) {
+      soundFiles.play(fileName, level, tuning.maxFileVoices); // a full voice cap stays quiet
+      return;
+    }
+    synth(level);
+  },
+  note(freq, { at = 0, length = 0.12, type = "triangle", gain = 0.2 } = {}, level = 1) {
     const ac = this.audio();
     if (!ac) return;
     const t = ac.currentTime + at;
@@ -205,7 +226,7 @@ const sound = {
     osc.type = type;
     osc.frequency.setValueAtTime(freq, t);
     amp.gain.setValueAtTime(0.0001, t);
-    amp.gain.exponentialRampToValueAtTime(gain * (state.config.overlay.soundVolume / 100), t + 0.008);
+    amp.gain.exponentialRampToValueAtTime(gain * level, t + 0.008);
     amp.gain.exponentialRampToValueAtTime(0.0001, t + length);
     osc.connect(amp).connect(ac.destination);
     osc.start(t);
@@ -216,21 +237,36 @@ const sound = {
     const now = performance.now();
     if (now - this.lastTick < tuning.tickThrottleMs) return;
     this.lastTick = now;
-    this.note(1100 + row * 55 + Math.random() * 90, { length: 0.05, gain: 0.07 });
+    this.note(1100 + row * 55 + Math.random() * 90, { length: 0.05, gain: 0.07 }, this.level(100));
   },
-  land(ratio) {
-    if (!this.on()) return;
+  chime(ratio, level) {
     const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
     const step = Math.max(0, Math.min(scale.length - 2, Math.round(Math.log2(Math.max(ratio, 0.25)) * 2 + 2)));
-    this.note(scale[step], { length: 0.22, type: "sine", gain: 0.22 });
-    this.note(scale[step + 1], { at: 0.07, length: 0.3, type: "sine", gain: 0.18 });
+    this.note(scale[step], { length: 0.22, type: "sine", gain: 0.22 }, level);
+    this.note(scale[step + 1], { at: 0.07, length: 0.3, type: "sine", gain: 0.18 }, level);
   },
-  jackpot() {
-    if (!this.on()) return;
-    [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568].forEach((f, i) => this.note(f, { at: i * 0.075, length: 0.35, type: "square", gain: 0.08 }));
-    this.note(2093, { at: 0.48, length: 0.9, type: "sine", gain: 0.16 });
+  fanfare(level) {
+    [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568].forEach((f, i) => this.note(f, { at: i * 0.075, length: 0.35, type: "square", gain: 0.08 }, level));
+    this.note(2093, { at: 0.48, length: 0.9, type: "sine", gain: 0.16 }, level);
   },
 };
+
+// One landing, animated or instant: the jackpot sound for a jackpot, otherwise the landing sound.
+function playLanding(drop) {
+  const o = state.config.overlay;
+  if (drop.jackpot) {
+    sound.playKind("jackpot", o.jackpotSound, o.jackpotVolume, (level) => sound.fanfare(level));
+    return;
+  }
+  const ratio = drop.baseMs ? drop.resultMs / drop.baseMs : 1;
+  sound.playKind("land", o.landSound, o.landVolume, (level) => sound.chime(ratio, level));
+}
+
+// Every sound file the settings name, so they are fetched and decoded before the first ball lands.
+function referencedSounds(config) {
+  const o = config.overlay;
+  return [o.tickSound, o.landSound, o.jackpotSound, ...config.slots.map((slot) => slot.landSound)].filter(Boolean);
+}
 
 // balls
 
@@ -317,14 +353,13 @@ function landBall(ball, now) {
   const drop = ball.drop;
   ball.landedAt = now;
   state.buckets.set(drop.slotIndex, now);
-  const ratio = drop.baseMs ? drop.resultMs / drop.baseMs : 1;
   const shows = state.config.overlay.floaterShows;
   const text = shows === "label" ? drop.label : shows === "bonus" ? formatDelta(drop.resultMs - drop.baseMs) : formatDelta(drop.resultMs);
   if (anim().floaterStyle !== "none") {
     state.floaters.push({ text, color: drop.color, x: slotX(g, drop.slotIndex), y: g.bucketTop - 6, start: now, style: motionOk() ? anim().floaterStyle : "rise" });
   }
   if (drop.jackpot) celebrate(drop, now);
-  else sound.land(ratio);
+  playLanding(drop);
   keepAnimating(2600);
 }
 
@@ -333,7 +368,6 @@ function landBall(ball, now) {
 function celebrate(drop, now) {
   const g = state.geometry;
   const a = anim();
-  sound.jackpot();
   if (a.jackpotFlash && motionOk()) state.flashAt = now;
   if (a.confetti && motionOk()) {
     const colors = [drop.color, state.palette.accent, state.palette.peg, state.palette.ball];
@@ -696,7 +730,7 @@ function handle(msg) {
     const entry = msg.entry;
     if (entry.instant) {
       if (entry.jackpot) celebrate(entry, performance.now());
-      else sound.land(entry.baseMs ? entry.resultMs / entry.baseMs : 1);
+      playLanding(entry);
     }
     addToFeed(entry);
   }
