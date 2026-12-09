@@ -618,24 +618,30 @@ Not run, on purpose: the exe with `PLINKATHON_DATA` unset (the brief says to run
 | A15 | Smart App Control registry value 0 means off; Defender real-time protection reads as disabled here, so Defender behavior is not exercised on this PC | Environment Availability | "Works on this PC" says nothing about a default Windows 11 install; the roadmap already says a clean machine is not claimed |
 | A16 | `x-secretPaths` as the key name | Pattern 3 | Cosmetic |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Output `headers` and `url` can carry credentials and are not treated as secrets (Tier 3 per CLAUDE.md: security defect adjacent to the scope).**
    - What we know: the export keeps them, the toast says the export has no secrets, the defaults endpoint is unaffected (it returns no targets).
    - What is unclear: whether the owner wants them stripped on export (and how import should treat targets without headers), masked in the form, or left as a documented limit.
    - Recommendation: put the choice in the one batched Tier 3 question. Preferred option: let the walker also honor a `secret: true` marker, mark `OutputTarget.headers`, strip it on export and defaults, and change the toast to say so. Phase 1 stays correct for FND-02 either way, because the requirement says "marked secret".
+   - **RESOLVED:** owner decision, 01-CONTEXT.md, Settings export. Built in plan 01-02.
 
 2. **PyInstaller's license (GPLv2-or-later with a distribution exception) falls under the global "copyleft dependency is Tier 3" rule, though CONTEXT locks the tool.**
    - Recommendation: record the license in the plan and in `docs/decisions.md`, and include a one-line confirmation in the same Tier 3 batch. It is a build-time tool, never installed by `pyproject.toml`, and its exception explicitly allows non-free output [VERIFIED: METADATA License field].
+   - **RESOLVED:** approved by the owner as a build-time tool, 01-CONTEXT.md, Build tool license. Recorded in plan 01-05.
 
 3. **SUS verdicts versus "no mid-plan human-verify".**
    - Recommendation: no checkpoint; pin exact versions and keep the audit table in the plan (see the Package Legitimacy Audit).
+   - **RESOLVED:** no checkpoint, exact versions pinned in plan 01-04.
 
 4. **`/api/themes` returns an absolute folder path to anyone.** Recommend `requireAuth` or a relative label, Tier 2, one test.
+   - **RESOLVED:** `requireAuth` on the route, plan 01-02.
 
 5. **Exe icon and Windows version resource.** Cheap (the spec can generate a version file from `__version__`) and SignPath later asks for product name and version metadata; not required by any Phase 1 criterion. Recommend a last, optional task.
+   - **RESOLVED:** left out of this phase.
 
 6. **Python 3.14 in the run scripts.** All starts worked on 3.14.4. Decide whether CI should add a 3.14 test leg; not a Phase 1 task.
+   - **RESOLVED:** not a Phase 1 task. Decide with the CI files in Phase 8.
 
 ## Environment Availability
 

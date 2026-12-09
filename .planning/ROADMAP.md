@@ -33,7 +33,21 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. A request that carries forwarded headers, a null Origin, or a Host header outside 127.0.0.1, localhost and ::1, is asked for the token even with "Trust this PC" on, while a plain local dashboard or Streamer.bot request still works; a regression test covers both
   4. From a fresh clone with no `.venv`, `run.bat` and `run.ps1` start the app in Windows PowerShell 5.1 and in PowerShell 7, with the result recorded per shell (a shell that is not installed is recorded as not checked)
   5. A streamer can unzip the Windows zip and start Plinkathon with Python removed from PATH; the zip holds the license, a SOURCE.txt naming the exact tag URL and commit, and third-party notices (Python runtime, native libraries, fonts); a smoke script builds the zip, starts the exe on a scratch data folder and fetches `/api/health`, `/overlay` and `/static/overlay.js` (checked on this PC; a clean machine with Smart App Control is not claimed)
-**Plans**: TBD
+**Plans:** 5 plans
+
+Plans:
+**Wave 1**
+- [ ] 01-01-PLAN.md: Only a strict local request skips the token (wave 1)
+- [ ] 01-02-PLAN.md: The schema hint defines secrets, export and import without header values (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 01-03-PLAN.md: One data folder rule, and a failed start that says why (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 01-04-PLAN.md: Windows zip with license, source and notices, and its smoke test (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 01-05-PLAN.md: Run scripts checked per shell, docs and the full check of the phase (wave 4)
 
 ### Phase 2: Real-world verification
 **Goal**: The overlay, the obs-websocket client and the Streamer.bot hand-offs work against the real products on Windows, with product versions recorded and the findings fixed
@@ -131,7 +145,7 @@ Phase 2 needs the owner to have installed OBS and Streamer.bot, and no later pha
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundations and Windows download | 0/0 | Not started | - |
+| 1. Foundations and Windows download | 0/5 | Not started | - |
 | 2. Real-world verification | 0/0 | Not started | - |
 | 3. Slot effects and sound packs | 0/0 | Not started | - |
 | 4. Bigger moments | 0/0 | Not started | - |
