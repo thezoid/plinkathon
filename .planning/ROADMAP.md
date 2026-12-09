@@ -72,7 +72,7 @@ Plans:
   3. A missing, corrupt, oversized or oddly named file (for example `NUL.wav`) leaves the board playing the synthesized sound with no error on stream, and a 0.2.0 `settings.json` still loads unchanged
   4. In the slot table, an expandable row per slot lets the streamer pick a landing sound, set confetti to auto, on or off, and pick a floating number color; the next ball landing in that slot uses them, and a flood of instant results does not stack sounds
   5. The frozen exe serves a sound from its data folder and the overlay makes no third-party requests; playback inside real OBS is recorded by Phase 2 if it has run, otherwise this phase is checked in headless Chromium and the frozen exe only, and says so
-**Plans:** 5/7 plans executed
+**Plans:** 6/7 plans executed
 
 Plans:
 **Wave 1**
@@ -89,7 +89,7 @@ Plans:
 - [x] 03-05-PLAN.md: Look tab sound fields with file list, status line and Play sound (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 03-06-PLAN.md: Slot table detail row for per-slot effects (wave 5)
+- [x] 03-06-PLAN.md: Slot table detail row for per-slot effects (wave 5)
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 03-07-PLAN.md: Frozen exe serves sounds, docs, and the phase gate (wave 6)
@@ -167,7 +167,7 @@ Phase 2 needs the owner to have installed OBS and Streamer.bot, and no later pha
 |-------|----------------|--------|-----------|
 | 1. Foundations and Windows download | 5/5 | In Progress | - |
 | 2. Real-world verification | 0/0 | Not started | - |
-| 3. Slot effects and sound packs | 5/7 | In Progress | - |
+| 3. Slot effects and sound packs | 6/7 | In Progress | - |
 | 4. Bigger moments | 0/0 | Not started | - |
 | 5. Timer presets | 0/0 | Not started | - |
 | 6. Native Twitch intake | 0/0 | Not started | - |

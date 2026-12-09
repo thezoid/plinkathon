@@ -4,15 +4,15 @@ milestone: v1.0
 current_phase: 01
 current_phase_name: Foundations and Windows download
 status: verifying
-stopped_at: Completed 03-05-PLAN.md
-last_updated: "2026-12-09T08:06:00.878Z"
+stopped_at: Completed 03-06-PLAN.md
+last_updated: "2026-12-09T08:16:12.105Z"
 last_activity: "2026-12-08: Phase 01 execution started"
-state_head: b22c1c986afd5220da69c6f6a4da82f19da70ed6
+state_head: 6fc62fe62fdd843fb1e746d9a788035504e2e94b
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 12
-  completed_plans: 10
+  completed_plans: 11
 last_activity_desc: Phase 01 execution started
 ---
 
@@ -66,6 +66,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 03 P03 | 30min | 2 tasks | 6 files |
 | Phase 03 P04 | 12min | 2 tasks | 4 files |
 | Phase 03 P05 | 20min | 2 tasks | 5 files |
+| Phase 03 P06 | 40min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -91,6 +92,7 @@ Recent decisions affecting current work:
 - [Phase 03]: Overlay sound goes through one playKind: master volume times per-sound volume, a zero level returns before any audio node, a full file voice cap stays quiet
 - [Phase 03]: A slot's own landing sound wins over the jackpot sound on that slot and plays at the landing volume
 - [Phase 03]: Sound status lines take their limits from the listing and show the cut-off note after every status
+- [Phase 03]: 03-06: open slot effects rows are tracked by index in the slot editor closure and reset on save, discard and import
 
 ### Pending Todos
 
@@ -131,6 +133,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T08:06:00.573Z
-Stopped at: Completed 03-05-PLAN.md
+Last session: 2026-12-09T08:16:11.760Z
+Stopped at: Completed 03-06-PLAN.md
 Resume file: None
