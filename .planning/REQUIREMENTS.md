@@ -45,7 +45,7 @@
 - [x] **MOM-01**: Streamer can set a size threshold above which events use a different entrance, pause and incoming banner
 - [ ] **MOM-02**: Streamer can turn on ghost balls that roll while the widget is shown and idle, with no effect on results, outputs or hiding
 - [ ] **MOM-03**: Streamer can turn on a short jackpot zoom toward the winning slot that respects reduced motion
-- [ ] **MOM-04**: Streamer can paste custom entrance or exit keyframes, preview them, and gets a clear message when they are invalid
+- [x] **MOM-04**: Streamer can paste custom entrance or exit keyframes, preview them, and gets a clear message when they are invalid
 
 ### Timer presets
 
@@ -117,7 +117,7 @@ Each v1 requirement maps to exactly one phase.
 | MOM-01 | Phase 4 | Complete |
 | MOM-02 | Phase 4 | Pending |
 | MOM-03 | Phase 4 | Pending |
-| MOM-04 | Phase 4 | Pending |
+| MOM-04 | Phase 4 | Complete |
 | TMR-01 | Phase 5 | Pending |
 | TMR-02 | Phase 5 | Pending |
 | TMR-03 | Phase 5 | Pending |

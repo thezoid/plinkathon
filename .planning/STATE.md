@@ -4,15 +4,15 @@ milestone: v1.0
 current_phase: 01
 current_phase_name: Foundations and Windows download
 status: verifying
-stopped_at: Completed 04-02-PLAN.md
-last_updated: "2026-12-09T11:09:54.196Z"
+stopped_at: Completed 04-03-PLAN.md
+last_updated: "2026-12-09T11:26:51.248Z"
 last_activity: "2026-12-08: Phase 01 execution started"
-state_head: 04c8df8b6b4289a0002c2a863f78fea5c98cc646
+state_head: fef3fc381ee31219df999fd45a0f5ba60da750f9
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 19
-  completed_plans: 14
+  completed_plans: 15
 last_activity_desc: Phase 01 execution started
 ---
 
@@ -70,6 +70,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 03 P07 | 40min | 3 tasks | 6 files |
 | Phase 04 P01 | 35min | 3 tasks | 8 files |
 | Phase 04 P02 | 30min | 3 tasks | 7 files |
+| Phase 04 P03 | 45min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -98,6 +99,7 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-06: open slot effects rows are tracked by index in the slot editor closure and reset on save, discard and import
 - [Phase 03]: Decision 17: /sounds/{name} served without the token, provisional, narrower fallback is serving only referenced names
 - [Phase 04]: 04-02: moment message nests its fields under drop; custom events never count as big; unitCount carries the whole batch to the banner
+- [Phase 04]: Custom keyframes are built once per play and every failure path ends in settle, with one warning
 
 ### Pending Todos
 
@@ -139,6 +141,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T11:09:53.331Z
-Stopped at: Completed 04-02-PLAN.md
+Last session: 2026-12-09T11:26:50.655Z
+Stopped at: Completed 04-03-PLAN.md
 Resume file: None
