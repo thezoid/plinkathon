@@ -65,14 +65,16 @@ filterSpecs = {
 clipSpecs = {"inset": Spec(1, 4, edgeCaps, False), "circle": Spec(1, 3, edgeCaps, False)}
 specTables = {"transform": transformSpecs, "filter": filterSpecs, "clipPath": clipSpecs}
 
-# CSS reads ASCII digits and ASCII spaces only, but \d and \s match more in Python, so these patterns and strips stay ASCII.
+# CSS reads ASCII digits and ASCII spaces only, but \d matches more and \s adds the vertical tab in Python,
+# so every pattern and strip uses ASCII digits and this one whitespace set (no \s anywhere).
 asciiSpace = " \t\r\n\f"
-spacePattern = r"[ \t\r\n\f]+"
+ws = r"[ \t\r\n\f]"
+spacePattern = ws + "+"
 numberToken = re.compile(r"^(-?(?:\d+(?:\.\d+)?|\.\d+))(px|%|deg|rad|turn)?$", re.ASCII)
-callPattern = re.compile(r"\s*([A-Za-z][A-Za-z0-9-]*)\(([^()]*)\)", re.ASCII)
+callPattern = re.compile(rf"{ws}*([A-Za-z][A-Za-z0-9-]*)\(([^()]*)\)", re.ASCII)
 numberText = r"(-?(?:\d+(?:\.\d+)?|\.\d+))"
-cubicPattern = re.compile(rf"^cubic-bezier\(\s*{numberText}\s*,\s*{numberText}\s*,\s*{numberText}\s*,\s*{numberText}\s*\)$", re.ASCII)
-stepsPattern = re.compile(r"^steps\(\s*(\d+)\s*(?:,\s*(?:start|end)\s*)?\)$", re.ASCII)
+cubicPattern = re.compile(rf"^cubic-bezier\({ws}*{numberText}{ws}*,{ws}*{numberText}{ws}*,{ws}*{numberText}{ws}*,{ws}*{numberText}{ws}*\)$", re.ASCII)
+stepsPattern = re.compile(rf"^steps\({ws}*(\d+){ws}*(?:,{ws}*(?:start|end){ws}*)?\)$", re.ASCII)
 
 
 class RefusedConstant(ValueError):

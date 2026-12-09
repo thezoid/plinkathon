@@ -221,7 +221,7 @@ def testTooManyFunctionsInOneValueAreRefused():
     assert oneValue("transform", " ".join(["rotate(1deg)"] * 8)) is None
 
 
-@pytest.mark.parametrize("key, value", [("transform", "translateX(10)"), ("transform", "translateX(1e3px)"), ("transform", "rotate(10px)"), ("transform", "scale(2px)"), ("filter", "blur(-3px)"), ("transform", "scale(1"), ("transform", 5), ("transform", ""), ("transform", "translateX(\u0663px)"), ("transform", "translateX(\u00a03px)"), ("transform", "translateX(3px)\u00a0"), ("clipPath", "inset(1px\u00a02px)")])
+@pytest.mark.parametrize("key, value", [("transform", "translateX(10)"), ("transform", "translateX(1e3px)"), ("transform", "rotate(10px)"), ("transform", "scale(2px)"), ("filter", "blur(-3px)"), ("transform", "scale(1"), ("transform", 5), ("transform", ""), ("transform", "translateX(\u0663px)"), ("transform", "translateX(\u00a03px)"), ("transform", "translateX(3px)\u00a0"), ("clipPath", "inset(1px\u00a02px)"), ("transform", "translateX(1px)\u000btranslateY(2px)"), ("transform", "translateX(\u000b3px)")])
 def testBadNumbersAndUnitsAreRefused(key, value):
     message = oneValue(key, value)
     assert message.startswith("Entrance keyframes, frame 2: ") and message.endswith(f"in {key} needs a number with px, %, deg, rad or turn.")
@@ -254,7 +254,7 @@ def testOffsetsStayInRangeAndInOrder():
     assert problem(frames({"offset": 0}, {"offset": 0.5}, {"offset": 0.5}, {}), "enter") is None
 
 
-@pytest.mark.parametrize("value", ["wobbly", "cubic-bezier(1.5, 0, 0, 1)", "steps(0)", "steps(1, jump-none)", "linear(0, 1)", 4, "steps(\u0663)", "cubic-bezier(\u0660.2, 0, 0, 1)", "\u00a0smooth", "\x1csmooth"])
+@pytest.mark.parametrize("value", ["wobbly", "cubic-bezier(1.5, 0, 0, 1)", "steps(0)", "steps(1, jump-none)", "linear(0, 1)", 4, "steps(\u0663)", "cubic-bezier(\u0660.2, 0, 0, 1)", "\u00a0smooth", "\x1csmooth", "cubic-bezier(0, 0, 1,\u000b1)", "steps(\u000b3)", "steps(3,\u000bend)"])
 def testBadEasingsAreRefused(value):
     expected = "Entrance keyframes, frame 2: easing must be smooth, snappy, bounce, gentle, linear, cubic-bezier(...) or steps(...)."
     assert oneValue("easing", value) == expected
