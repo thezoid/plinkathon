@@ -27,7 +27,7 @@ Drop a `.css` file in `data/themes/` and pick it under **Look > Theme file**. It
 .feedItem { border: 1px solid #35F0FF; }
 ```
 
-Stable class names: `.stage .widget .boardBlock .boardView .banner .incoming .feed .feedItem .feedChip .feedText .feedUser .feedResult .jackpot`. `.incoming` is the big moment banner and `.boardView` is the box that clips the jackpot zoom around the canvas. See `plinkathon/themes/neon.css` and `daylight.css`.
+Stable class names: `.stage .widget .boardBlock .boardView .banner .incoming .feed .feedItem .feedChip .feedText .feedUser .feedResult .jackpot`. `.incoming` is the big moment banner and `.boardView` is the box that clips the jackpot zoom around the canvas. It also clips anything painted outside the canvas, such as a `drop-shadow` filter on the canvas, so put a glow on `.boardView` instead. See `plinkathon/themes/neon.css` and `daylight.css`.
 
 ## Custom keyframes
 
