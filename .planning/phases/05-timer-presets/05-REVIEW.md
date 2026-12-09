@@ -2,7 +2,7 @@
 phase: 05-timer-presets
 reviewed: 2026-12-09T00:00:00Z
 depth: standard
-iteration: 2
+iteration: 3
 files_reviewed: 20
 files_reviewed_list:
   - plinkathon/presets.py
@@ -28,68 +28,58 @@ files_reviewed_list:
 findings:
   critical: 0
   warning: 2
-  info: 2
-  total: 4
+  info: 1
+  total: 3
   necessity: 0
 status: issues_found
 ---
 
-# Phase 5: Code Review Report (iteration 2)
+# Phase 5: Code Review Report (iteration 3)
 
 **Reviewed:** 2026-12-09
 **Depth:** standard
-**Files Reviewed:** 18 source files plus the resend check scripts and docs
+**Files Reviewed:** 20 (source, tests, check scripts and docs changed since the merge base with gsd/phase-04-bigger-moments, outside .planning)
 **Status:** issues_found
 
 ## Summary
 
-Scope was the files changed since the merge base with gsd/phase-04-bigger-moments, outside .planning, re-read after the iteration 1 fixes (commits b1a59fb, b2a9b9f, 9b78e8a, 1893378). The four iteration 1 findings are fixed as described: reset and dropped connections no longer retry for an output that is not Safe to resend, a skipped record no longer touches target health, the `mayHaveApplied` flag narrows the resend warning, and the preset fallback is complete. The suite passes (409 passed, 2 skipped). No Critical issues, no necessity findings.
+Re-read after the iteration 2 fixes (71eb90a, 7265fa4, 872aae5, e859622). All four iteration 2 findings are fixed as described. The sticky `mayHaveApplied` flag now survives a refused resend, `attempt` turns unbuildable and locally refused requests into records, and the Retries text matches the README. Verified: `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider` gives 417 passed, 2 skipped; `tests/checkResend.py` and `tests/checkPresets.py` pass in headless Chromium. No em dashes, no personal paths and no AI attribution in the changed files, and every new source file carries the SPDX line. No Critical issues, no necessity findings.
 
-The two remaining warnings are both about the safe-delivery rule, the phase's headline feature. The new `mayHaveApplied` flag is not carried across a resend, so a second failed try can erase the warning the first one earned. Separately, `OutputDispatcher.deliver` still raises for a malformed URL or a non-ASCII header value, which the two presets that ask the streamer to paste a value into the URL or a header make easier to hit.
+Two warnings remain. One is a live path where `deliver` still raises (the iteration 2 fix closed the error classes it measured, but the request is built outside the `try`), measured end to end. The other is a decision record whose "narrower option" now describes a change that would break "outputs never raise". One Info item covers stale handoff numbers.
 
 ## Warnings
 
-### WR-01: A resend that fails before sending erases the "may have applied" flag from the earlier try
+### WR-01: A viewer name with a lone surrogate kills the dispatch task, so `deliver` still raises and the result shows "sending" forever
 
-**File:** `plinkathon/engine.py:350-352` (with `plinkathon/outputs.py:84-86` and `plinkathon/static/resend.js:17-19`)
-**Issue:** `Engine.sendTo` replaces `entry["deliveries"][target.name]` with the new record. `mayHaveApplied` is sticky only across the tries inside one `deliver` call. Trace: a Subathon Manager result times out waiting for an answer (`mayHaveApplied: True`, not retried). The streamer sees the warning, confirms the resend, and the timer is now down, so the resend gets a refused connection (`mayHaveApplied: False`). The record now says the timer cannot have acted. The next "Resend failed" click shows no warning and sends the same result a third time. The first try may already have added the time, so the time can still be added twice, which is the exact outcome the dialog exists to prevent. `loadLog` restores whatever the latest line says, so a restart does not bring the warning back.
-**Fix:** Carry the flag forward when a previous failed record for the same target says it may have applied. In `Engine.sendTo`:
+**File:** `plinkathon/outputs.py:75` (`buildRequest` call outside the `try`), reached from `plinkathon/engine.py:351`; root cause at `plinkathon/events.py:124`
+**Issue:** CLAUDE.md invariant 6 and the `deliver` docstring say outputs never raise. `deliver` calls `buildRequest(target, values, secret)` before any `try`, and `attempt`'s new `except (httpx.InvalidURL, ValueError)` only covers `client.request`. A text that cannot be encoded as UTF-8 raises from `buildRequest` itself, in `quote(...)` for a URL template and in `.encode()` for a non-JSON body template. Measured two ways:
+* Directly through `OutputDispatcher.deliver` on a `MockTransport` with `user = "a\ud800b"`: the "Simple GET link" preset shape (`...?u={user}`) and a `text/plain` body (`u={user}`) both raise `UnicodeEncodeError`. A JSON body is safe because `json.dumps` escapes the surrogate.
+* Through the app: `POST /api/events` with the raw JSON body `{"type":"sub","user":"a\ud800b"}` returns 200 `accepted` (`events.py` only strips the name). The next tick logs "Task exception was never retrieved" for `Engine.sendTo`, no delivery record, health entry or log line is written, and `GET /api/results` then returns a 500 because Starlette cannot encode the entry.
+Reaching it needs the API token (or an intake path that passes a name through), so it is not a remote attack, but a single bad name also breaks the dashboard's results list until the entry ages out. The behavior predates the phase; it is reported here because this phase's two fix iterations were specifically about making `deliver` total, and the preset flow makes URL templates with `{user}` common.
+**Fix:** Two small changes, either is worthwhile and the first is the safer one.
+1. In `deliver`, build the request inside the guard:
 ```python
-previous = entry["deliveries"].get(target.name)
-record = await self.outputs.deliver(...)
-if previous and not previous.get("ok") and previous.get("mayHaveApplied") is not False and not record["ok"]:
-    record["mayHaveApplied"] = True   # an earlier try may have been applied and this one does not change that
+try:
+    request = buildRequest(target, values, secret)
+except ValueError as err:  # UnicodeError is a ValueError
+    return {"ok": False, "status": None, "error": f"the request could not be built: {err}. Check the URL, Headers and Body.", "attempts": 0, "ms": 0, "mayHaveApplied": False}
 ```
-Treat a missing flag on the old record like the dashboard does (maybe). A success clears everything, so only failed-after-failed needs the rule. Add an Engine test: 500, then resend against a closed port, then assert `resendTargets` style state still carries `mayHaveApplied` true (or assert the record from `/api/results`).
+2. At intake, drop what cannot be encoded: `event.user.encode("utf-8", "replace").decode("utf-8")` (or `errors="ignore"`) in `events.py:124`, so the name is clean for the log, `/api/results`, `/ws` and OBS as well.
+Add a test next to `testARequestThatCannotBeBuiltIsARecordNotAnException` with a surrogate in `user` for a GET URL and a text body.
 
-### WR-02: `deliver` raises for a bad URL or a non-ASCII header value, breaking "outputs never raise"
+### WR-02: Decision 20's "narrower option" for the timeout rule would now remove the catch-all and let `attempt` raise
 
-**File:** `plinkathon/outputs.py:86-110` (`attempt`), reached from `plinkathon/engine.py:350` and `plinkathon/engine.py:386`
-**Issue:** CLAUDE.md invariant 6 and the `deliver` docstring say `deliver` never raises. `attempt` only catches `httpx.HTTPError`. Two input classes raise something else, and both were measured through `OutputDispatcher.deliver` on a `MockTransport`:
-* A URL that passes the `http://` prefix check but does not parse: `http://` raises `ValueError: unknown url type: '/'`, and `http://[::1/x` raises `httpx.InvalidURL`.
-* A header value with a non-ASCII character, such as a smart quote or an accented letter inside a pasted key (`Authorization: Bearer k<e acute>y`), raises `UnicodeEncodeError`.
-
-The Mix It Up and Stagetimer presets both tell the streamer to paste a value into the URL or the Headers box, so a copy from a web page that carries a stray character is the expected way to hit this. The effect: a dispatch task dies with no delivery record, no health update and no log line, so the result list shows "sending" forever and Python prints "Task exception was never retrieved". `POST /api/outputs/test` returns a 500 instead of a readable error. The behaviour predates this phase, but this phase rewrote `attempt` and the preset flow made the inputs more likely.
-**Fix:** Catch the build errors in `attempt` and report them as a failure that nothing was sent for:
-```python
-except (httpx.InvalidURL, ValueError, UnicodeError) as err:
-    return {"ok": False, "error": f"the request could not be built: {err}. Check the URL and Headers.", "final": True, "maybeApplied": False}
-```
-Place it before the `httpx.HTTPError` clause. Add tests next to the timeout cases for `http://[::1/x` and a header with a non-ASCII value, asserting a record with `ok: False` and `mayHaveApplied: False` comes back.
+**File:** `docs/decisions.md` (decision 20, owner question 3)
+**Issue:** The record says the narrower option is "to drop the `httpx.TimeoutException` and `httpx.HTTPError` clauses in `OutputDispatcher.attempt` and give the three timer presets `retries: 0`". After the iteration 1 and 2 fixes, `except httpx.HTTPError` (`outputs.py:116`) is the only clause that catches `ReadError`, `WriteError`, `RemoteProtocolError`, `DecodingError` and `ReadTimeout`/`WriteTimeout` (the `TimeoutException` clause sits above it and the ConnectTimeout/PoolTimeout/ConnectError clauses only cover the never-connected cases). Deleting both clauses as written leaves those errors uncaught, so `deliver` raises again and a dispatch task dies, which is the defect WR-02 of iteration 2 fixed. The owner is told this is a one-step reversal, so the instruction is a trap.
+**Fix:** Reword option 3 so the catch-all stays: "make the `httpx.TimeoutException` and `httpx.HTTPError` clauses in `OutputDispatcher.attempt` return `final: False` (keep `maybeApplied: True`), and give the three timer presets `retries: 0`". Optionally add `resendSafe` into the `final` expression only, as the handoff already suggests for `retryable`.
 
 ## Info
 
-### IN-01: Failures raised before any byte is sent are classed as "may have applied"
+### IN-01: Handoff status rows are pinned to a commit before the review fixes and one line still describes the old retry rule
 
-**File:** `plinkathon/outputs.py:94-96`
-**Issue:** The last `except httpx.HTTPError` clause treats every remaining transport error as sent. `httpx.LocalProtocolError` (h11 refuses a header value with a control character) and `httpx.UnsupportedProtocol` are raised locally before anything leaves the PC. For an output that is not Safe to resend they get final, `mayHaveApplied: True`, and the text "Not retried, because the first try may have added the time", which is wrong and sends the streamer to check a timer that was never contacted. It also shows the resend warning for a request that cannot have been applied.
-**Fix:** Add `httpx.LocalProtocolError` and `httpx.UnsupportedProtocol` to the never-sent clause with `ConnectError`, and give them their own text (see WR-02). Low urgency because a control character in a header is rare.
-
-### IN-02: The Retries field description does not mention dropped connections
-
-**File:** `plinkathon/config.py:523-528`
-**Issue:** The description says "Tries again after a refused connection or a server error. After no answer in time, it tries again only when Safe to resend is on". README, architecture and decision 20 were updated in iteration 1 to say a reset or dropped connection is also not retried, but the text the dashboard shows next to the field was not. The dashboard is where a streamer decides to turn Safe to resend on.
-**Fix:** "After no answer in time, or a dropped or reset connection, it tries again only when Safe to resend is on, since the first try may have added the time." Update any test or check script that pins the old sentence.
+**File:** `docs/handoff.md:13` and `docs/handoff.md:40-42`
+**Issue:** Line 13 says `resendSafe` means "without it nothing retries after a read or write timeout". Since b1a59fb a reset or dropped connection is not retried either, and the README, architecture notes, decision 20 and the Retries field text all say so. The Verified rows name commit `50d27b8` with 395 passed and `checkResend.py` at 22 ok, while the tree now runs 417 passed and `checkResend.py` has more checks. The frozen exe smoke test (54 checks) was last run before `outputs.py`, `engine.py`, `resend.js` and `config.py` changed, and the row does not say so. CLAUDE.md "Done means" asks for the handoff status to be refreshed.
+**Fix:** Change line 13 to "without it nothing retries after a timeout waiting for an answer, a reset or a dropped connection". Add a sentence to the three Phase 5 rows saying the review fixes landed after `50d27b8` and give the current counts (417 passed and 2 skipped; the `checkResend.py` and `checkPresets.py` runs at the final commit), or rerun `packaging\smokeTest.ps1 -Build` at the final commit and update the commit named in the exe row.
 
 _Reviewed: 2026-12-09_
 _Reviewer: gsd-code-reviewer_
