@@ -64,6 +64,7 @@ const state = {
   presence: "hidden",
   animateUntil: 0,
   dirty: true,
+  framePending: false, // a frame is already waiting, so there is never a second one
   replayTimers: [], // the preview's replay timers, so a second replay cancels the first
   replayFrame: 0,
 };
@@ -105,7 +106,10 @@ function escapeHtml(text) {
 const anim = () => state.config.animation;
 const motionOk = () => !anim().reduceMotion;
 const easeOutBack = (t) => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
-const keepAnimating = (ms) => { state.animateUntil = Math.max(state.animateUntil, performance.now() + ms); };
+const keepAnimating = (ms) => {
+  state.animateUntil = Math.max(state.animateUntil, performance.now() + ms);
+  requestDraw();
+};
 
 // config and theming
 
@@ -128,7 +132,7 @@ function readPalette() {
     displayFont: v("--displayFont"), bodyFont: v("--bodyFont"),
     nameTagBg: v("--nameTagBackground"), nameTagText: v("--nameTagText"), shadow: v("--shadow"),
   };
-  state.dirty = true;
+  redraw();
   loadFonts();
 }
 
@@ -182,7 +186,7 @@ function layoutBoard() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   state.geometry = { n, rows, width, height, slotW, rowGap, pegR, ballR, topY, bucketTop, bucketH, cx: width / 2 };
   state.balls = state.balls.filter((b) => b.rows === rows);
-  state.dirty = true;
+  redraw();
 }
 
 const pegX = (g, row, j) => g.cx + ((2 * j - row) * g.slotW) / 2;
@@ -794,7 +798,7 @@ function playPresence(entering, name = "normal") {
 // A ghost ball in the air when the widget starts to leave is removed, so none is left floating over a closing board.
 function dropGhosts() {
   state.balls = state.balls.filter((b) => !b.drop.ghost);
-  state.dirty = true;
+  redraw();
 }
 
 // A ghost ball: the server sent its path, the overlay only draws it, and only while the widget is on screen.
@@ -903,14 +907,29 @@ async function startDemo() {
   }, 1900);
 }
 
-// render loop: redraws only while something moves, so an idle widget costs almost nothing in OBS
+// render loop: it runs only while something moves and stops when nothing does, so an idle widget
+// schedules no frames and costs almost nothing in OBS. Anything that changes what the canvas shows calls
+// redraw() (a one-off change) or keepAnimating() (motion that lasts a while); both ask for a frame.
+
+function requestDraw() {
+  if (state.framePending) return;
+  state.framePending = true;
+  requestAnimationFrame(frame);
+}
+
+function redraw() {
+  state.dirty = true;
+  requestDraw();
+}
 
 function frame(now) {
-  if (state.config && state.geometry && !els.boardBlock.hidden && (state.dirty || now < state.animateUntil)) {
+  state.framePending = false; // first, so a keepAnimating called while drawing (a landing) asks for the next frame
+  if (!state.config || !state.geometry || els.boardBlock.hidden) return; // whatever fixes this calls redraw()
+  if (state.dirty || now < state.animateUntil) {
     drawBoard(now);
     state.dirty = false;
   }
-  requestAnimationFrame(frame);
+  if (now < state.animateUntil) requestDraw();
 }
 
 // Canvas text doesn't wait for web fonts, so load them up front and redraw once they arrive.
@@ -918,10 +937,10 @@ function loadFonts() {
   if (!document.fonts || !state.palette.displayFont) return;
   Promise.all([document.fonts.load(`24px ${state.palette.displayFont}`), document.fonts.load(`700 12px ${state.palette.bodyFont}`)])
     .catch(() => {})
-    .then(() => { state.dirty = true; });
+    .then(redraw);
 }
-document.fonts?.ready.then(() => { state.dirty = true; });
-window.addEventListener("resize", () => { state.dirty = true; });
-requestAnimationFrame(frame);
+document.fonts?.ready.then(redraw);
+window.addEventListener("resize", redraw);
+requestDraw();
 if (isDemo) startDemo();
 else connect();

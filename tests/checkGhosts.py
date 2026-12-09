@@ -12,7 +12,7 @@ public keys and the overlay draws a ghost ball; the ghost makes no peg tick, lan
 entry, slot pulse or floater (sound is on, so a skipped tick is a real skip); the results list and
 the stats stay empty; a real sub still ticks, lands and reaches the feed (proof the counters work);
 an attract message is ignored while the widget is leaving or the page is hidden, and a ghost in the
-air when the exit starts is removed.
+air when the exit starts is removed; and once a ghost has landed and faded, no frame callback runs.
 The screenshot of a ghost in the air goes to the folder given with --shots (a new temporary folder
 by default); the script does not judge it.
 """
@@ -79,11 +79,11 @@ def checkGhostRolls(page, port, shots):
     path = shots / "ghostInAir.png"
     page.screenshot(path=str(path))
     report("screenshot ghostInAir.png saved with the ghost still falling", path.exists() and path.stat().st_size > 0 and page.evaluate(hasGhost), str(path))
-    configure(port, True, everyMs=20000)  # one ghost only: the checks below need a quiet board
+    configure(port, True, everyMs=20000)  # one ghost only: the frame check below needs a quiet board
     messages = page.evaluate("window.__attracts")
     report("the attract message carries only the public keys", bool(messages) and set(messages[0]) == attractKeys, f"messages: {messages[:1]}")
     waitFor(page, "state.balls.length === 0", timeout=6000)
-    time.sleep(0.3)
+    time.sleep(0.2)
     got = counts(page)
     report("the ghost made no tick, landing effect, feed entry, pulse or floater", got == {"tick": 0, "landing": 0, "feed": 0, "buckets": 0, "floaters": 0}, f"counts: {got}")
 
@@ -92,6 +92,13 @@ def checkNothingCounted(port):
     results = call(port, "GET", "/api/results")
     stats = call(port, "GET", "/api/stats")
     report("the results list and stats stay empty after a ghost", results == [] and stats["drops"] == 0, f"results {results}, stats {stats}")
+
+
+def checkIdleFrames(page):
+    page.evaluate("window.__frames = 0")
+    time.sleep(2)
+    frames = page.evaluate("window.__frames")
+    report("no frame callback runs for 2 s after a ghost has landed and faded", frames == 0, f"{frames} frames ran")
 
 
 def checkRealBallControl(page, port):
@@ -134,6 +141,7 @@ def runChecks(port, shots):
         page.evaluate(hookScript)
         checkGhostRolls(page, port, shots)
         checkNothingCounted(port)
+        checkIdleFrames(page)
         checkRealBallControl(page, port)
         checkIgnoredWhenNotShown(page)
         browser.close()
