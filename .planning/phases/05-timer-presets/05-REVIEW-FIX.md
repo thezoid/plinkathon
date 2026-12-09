@@ -174,3 +174,60 @@ Ran in the main checkout (the repo's `.venv` and the browser scripts need it), o
 _Fixed: 2026-12-09_
 _Fixer: gsd-code-fixer_
 _Iteration: 3_
+
+## UI fixes
+
+Source: `05-UI-REVIEW.md`, "Top 3 Priority Fixes" and the smaller items under them. The audit found no BLOCKER; all three top fixes are WARNING. Each fix is its own commit on `gsd/phase-05-timer-presets`.
+
+**Summary:**
+- In scope: 3 top fixes, 3 smaller items
+- Fixed: 4 (the 3 top fixes and the Mix It Up link)
+- Kept as the spec words them: 2 (the `retries` and `skipZero` descriptions)
+
+### UI-1: Resend warning skipped refused connections and 4xx answers
+
+**Files modified:** `plinkathon/static/resend.js`, `tests/checkResend.py`, `README.md`, `docs/architecture.md`, `docs/decisions.md`
+**Commit:** a36e684
+**Status:** fixed: requires human verification (behaviour change in a safety warning)
+**Applied fix:** The contract was restored, not the deviation recorded. `resendTargets` now cautions every failed target with Safe to resend off, whatever the reason, as 05-UI-SPEC (Recent results, steps 1 and 2) and CONTEXT say. The dashboard no longer reads `mayHaveApplied`, so a saved or edited record cannot switch the warning off; the server still writes the flag and its sticky rule is untouched, and nothing in the dashboard consumes it now (a later cleanup could remove it, not done here to keep the fix narrow). `checkRefusedConnection` now expects the dialog, Don't resend sending nothing, and Resend result sending one request. README, the architecture note and decision 20 no longer say a refused connection resends without asking. Cost of this choice: one extra confirmation after a refused connection; the dialog text says "may already have added this time", which is cautious for that case, and the last-try line names the real error.
+
+### UI-2: Add-output toast not dismissible and covers fields for 7 s
+
+**Files modified:** `plinkathon/static/dashboard.js`, `plinkathon/static/dashboard.css`, `plinkathon/static/dashboard.html`, `tests/checkPresets.py`, `05-UI-SPEC.md`
+**Commit:** 3224210
+**Status:** fixed
+**Applied fix:** A click on any toast hides it (`hideToast`, `pointer-events: auto` and a pointer cursor only while it shows, a hover title "Click to dismiss"). The 7000 ms length stays because the spec fixes it; the review allowed either shortening or moving. `checkPresets.py` checks the click. The spec records the click. Screenshots at 1280 px before and after the click were looked at.
+
+### UI-3: Output cards read as long, gappy forms
+
+**Files modified:** `plinkathon/static/dashboard.css`, `05-UI-SPEC.md`
+**Commit:** 9d9b44b
+**Status:** fixed
+**Applied fix:** `.outputCard .fieldGrid` uses 220px minimum columns (other tabs keep 280px). The review's alternative, a shared row for the two switches, was not taken because the schema field order is fixed by the spec and a test. At 1280 px Name, On, Send when and Method now share a row and the four settings from Sign with HMAC to Retries share the next; only Safe to resend sits alone. A Subathon Manager card went from about 1104 px to about 1038 px; the rest of the height is the Body box and the variable chips, which are existing. The spec records the choice. Headers still sits alone in its row.
+
+### UI-4: Mix It Up id hint printed the address as plain text
+
+**Files modified:** `plinkathon/static/presets.js`, `tests/checkPresets.py`
+**Commit:** 03faff7
+**Status:** fixed
+**Applied fix:** Help lines now draw an `http://localhost:port/...` address as a link (`target="_blank"`, `rel="noopener"`), so it can be clicked or selected whole. Only that one pattern becomes a link; everything else stays text, and the docs link rule (https only) is unchanged. `checkPresets.py` checks the link for each preset (one for Mix It Up, none for the others).
+
+### Skipped Issues
+
+**`retries` description runs four lines at 560 px.** Kept. The second sentence explains why Safe to resend changes what retries do, and 05-UI-SPEC (open question 3) says to drop it only if the narrower retry rule is chosen. Shortening it now would make the field misleading.
+
+**`skipZero` description names Subathon Manager on a Stagetimer card.** Kept. The sentence is the spec's and a test's wording, and Subathon Manager is given as the example of a timer that turns 0 into a default amount, which is the reason to turn the switch on.
+
+### UI fixes verification
+
+Ran in the main checkout (the repo's `.venv` and the browser scripts need it), not an isolated worktree, on `gsd/phase-05-timer-presets`.
+
+* `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider`: 423 passed, 2 skipped, after each commit.
+* `python tests/checkPresets.py` (30 ok) and `python tests/checkResend.py` (25 ok) pass; every other stand-alone `tests/check*.py` script also passes (`checkExport`, `checkGhosts`, `checkIdle`, `checkMoments`, `checkMomentsDashboard`, `checkSlotEffects`, `checkSlotTable`, `checkSounds`, `checkSoundsDashboard`, `checkZoom`).
+* `packaging\smokeTest.ps1 -Build` in Windows PowerShell 5.1.26100.9818 and `pwsh -NoProfile -File packaging\smokeTest.ps1` in PowerShell 7.6.10, from a clean tree at `03faff7`: 54 ok and 0 FAIL each, ending `smoke ok: plinkathon-v0.2.0-windows.zip, commit 03faff7`.
+* Screenshots of the toast, the Subathon Manager card at 1280 and 560 px and the Mix It Up note were looked at by the agent. Scripts used scratch data folders and free ports, stopped by exact PID; the owner's copy on port 8777, its folder, the repo's data folder, the real `%LOCALAPPDATA%\Plinkathon` folder and OBS were not touched.
+
+_Fixed: 2026-12-09_
+_Fixer: gsd-code-fixer_
+_Iteration: UI fixes_
+
