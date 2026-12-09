@@ -80,6 +80,17 @@ def testEasingNamesMatchTheSettingsModel():
     assert keyframes.easingNames == get_args(config.easingNames)
 
 
+def testDashboardCheckLineSaysWhatTheServerSays():
+    """keyframefield.js keeps its own copy of the empty-field and size messages; a wording change must reach both."""
+    script = (Path(config.__file__).parent / "static" / "keyframefield.js").read_text(encoding="utf-8")
+    for message in config.emptyCustomMessages.values():
+        assert f'"{message}"' in script
+    for kind, title in keyframes.fieldTitles.items():
+        assert f'{kind}: "{title}"' in script
+        tooLarge = problem("[" + " " * (keyframes.maxBytes + 1) + "]", kind)
+        assert tooLarge.startswith(title) and f"`${{keyframeTitles[kind]}}{tooLarge[len(title):]}`" in script
+
+
 # the save path
 
 
