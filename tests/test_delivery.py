@@ -245,6 +245,26 @@ def testMayHaveAppliedSurvivesARestart(client, receiver, tmp_path):
     assert Engine(tmp_path).byId[dropId]["deliveries"]["Timer"]["mayHaveApplied"] is True
 
 
+@pytest.mark.parametrize("over", [
+    {"url": "http://[::1/x"},
+    {"url": "http://"},
+    {"headers": "Authorization: Bearer kéy"},
+])
+def testARequestThatCannotBeBuiltIsARecordNotAnException(over):
+    handler = Counter()
+    target = OutputTarget(**{"url": "http://timer.local/add", "method": "GET", "sign": False, "retries": 2, **over})
+    record = deliverThrough(handler, target)  # `http://` only fails after MockTransport answers, so calls are not asserted
+    assert (record["ok"], record["attempts"], record["mayHaveApplied"]) == (False, 1, False)
+    assert record["error"].startswith("the request could not be built: ") and record["error"].endswith("Check the URL and Headers.")
+
+
+def testTestSendWithAStrayCharacterInAHeaderAnswersWithARecord(client):
+    target = {"name": "Draft", "url": "http://timer.local/add", "method": "GET", "headers": "Authorization: Bearer kéy"}
+    response = client.post("/api/outputs/test", headers=client.authHeaders, json=target)
+    assert response.status_code == 200
+    assert (response.json()["ok"], response.json()["mayHaveApplied"]) == (False, False)
+
+
 def resendAndWait(client, previousAt):
     dropId = results(client)[0]["dropId"]
     assert client.post(f"/api/results/{dropId}/resend", headers=client.authHeaders).json() == {"resending": ["Timer"]}
