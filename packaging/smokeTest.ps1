@@ -405,6 +405,25 @@ function checkMomentFiles {
   check "the keyframe check accepts the example entrance" $isAccepted "status $($accepted.status)"
 }
 
+function checkPresetFiles {
+  param([string]$base)
+  foreach ($file in @("presets.js", "resend.js")) {
+    check "/static/$file is served" ((getStatus "$base/static/$file") -eq 200) "not 200"
+  }
+  $schema = (getText "$base/api/settings/schema") | ConvertFrom-Json
+  $presets = @($schema.'$defs'.OutputSettings.properties.targets.presets)
+  $keys = @($presets | ForEach-Object { $_.key })
+  $hasTimers = ($keys -contains "subathonManager") -and ($keys -contains "mixItUp") -and ($keys -contains "stagetimer")
+  check "the exe offers the Subathon Manager, Mix It Up and Stagetimer presets" $hasTimers "preset keys: $($keys -join ', ')"
+  $subathon = @($presets | Where-Object { $_.key -eq "subathonManager" })
+  if ($subathon.Count -ne 1) { check "the exe offers the Subathon Manager preset with its check record" $false "found $($subathon.Count)"; return }
+  $body = [string]$subathon[0].target.bodyTemplate
+  check "the Subathon Manager preset sends a result id of its own" ($body.Contains("{dropGuid}")) "body: $body"
+  $record = $subathon[0].check
+  $isChecked = $null -ne $record -and $record.version -eq "v2.0.5" -and $record.how -eq "documentation and source"
+  check "the Subathon Manager preset carries its check record (v2.0.5, documentation and source)" $isChecked "check: $($record | ConvertTo-Json -Compress)"
+}
+
 function checkTokenRule {
   param([string]$base)
   $plain = getStatus "$base/api/settings"
@@ -438,6 +457,7 @@ function checkFirstStart {
     checkPages "http://127.0.0.1:$port" $version $exeFolder $dataFolder
     checkSoundFiles "http://127.0.0.1:$port" $dataFolder
     checkMomentFiles "http://127.0.0.1:$port"
+    checkPresetFiles "http://127.0.0.1:$port"
     checkTokenRule "http://127.0.0.1:$port"
     checkSecondCopy $exeFolder $variables $dataFolder
   } finally {
