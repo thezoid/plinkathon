@@ -4,16 +4,16 @@ milestone: v1.0
 current_phase: 01
 current_phase_name: Foundations and Windows download
 status: executing
-stopped_at: Roadmap created; next step is planning Phase 1
-last_updated: "2026-12-09T02:31:48.791Z"
+stopped_at: Completed 01-01-PLAN.md
+last_updated: "2026-12-09T02:41:26.040Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 01 execution started
-state_head: 3c6a6c254c2ad196654f66569033dd8893ae4d93
+state_head: d2364a85d9bbf9c8d18d1f4a39b367a8cea062cd
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 5
-  completed_plans: 0
+  completed_plans: 1
 ---
 
 # Project State
@@ -28,8 +28,8 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 01 (Foundations and Windows download) — EXECUTING
-Plan: 1 of 5
-Status: Executing Phase 01
+Plan: 2 of 5
+Status: Ready to execute
 Last activity: 2026-12-08 — Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -52,6 +52,11 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: n/a
 
 *Updated after each plan completion*
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 01 P01 | 7min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -64,6 +69,7 @@ Recent decisions affecting current work:
 - [Roadmap]: Verification is Phase 2 but nothing depends on it; if OBS and Streamer.bot are not installed when it is reached, run Phases 3 to 7 first
 - [Roadmap]: Kick stays a Streamer.bot recipe in v1; native Kick is v2 (KICK-04)
 - [Phase 1, Tier 2]: exe data folder order is `PLINKATHON_DATA`, then a `data` folder next to the exe if it exists, then `%LOCALAPPDATA%\Plinkathon`, then the working directory for the Python install. Reverse in `paths.py`
+- [Phase 01]: [Phase 1, Tier 2]: local trust header list is forwardedHeaders in security.py plus the x-forwarded- prefix; reverse by editing it
 
 ### Pending Todos
 
@@ -97,6 +103,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-08
-Stopped at: Roadmap created; next step is planning Phase 1
+Last session: 2026-12-09T02:41:25.994Z
+Stopped at: Completed 01-01-PLAN.md
 Resume file: None
