@@ -160,12 +160,18 @@ def testFormatClock():
 
 
 def testThemeFileMustBePlainName():
-    for bad in ("../x.css", "a/b.css", "x.js"):
-        try:
+    messages = {
+        "../x.css": "use a plain file name ending in .css, like neon.css",
+        "a/b.css": "use a plain file name ending in .css, like neon.css",
+        "x.js": "use a plain file name ending in .css, like neon.css",
+        "NUL.css": "Windows reserves that name, so rename the file, like neon.css",
+        "a" * 61 + ".css": "keep the file name to 64 characters or fewer",
+    }
+    for bad, message in messages.items():
+        with pytest.raises(ValidationError) as caught:
             Settings.model_validate({"overlay": {"themeFile": bad}})
-        except Exception:
-            continue
-        raise AssertionError(f"accepted {bad}")
+        assert caught.value.errors()[0]["msg"] == message, bad
+    assert Settings.model_validate({"overlay": {"themeFile": " neon.css "}}).overlay.themeFile == "neon.css"
 
 
 # widget presence

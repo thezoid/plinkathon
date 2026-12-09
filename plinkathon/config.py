@@ -286,11 +286,8 @@ class LookSettings(BaseModel):
 
     @field_validator("themeFile")
     @classmethod
-    def plainFileName(cls, value: str) -> str:
-        value = value.strip()
-        if value and (not value.endswith(".css") or "/" in value or "\\" in value or value.startswith(".")):
-            raise ValueError("use a plain file name ending in .css, like neon.css")
-        return value
+    def plainFileName(cls, value: str, info: ValidationInfo) -> str:
+        return checkFileName(value, info, (".css",), ".css", "neon.css")
 
 
 # animation
@@ -507,7 +504,7 @@ class SettingsStore:
     def load(self) -> Settings:
         if self.path.exists():
             try:
-                return Settings.model_validate_json(self.path.read_text(encoding="utf-8"))
+                return Settings.model_validate_json(self.path.read_text(encoding="utf-8"), context={"fromDisk": True})
             except Exception as err:  # bad hand edit: keep a copy, start fresh
                 backup = self.path.with_suffix(".broken.json")
                 os.replace(self.path, backup)

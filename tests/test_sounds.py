@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Hostile names and files, serving and listing for data/sounds."""
 
+import json
 import shutil
 import wave
 from pathlib import Path
@@ -276,3 +277,90 @@ def testSlotLandSoundIsRefusedWithPathToTheField(client):
     detail = response.json()["detail"][0]
     assert detail["loc"][:4] == ["board", "slots", 0, "landSound"]
     assert detail["msg"] == "use a plain file name ending in .wav or .ogg, like tick.wav"
+
+
+# loading settings.json from disk
+
+fixturesDir = Path(__file__).parent / "fixtures"
+
+
+def writeSettings(folder, patchFn):
+    document = json.loads((fixturesDir / "settings-0.2.0.json").read_text(encoding="utf-8"))
+    patchFn(document)
+    (folder / "settings.json").write_text(json.dumps(document), encoding="utf-8")
+    return document
+
+
+def hurtSettings(document):
+    document["overlay"]["tickSound"] = "NUL.wav"
+    document["overlay"]["themeFile"] = "NUL.css"
+    document["board"]["slots"][0]["landSound"] = "../x.wav"
+    document["board"]["slots"][1]["floaterColor"] = "url(x)"
+
+
+def testBadValuesOnDiskAreClearedAndNothingElseIsLost(tmp_path, capsys):
+    original = writeSettings(tmp_path, hurtSettings)
+    settings = Engine(tmp_path).settings
+    assert settings.overlay.tickSound == "" and settings.overlay.themeFile == ""
+    assert settings.board.slots[0].landSound == "" and settings.board.slots[1].floaterColor == ""
+    assert settings.access.apiToken == original["access"]["apiToken"]
+    assert settings.overlay.soundVolume == 25 and settings.board.slots[2].label == "10x"
+    assert not (tmp_path / "settings.broken.json").exists()
+    printed = capsys.readouterr().out
+    for field in ("tickSound", "themeFile", "landSound", "floaterColor"):
+        assert printed.count(f"settings.json: {field} ") == 1, field
+
+
+def testSameBadValuesAreRefusedOnSave(client):
+    assert putOverlay(client, {"tickSound": "NUL.wav"}).status_code == 422
+    assert putOverlay(client, {"themeFile": "NUL.css"}).status_code == 422
+    assert putSlots(client, {"landSound": "../x.wav"}).status_code == 422
+    assert putSlots(client, {"floaterColor": "url(x)"}).status_code == 422
+
+
+def sameWhereWritten(old, new, where=""):
+    if isinstance(old, dict):
+        for key, value in old.items():
+            assert key in new, f"{where}/{key} is missing"
+            sameWhereWritten(value, new[key], f"{where}/{key}")
+    elif isinstance(old, list):
+        assert len(old) == len(new), where
+        for index, value in enumerate(old):
+            sameWhereWritten(value, new[index], f"{where}/{index}")
+    else:
+        assert old == new, f"{where}: {old!r} became {new!r}"
+
+
+def testSettingsFrom020LoadUnchanged(tmp_path):
+    target = tmp_path / "settings.json"
+    shutil.copyfile(fixturesDir / "settings-0.2.0.json", target)
+    before = target.read_bytes()
+    fixture = json.loads(before)
+    settings = Engine(tmp_path).settings
+    assert not (tmp_path / "settings.broken.json").exists()
+    sameWhereWritten(fixture, settings.model_dump())
+    assert settings.access.apiToken == "fake-api-token-020"
+    look = settings.overlay
+    assert (look.tickSound, look.landSound, look.jackpotSound) == ("", "", "")
+    assert (look.tickVolume, look.landVolume, look.jackpotVolume) == (100, 100, 100)
+    assert all((s.landSound, s.confetti, s.floaterColor) == ("", "auto", "") for s in settings.board.slots)
+    assert target.read_bytes() == before
+
+
+@pytest.mark.parametrize("name", ["NUL.css", "con.css"])
+def testReservedThemeNamesAreRefused(client, name):
+    response = putOverlay(client, {"themeFile": name})
+    assert response.status_code == 422
+    assert messageOf(response) == "Windows reserves that name, so rename the file, like neon.css"
+
+
+@pytest.mark.parametrize("name", ["../x.css", "a/b.css", "x.js"])
+def testNonPlainThemeNamesAreRefused(client, name):
+    response = putOverlay(client, {"themeFile": name})
+    assert response.status_code == 422
+    assert messageOf(response) == "use a plain file name ending in .css, like neon.css"
+
+
+@pytest.mark.parametrize("name", ["neon.css", "Neon.CSS"])
+def testPlainThemeNamesAreAccepted(client, name):
+    assert putOverlay(client, {"themeFile": name}).status_code == 200

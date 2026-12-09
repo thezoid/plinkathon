@@ -11,3 +11,5 @@ ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=660:duration=
 ```
 
 `beep.ogg` is Ogg Vorbis and `beepOpus.ogg` is Ogg Opus. `tests/test_sounds.py` copies them into a scratch sounds folder.
+
+`settings-0.2.0.json` is a settings file written by the 0.2.0 model (commit `70cdadb`). It was made by running the 0.2.0 `Settings` class from `git archive 70cdadb plinkathon`, with a few non-default values so a round trip means something, and dumping `model_dump()` as JSON. Every secret in it (`apiToken`, `signingSecret`, the OBS password and the output header value) is fake and starts with `fake-`. `tests/test_sounds.py` copies it into a scratch data folder and checks it loads unchanged.
