@@ -272,29 +272,137 @@ function extractZip {
   return $folders[0].FullName
 }
 
+function runVariables {
+  param([int]$port, [string]$dataFolder, [string]$localFolder)
+  $values = @{ PLINKATHON_PORT = "$port"; PLINKATHON_DATA = $null; LOCALAPPDATA = $localFolder }
+  if ($dataFolder) { $values["PLINKATHON_DATA"] = $dataFolder }
+  return $values
+}
+
+function startAndWait {
+  param([string]$exeFolder, [hashtable]$variables, [string]$label)
+  $process = startExe (Join-Path $exeFolder "plinkathon.exe") (Join-Path $script:scratch "start") $variables $label
+  if (waitForHealth ([int]$variables["PLINKATHON_PORT"]) $process) { return $process }
+  stopExe $process
+  check "exe $label start answers /api/health" $false "no answer within 30 seconds"
+  return $null
+}
+
+function fingerprint {
+  param([string]$folder)
+  if (-not (Test-Path -LiteralPath $folder)) { return "absent" }
+  $prefixLength = (Resolve-Path -LiteralPath $folder).Path.Length
+  $entries = foreach ($file in (Get-ChildItem -LiteralPath $folder -Recurse -File | Sort-Object FullName)) {
+    $hash = try { (Get-FileHash -Path $file.FullName).Hash } catch { "unreadable" }
+    "$($file.FullName.Substring($prefixLength)) $hash"
+  }
+  return "present " + ($entries -join ";")
+}
+
+function readLogs {
+  param([string]$label)
+  $logs = Join-Path $script:scratch "logs"
+  $text = ""
+  foreach ($suffix in @("out", "err")) {
+    $file = Join-Path $logs "$label.$suffix.txt"
+    if (Test-Path -LiteralPath $file) { $text += [System.IO.File]::ReadAllText($file) }
+  }
+  return $text
+}
+
+function checkPages {
+  param([string]$base, [string]$version, [string]$exeFolder, [string]$dataFolder)
+  $health = (getText "$base/api/health") | ConvertFrom-Json
+  check "health says ok and version $version" ($health.ok -eq $true -and $health.version -eq $version) "got ok=$($health.ok) version=$($health.version)"
+  check "/overlay holds the board" ((getText "$base/overlay") -match 'id="board"') "id=board missing"
+  check "/static/overlay.js holds the tuning constants" ((getText "$base/static/overlay.js") -match "const tuning") "const tuning missing"
+  check "/themes/neon.css is served" ((getStatus "$base/themes/neon.css") -eq 200) "not 200"
+  check "settings.json is in the scratch data folder" (Test-Path -LiteralPath (Join-Path $dataFolder "settings.json")) "missing"
+  $startFolder = Join-Path $script:scratch "start"
+  $isQuiet = (@(Get-ChildItem -Force -LiteralPath $startFolder).Count -eq 0) -and -not (Test-Path -LiteralPath (Join-Path $exeFolder "data"))
+  check "start folder empty and no data folder next to the exe" $isQuiet "something was written"
+}
+
+function checkTokenRule {
+  param([string]$base)
+  $plain = getStatus "$base/api/settings"
+  $behindProxy = getStatus "$base/api/settings" @{ "X-Forwarded-For" = "127.0.0.1" }
+  check "token asked behind a proxy header (200 plain, 401 with X-Forwarded-For)" ($plain -eq 200 -and $behindProxy -eq 401) "plain $plain, with header $behindProxy"
+}
+
+function checkSecondCopy {
+  param([string]$exeFolder, [hashtable]$variables, [string]$dataFolder)
+  $port = [int]$variables["PLINKATHON_PORT"]
+  $before = fingerprint $dataFolder
+  $second = startExe (Join-Path $exeFolder "plinkathon.exe") (Join-Path $script:scratch "start") $variables "second"
+  $hasExited = $second.WaitForExit(20000)
+  if (-not $hasExited) { stopExe $second }
+  $exitCode = if ($hasExited) { $second.ExitCode } else { "still running" }
+  check "second copy exits with code 1 within 20 seconds" ($hasExited -and $exitCode -eq 1) "exit code: $exitCode"
+  check "second copy output names the port" ((readLogs "second").Contains("$port")) "port $port not in its output"
+  check "second copy leaves the data folder as it was" ((fingerprint $dataFolder) -eq $before) "files in the data folder changed"
+  check "second copy leaves the first copy running" ((getStatus "http://127.0.0.1:$port/api/health") -eq 200) "first copy does not answer"
+}
+
 function checkFirstStart {
   param([string]$exeFolder, [string]$version)
   $port = getFreePort
   $dataFolder = Join-Path $script:scratch "data1"
-  $startFolder = Join-Path $script:scratch "start"
-  $variables = @{ PLINKATHON_PORT = "$port"; PLINKATHON_DATA = $dataFolder; LOCALAPPDATA = (Join-Path $script:scratch "local") }
-  $process = startExe (Join-Path $exeFolder "plinkathon.exe") $startFolder $variables "first"
+  $variables = runVariables $port $dataFolder (Join-Path $script:scratch "local")
+  $process = startAndWait $exeFolder $variables "first"
+  if ($null -eq $process) { return }
   try {
-    $isUp = waitForHealth $port $process
-    check "exe starts and answers /api/health without Python on PATH" $isUp "no answer within 30 seconds"
-    if (-not $isUp) { return }
-    $base = "http://127.0.0.1:$port"
-    $health = (getText "$base/api/health") | ConvertFrom-Json
-    check "health says ok and version $version" ($health.ok -eq $true -and $health.version -eq $version) "got ok=$($health.ok) version=$($health.version)"
-    check "/overlay holds the board" ((getText "$base/overlay") -match 'id="board"') "id=board missing"
-    check "/static/overlay.js holds the tuning constants" ((getText "$base/static/overlay.js") -match "const tuning") "const tuning missing"
-    check "/themes/neon.css is served" ((getStatus "$base/themes/neon.css") -eq 200) "not 200"
-    check "settings.json is in the scratch data folder" (Test-Path -LiteralPath (Join-Path $dataFolder "settings.json")) "missing"
-    $isQuiet = (@(Get-ChildItem -Force -LiteralPath $startFolder).Count -eq 0) -and -not (Test-Path -LiteralPath (Join-Path $exeFolder "data"))
-    check "start folder empty and no data folder next to the exe" $isQuiet "something was written"
+    check "exe starts and answers /api/health without Python on PATH" $true
+    checkPages "http://127.0.0.1:$port" $version $exeFolder $dataFolder
+    checkTokenRule "http://127.0.0.1:$port"
+    checkSecondCopy $exeFolder $variables $dataFolder
   } finally {
     stopExe $process
   }
+}
+
+function checkLocalAppDataDefault {
+  param([string]$exeFolder, [string]$localFolder)
+  $process = startAndWait $exeFolder (runVariables (getFreePort) "" $localFolder) "default"
+  if ($null -eq $process) { return }
+  stopExe $process
+  $settings = Join-Path $localFolder "Plinkathon\settings.json"
+  check "LOCALAPPDATA default: settings.json is in Plinkathon under it" (Test-Path -LiteralPath $settings) "missing"
+  $isQuiet = -not (Test-Path -LiteralPath (Join-Path $exeFolder "data")) -and -not (Test-Path -LiteralPath (Join-Path $script:scratch "start\data"))
+  check "LOCALAPPDATA default: no data folder next to the exe or in the start folder" $isQuiet "a data folder appeared"
+}
+
+function checkDataBesideExe {
+  param([string]$exeFolder, [string]$localFolder)
+  $settings = Join-Path $localFolder "Plinkathon\settings.json"
+  $stamp = (Get-Item -LiteralPath $settings).LastWriteTimeUtc.Ticks
+  $beside = Join-Path $exeFolder "data"
+  New-Item -ItemType Directory -Path $beside | Out-Null
+  $process = startAndWait $exeFolder (runVariables (getFreePort) "" $localFolder) "beside"
+  if ($null -eq $process) { return }
+  stopExe $process
+  check "data next to the exe: settings.json is in that folder" (Test-Path -LiteralPath (Join-Path $beside "settings.json")) "missing"
+  check "data next to the exe: the LOCALAPPDATA file was not touched" ((Get-Item -LiteralPath $settings).LastWriteTimeUtc.Ticks -eq $stamp) "time stamp changed"
+}
+
+function checkEnvironmentOverride {
+  param([string]$exeFolder, [string]$localFolder)
+  $beside = Join-Path $exeFolder "data"
+  $before = fingerprint $beside
+  $override = Join-Path $script:scratch "data3"
+  $process = startAndWait $exeFolder (runVariables (getFreePort) $override $localFolder) "override"
+  if ($null -eq $process) { return }
+  stopExe $process
+  check "PLINKATHON_DATA override: settings.json is in the named folder" (Test-Path -LiteralPath (Join-Path $override "settings.json")) "missing"
+  check "PLINKATHON_DATA override: the data folder next to the exe was not touched" ((fingerprint $beside) -eq $before) "files changed"
+}
+
+function checkDataFolderOrder {
+  param([string]$exeFolder)
+  $localFolder = Join-Path $script:scratch "local2"
+  checkLocalAppDataDefault $exeFolder $localFolder
+  checkDataBesideExe $exeFolder $localFolder
+  checkEnvironmentOverride $exeFolder $localFolder
 }
 
 function showOutputs {
@@ -319,6 +427,21 @@ function cleanUp {
   Write-Host "warning: could not remove the scratch folder"
 }
 
+function realFolderState {
+  # The folder a streamer would really use. Compared before and after, and its path is never printed.
+  $localAppData = [System.Environment]::GetEnvironmentVariable("LOCALAPPDATA", "Process")
+  if (-not $localAppData) { return "absent" }
+  return fingerprint (Join-Path $localAppData "Plinkathon")
+}
+
+function checkAfterwards {
+  param([string]$realBefore)
+  $left = @($script:startedIds | Where-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -eq "plinkathon" } })
+  check "no plinkathon process started by this test is still running" ($left.Count -eq 0) "still running: $($left -join ', ')"
+  check "scratch folders are removed" (-not (Test-Path -LiteralPath $script:scratch)) "scratch folder is still there"
+  check "the real Plinkathon folder under LOCALAPPDATA is unchanged ($($realBefore.Split(' ')[0]) before and after)" ((realFolderState) -eq $realBefore) "it changed"
+}
+
 function runSmoke {
   $repo = Split-Path -Parent $PSScriptRoot
   $version = readVersion $repo
@@ -326,6 +449,7 @@ function runSmoke {
   if (-not $Zip) { $Zip = Join-Path $repo "dist\plinkathon-v$version-windows.zip" }
   if (-not (Test-Path -LiteralPath $Zip)) { throw "No zip at $Zip. Run with -Build." }
   $zipPath = (Resolve-Path -LiteralPath $Zip).Path
+  $realBefore = realFolderState
   $script:scratch = Join-Path ([System.IO.Path]::GetTempPath()) ("plinkathon-smoke-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
   New-Item -ItemType Directory -Force -Path (Join-Path $script:scratch "logs"), (Join-Path $script:scratch "start") | Out-Null
   [System.IO.File]::WriteAllText((Join-Path $script:scratch "logs\empty.txt"), "")
@@ -333,10 +457,12 @@ function runSmoke {
     $exeFolder = extractZip $zipPath
     checkZipContents $zipPath $exeFolder $repo $version
     checkFirstStart $exeFolder $version
+    checkDataFolderOrder $exeFolder
   } finally {
     if ($script:failed) { showOutputs }
     cleanUp
   }
+  checkAfterwards $realBefore
   if ($script:failed) { exit 1 }
   Write-Host "smoke ok: $(Split-Path $zipPath -Leaf), commit $(gitText $repo @('rev-parse', '--short', 'HEAD'))"
 }
