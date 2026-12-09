@@ -20,12 +20,12 @@ function presetShortCheck(check) {
 }
 
 // Fills the note under the select: the check sentence, the help lines and, for an https source only,
-// a docs link. Hidden when the preset has nothing to say.
+// a docs link. Hidden when the preset has nothing to say, or when there is no preset (an objectList without presets).
 function fillPresetNote(note, preset) {
-  const check = preset.check;
+  const check = preset?.check;
   const lines = [];
   if (check) lines.push(el("span", { text: presetCheckSentence(check) }));
-  for (const help of preset.help || []) lines.push(el("span", { text: help }));
+  for (const help of preset?.help || []) lines.push(el("span", { text: help }));
   if (check && typeof check.sourceUrl === "string" && check.sourceUrl.startsWith("https://")) {
     lines.push(el("a", { href: check.sourceUrl, target: "_blank", rel: "noopener", text: `Open the ${check.product} docs` }));
   }
@@ -34,6 +34,6 @@ function fillPresetNote(note, preset) {
 }
 
 function presetAddedToast(preset) {
-  if (!preset.check) return "";
+  if (!preset?.check) return "";
   return `${preset.check.product} added, ${presetShortCheck(preset.check)}. Send test adds real time to your timer.`;
 }

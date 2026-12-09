@@ -152,6 +152,8 @@ def checkPresetScripts(page):
     report("markup in a help line stays text and an http source draws no link", state["bold"] == 0 and state["links"] == 0 and state["texts"][1] == "<b>x</b>", f"state={state}")
     replayed = {"product": "P", "version": "v1", "how": "replayed on this PC", "checkedOn": "2026-01-02"}
     got = page.evaluate("(c) => presetCheckSentence(c)", replayed)
+    state = page.evaluate("() => { const note = document.createElement('p'); fillPresetNote(note, undefined); return { hidden: note.hidden, kids: note.children.length, toast: presetAddedToast(undefined) }; }")
+    report("with no preset the note stays hidden and empty and no toast is built", state == {"hidden": True, "kids": 0, "toast": ""}, f"state={state}")
     report("a replayed check reads as the replayed sentence", got == checkSentence(replayed) == "Replayed against P v1 on this PC on 2026-01-02.", got)
 
 

@@ -706,7 +706,7 @@ function renderObjectList(prop, binding, path) {
     const items = binding.get();
     if (items.length >= (prop.maxItems || 20)) return toast("That's the most outputs allowed", true);
     const preset = chosenPreset();
-    items.push({ ...itemDefaults(def), ...clone(preset.target) });
+    items.push({ ...itemDefaults(def), ...(preset ? clone(preset.target) : {}) });  // no presets: a blank item
     markDirty();
     redraw();
     const added = presetAddedToast(preset);
