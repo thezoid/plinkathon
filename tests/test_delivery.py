@@ -245,6 +245,36 @@ def testMayHaveAppliedSurvivesARestart(client, receiver, tmp_path):
     assert Engine(tmp_path).byId[dropId]["deliveries"]["Timer"]["mayHaveApplied"] is True
 
 
+def resendAndWait(client, previousAt):
+    dropId = results(client)[0]["dropId"]
+    assert client.post(f"/api/results/{dropId}/resend", headers=client.authHeaders).json() == {"resending": ["Timer"]}
+    assert waitFor(lambda: results(client)[0]["deliveries"]["Timer"]["at"] != previousAt)
+    return results(client)[0]["deliveries"]["Timer"]
+
+
+def testRefusedResendKeepsTheWarningFromAnEarlierTryThatMayHaveApplied(client, receiver, tmp_path):
+    receiver.status = 500
+    setUp(client, value=1, retries=0)
+    sendSub(client)
+    assert waitFor(lambda: results(client) and results(client)[0]["deliveries"].get("Timer"))
+    first = results(client)[0]["deliveries"]["Timer"]
+    assert first["mayHaveApplied"] is True
+    receiver.raises = httpx.ConnectError
+    second = resendAndWait(client, first["at"])
+    assert (second["ok"], second["mayHaveApplied"]) == (False, True)
+    assert Engine(tmp_path).byId[results(client)[0]["dropId"]]["deliveries"]["Timer"]["mayHaveApplied"] is True  # and across a restart
+
+
+def testRefusedResendAfterARefusedTryStillSaysNothingWasApplied(client, receiver):
+    receiver.raises = httpx.ConnectError
+    setUp(client, value=1, retries=0)
+    sendSub(client)
+    assert waitFor(lambda: results(client) and results(client)[0]["deliveries"].get("Timer"))
+    first = results(client)[0]["deliveries"]["Timer"]
+    assert first["mayHaveApplied"] is False
+    assert resendAndWait(client, first["at"])["mayHaveApplied"] is False
+
+
 def testServerErrorsRetryAndOtherClientErrorsDoNot():
     server = Counter(status=500)
     deliverThrough(server, targetWith(retries=1))

@@ -37,9 +37,12 @@ class Receiver:
     def __init__(self):
         self.requests: list[httpx.Request] = []
         self.status = 200
+        self.raises: type[Exception] | None = None  # set to an httpx error class to fail at the transport instead of answering
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
+        if self.raises:
+            raise self.raises("down", request=request)
         return httpx.Response(self.status, json={"ok": self.status < 400})
 
 

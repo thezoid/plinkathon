@@ -347,7 +347,10 @@ class Engine:
 
     async def sendTo(self, target: OutputTarget, entry: dict) -> dict:
         values = templateValues(buildPayload(entry))
+        previous = entry["deliveries"].get(target.name)
         record = await self.outputs.deliver(target, values, self.settings.outputs.signingSecret)
+        if previous and not previous["ok"] and previous.get("mayHaveApplied") is not False and not record["ok"]:
+            record["mayHaveApplied"] = True  # an earlier try may have been applied, and a later failure does not undo that
         record["at"] = self.clock()
         entry["deliveries"][target.name] = record
         if not record.get("skipped"):  # nothing was sent, so a skip says nothing about the output's health
