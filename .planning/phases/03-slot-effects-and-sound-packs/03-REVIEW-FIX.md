@@ -113,3 +113,41 @@ Run in the main checkout, not a worktree, so the numbers are reproducible from t
 _Fixed: 2026-12-09_
 _Fixer: gsd-code-fixer_
 _Iteration: 2_
+
+## Iteration 3
+
+**Fixed at:** 2026-12-09
+**Source review:** .planning/phases/03-slot-effects-and-sound-packs/03-REVIEW.md (iteration 3)
+**Iteration:** 3
+
+**Summary:**
+- Findings in scope: 1 (fix scope: all severities)
+- Fixed: 1
+- Skipped: 0
+- Status: all_fixed
+
+Ran in the main checkout on `gsd/phase-03-slot-effects-and-sound-packs` (no worktree, per the caller). Nothing pushed, no branch switch.
+
+### Fixed Issues
+
+#### IN-01: Handoff verification rows for phase 3 predate the review fixes that changed shipped code
+
+**Files modified:** `docs/handoff.md`
+**Commit:** 83cfe37
+**Applied fix:** Took the review's first option. The "Phase 3 tests" row now says the review fixes after `67a60b0` were checked with pytest (186 passed, 2 skipped). The "Phase 3 in a browser" row says `checkSounds.py`, `checkSlotTable.py` and `checkSoundsDashboard.py` were run again after the fixes, and that `checkSlotEffects.py` was not because no fix touched slot effects. The "Phase 3 frozen exe" row says it was not repeated since the `sounds.py` and `soundfield.js` fixes and that a new `smokeTest.ps1 -Build` at HEAD is still to do. The second option (rebuild the exe and run the smoke test) was not taken: it builds and runs a frozen exe, which this run does not do unattended. Documentation only, so no test.
+
+### Skipped Issues
+
+None. No finding needed a Tier 3 owner decision.
+
+### Verification
+
+Run in the main checkout, not a worktree, so the numbers are reproducible from the tree.
+
+* `.venv/Scripts/python.exe -m pytest -q`: 186 passed, 2 skipped.
+* `python tests/checkSounds.py`, `tests/checkSlotTable.py` and `tests/checkSoundsDashboard.py`: all checks passed, run again to make the new handoff wording true. System Python, because Playwright is not installed in `.venv`; temp files went to the session scratchpad.
+* No em dash in `docs/handoff.md`.
+
+_Fixed: 2026-12-09_
+_Fixer: gsd-code-fixer_
+_Iteration: 3_
