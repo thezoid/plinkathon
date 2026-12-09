@@ -7,7 +7,7 @@
 
 ### Foundations
 
-- [ ] **FND-01**: Settings, queue and results land in a predictable data folder however the app was started, and `PLINKATHON_DATA` still overrides it
+- [x] **FND-01**: Settings, queue and results land in a predictable data folder however the app was started, and `PLINKATHON_DATA` still overrides it
 - [ ] **FND-02**: Every setting marked secret in the schema is masked or left out of exports without a second hand-kept list
 - [x] **FND-03**: A request that arrives through a tunnel or with an unexpected Host header never counts as coming from this PC
 
@@ -94,7 +94,7 @@ Each v1 requirement maps to exactly one phase.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FND-01 | Phase 1 | Pending |
+| FND-01 | Phase 1 | Complete |
 | FND-02 | Phase 1 | Pending |
 | FND-03 | Phase 1 | Complete |
 | VER-01 | Phase 2 | Pending |

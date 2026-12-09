@@ -4,16 +4,16 @@ milestone: v1.0
 current_phase: 01
 current_phase_name: Foundations and Windows download
 status: executing
-stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-12-09T02:54:28.004Z"
+stopped_at: Completed 01-03-PLAN.md
+last_updated: "2026-12-09T03:09:22.555Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 01 execution started
-state_head: 6383fde6d4087bf05ce62c38ce7abc9595f3c96b
+state_head: 911bf26345edbd8c866f89cdf49731324b987050
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 5
-  completed_plans: 2
+  completed_plans: 3
 ---
 
 # Project State
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 01 (Foundations and Windows download) — EXECUTING
-Plan: 3 of 5
+Plan: 4 of 5
 Status: Ready to execute
 Last activity: 2026-12-08 — Phase 01 execution started
 
@@ -58,6 +58,7 @@ Progress: [░░░░░░░░░░] 0%
 |------|----------|-------|-------|
 | Phase 01 P01 | 7min | 2 tasks | 5 files |
 | Phase 01 P02 | 13min | 3 tasks | 8 files |
+| Phase 01 P03 | 11min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -72,6 +73,8 @@ Recent decisions affecting current work:
 - [Phase 1, Tier 2]: exe data folder order is `PLINKATHON_DATA`, then a `data` folder next to the exe if it exists, then `%LOCALAPPDATA%\Plinkathon`, then the working directory for the Python install. Reverse in `paths.py`
 - [Phase 01]: [Phase 1, Tier 2]: local trust header list is forwardedHeaders in security.py plus the x-forwarded- prefix; reverse by editing it
 - [Phase 01]: [Phase 1, Tier 2]: export stripping runs on the server (POST /api/settings/export through redact.withoutSecrets); reverse by porting stripNode to JS
+- [Phase 01]: [01-03] Port is probed before the app is imported, so a second copy never creates an Engine
+- [Phase 01]: [01-03] A failed exe start waits for Enter once, only on a terminal, then exits 1
 
 ### Pending Todos
 
@@ -105,6 +108,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T02:54:27.959Z
-Stopped at: Completed 01-02-PLAN.md
+Last session: 2026-12-09T03:09:22.508Z
+Stopped at: Completed 01-03-PLAN.md
 Resume file: None
