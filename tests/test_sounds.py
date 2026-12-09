@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Hostile names and files, serving and listing for data/sounds."""
 
+import shutil
 import wave
+from pathlib import Path
 
 import pytest
 
 from plinkathon.engine import Engine
 from plinkathon.filenames import fileNameProblem
-from plinkathon.sounds import maxClipSeconds, maxListed, maxSoundBytes
+from plinkathon.sounds import maxClipSeconds, maxListed, maxSoundBytes, oggSeconds
 
 soundExtensions = (".wav", ".ogg")
 
@@ -155,3 +157,62 @@ def testListingHoldsNoFolderPath(client):
     writeWav(client.engine.soundsDir / "tick.wav")
     response = client.get("/api/sounds", headers=client.authHeaders)
     assert str(client.engine.root) not in response.text and "folder" not in response.json()
+
+
+fixtures = Path(__file__).parent / "fixtures"
+
+
+def withLastGranule(data, seconds):
+    """Overwrite the last Ogg page's granule position (the server never checks CRCs)."""
+    last = data.rfind(b"OggS")
+    rate = int.from_bytes(data[40:44], "little")
+    return data[: last + 6] + (seconds * rate).to_bytes(8, "little") + data[last + 14 :]
+
+
+def testOggFilesAreOkAndServed(client):
+    for name in ("beep.ogg", "beepOpus.ogg"):
+        shutil.copy(fixtures / name, client.engine.soundsDir / name)
+    assert statuses(client) == {"beep.ogg": "ok", "beepOpus.ogg": "ok"}
+    for name in ("beep.ogg", "beepOpus.ogg"):
+        response = client.get(f"/sounds/{name}")
+        assert response.status_code == 200 and response.headers["content-type"].startswith("audio/ogg")
+        data = (fixtures / name).read_bytes()
+        assert oggSeconds(data[:4096], data[-65536:]) == pytest.approx(0.3, abs=0.05)
+
+
+def testLongOggIsTooLong(client):
+    data = (fixtures / "beep.ogg").read_bytes()
+    writeBytes(client.engine.soundsDir / "long.ogg", withLastGranule(data, 20))
+    assert statuses(client) == {"long.ogg": "tooLong"}
+    assert client.get("/sounds/long.ogg").status_code == 404
+
+
+@pytest.mark.parametrize("name", ["NUL.wav", "nul .wav", "con.ogg", "COM1.wav", "AUX.tar.wav"])
+def testDeviceNamedFilesAreBadNames(client, name):
+    try:
+        writeWav(client.engine.soundsDir / name)
+    except OSError as err:
+        pytest.skip(f"this OS refuses to create {name}: {err}")
+    assert statuses(client) == {name: "badName"}
+    assert client.get(f"/sounds/{name}").status_code == 404
+
+
+def testSymlinkIsNeitherListedNorServed(client):
+    target = writeWav(client.engine.soundsDir / "real.wav")
+    try:
+        (client.engine.soundsDir / "link.wav").symlink_to(target)
+    except OSError as err:
+        pytest.skip(f"this OS refuses to create symlinks: {err}")
+    assert statuses(client) == {"real.wav": "ok"}
+    assert client.get("/sounds/link.wav").status_code == 404
+
+
+def testExactCaseWinsOnCaseSensitiveFolder(client):
+    folder = client.engine.soundsDir
+    upper = writeWav(folder / "Tick.wav", seconds=0.1)
+    if not (folder / "tick.wav").exists():
+        lower = writeWav(folder / "tick.wav", seconds=0.2)
+    else:
+        pytest.skip("this folder is case-insensitive, so Tick.wav and tick.wav are one file")
+    assert client.get("/sounds/tick.wav").content == lower.read_bytes()
+    assert client.get("/sounds/Tick.wav").content == upper.read_bytes()
