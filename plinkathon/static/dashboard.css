@@ -269,7 +269,7 @@ dialog p { color: var(--muted); margin: 8px 0 16px; }
   transition: opacity 0.2s, transform 0.2s; pointer-events: none; z-index: 20; max-width: 420px;
 }
 
-.toast.show { opacity: 1; transform: none; }
+.toast.show { opacity: 1; transform: none; pointer-events: auto; cursor: pointer; }
 .toast.error { background: var(--candy); }
 
 @media (max-width: 1100px) {

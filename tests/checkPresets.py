@@ -9,7 +9,7 @@ It starts its own server on a scratch data folder and a free port and always sto
 
 Checks: the empty output list, the select lists the server's presets in order, the note under it
 for each preset (check sentence, help lines, docs link, hidden when there is nothing to say), what
-Add output puts in the draft and the saved settings, the toast after adding, and that preset text
+Add output puts in the draft and the saved settings, the toast after adding (a click puts it away), and that preset text
 never becomes markup or a non-https link.
 This script never presses Send test and posts no event, and every output URL it saves points at a
 closed local port, so nothing is ever sent to a real timer.
@@ -221,6 +221,8 @@ def runChecks(port, shotsDir):
         checkToast(page, byKey["stagetimer"])
         page.wait_for_selector("#toast.show")
         shots.append(shoot(page.locator("#toast"), shotsDir / "stagetimerToast560.png"))
+        page.click("#toast")
+        report("a click on the toast puts it away", not page.evaluate("document.getElementById('toast').classList.contains('show')"))
         toastBefore = page.text_content("#toast")
         addPreset(page, byKey["streamerbot"], closedPort)
         report("adding Streamer.bot changes no toast text", page.text_content("#toast") == toastBefore)

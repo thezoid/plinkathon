@@ -47,8 +47,15 @@ function toast(message, isError = false, ms = isError ? 5500 : 2400) {
   box.classList.toggle("error", isError);
   box.classList.add("show");
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => box.classList.remove("show"), ms);
+  toast.timer = setTimeout(hideToast, ms);
 }
+
+// A toast covers whatever sits under the top right corner, so a click on it puts it away at once.
+function hideToast() {
+  clearTimeout(toast.timer);
+  $("toast").classList.remove("show");
+}
+$("toast").addEventListener("click", hideToast);
 
 function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);

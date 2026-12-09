@@ -142,7 +142,7 @@ Check note (new element, `p.hint.presetNote` holding lines, placed directly afte
 * Dates are shown exactly as stored (`2026-12-09`), never parsed with `new Date`, so a date-only value cannot shift a day in a timezone west of UTC
 * Every value is set with `textContent` or as an attribute through `el()`, never as HTML
 
-After "Add output" with a preset that has check info, a toast repeats the check record (copy below), not an error toast, shown for 7000 ms. Presets without check info keep today's behavior (no toast). The new card appears at the end of the list as today.
+After "Add output" with a preset that has check info, a toast repeats the check record (copy below), not an error toast, shown for 7000 ms, and every toast goes away at once on a click (it sits over the top right of the page, where a card's fields can be). Presets without check info keep today's behavior (no toast). The new card appears at the end of the list as today.
 
 Empty list: the existing paragraph under an empty list gets presets-aware copy (below).
 
