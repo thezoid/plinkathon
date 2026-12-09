@@ -10,7 +10,8 @@ and is always stopped at the end.
 
 Checks: an export holds no secret and no header value but keeps header names and the URL, the
 message warns about keys, the exported file imports and saves with this PC's secrets unchanged,
-and an output with no headers key imports as an empty box.
+an output with no headers key imports as an empty box, and an outputs list that is not a list
+is refused without emptying the current outputs.
 """
 
 import json
@@ -139,6 +140,18 @@ def checkMissingHeadersKey(page, path, folder):
     report("output without a headers key imports as an empty box", value == "", repr(value))
 
 
+def checkBadTargets(page, folder):
+    bad = Path(folder) / "badTargets.json"
+    bad.write_text(json.dumps({"outputs": {"targets": None}}), encoding="utf-8")
+    page.reload()
+    page.wait_for_selector("#tab-outputs")
+    page.set_input_files("#importFile", str(bad))
+    message = waitForToast(page, "isn't valid")
+    report("import with a bad outputs list says so", "current outputs were kept" in message, message)
+    page.click("#tab-outputs")
+    report("bad outputs list keeps the current output", page.locator('[id="f-outputs.targets-0-url"]').input_value() == outputUrl)
+
+
 def runChecks(port, folder):
     from playwright.sync_api import sync_playwright
 
@@ -153,6 +166,7 @@ def runChecks(port, folder):
         path = checkExport(page, port, folder, before)
         checkImportAndSave(page, port, path, before)
         checkMissingHeadersKey(page, path, folder)
+        checkBadTargets(page, folder)
         browser.close()
     report("no page errors", not pageErrors, "; ".join(pageErrors))
 

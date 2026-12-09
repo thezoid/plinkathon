@@ -831,14 +831,23 @@ async function importSettings(file) {
     const known = sectionOrder.filter((s) => data[s] && typeof data[s] === "object");
     if (!known.length) return toast("That file doesn't look like Plinkathon settings", true);
     let needsHeaders = false;
+    let badTargets = false;
     if (known.includes("outputs") && "targets" in data.outputs) {
-      data.outputs = { ...data.outputs, targets: completeTargets(Array.isArray(data.outputs.targets) ? data.outputs.targets : []) };
-      needsHeaders = hasEmptyHeaderValue(data.outputs.targets);
+      if (Array.isArray(data.outputs.targets)) {
+        data.outputs = { ...data.outputs, targets: completeTargets(data.outputs.targets) };
+        needsHeaders = hasEmptyHeaderValue(data.outputs.targets);
+      } else {
+        // Not a list: leave the current outputs alone rather than replace them with an empty list.
+        const { targets, ...rest } = data.outputs;
+        data.outputs = rest;
+        badTargets = true;
+      }
     }
     for (const section of known) ui.draft[section] = { ...ui.draft[section], ...data[section] };
     renderSettings();
     const count = `Imported ${known.length} section${known.length > 1 ? "s" : ""}.`;
-    if (needsHeaders) toast(`${count} Fill in the header values under Send results, then save.`, false, 9000);
+    if (badTargets) toast(`${count} The outputs list in that file isn't valid, so your current outputs were kept. Check the rest, then save.`, true, 9000);
+    else if (needsHeaders) toast(`${count} Fill in the header values under Send results, then save.`, false, 9000);
     else toast(`${count} Check them, then save.`);
   } catch {
     toast("Couldn't read that file as JSON", true);
