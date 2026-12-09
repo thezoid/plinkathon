@@ -52,7 +52,7 @@ Ordered. Each item lists what done looks like.
 
 * **Real-world verification** (the list above). Done: every item checked on Windows with OBS 31 and current Streamer.bot, findings fixed, README examples corrected.
 * **Screenshots and a short clip for the README.** Done: `docs/media/` has an overlay GIF (entrance, drops, jackpot, exit) and a dashboard screenshot, linked from the README.
-* **Release workflow.** Done: tagging `v*` builds the wheel and the Windows zip in CI, checks that the built exe starts, and attaches both to a GitHub release with notes and checksums. Reuse `packaginguild.ps1` and `packaging\smokeTest.ps1`, refuse a modified tree for a release (`SOURCE.txt` already says "modified"), and read `THIRD_PARTY_NOTICES.txt` and `packaging/nativeNotices.txt` once before the first release. Optional: an exe icon and a version resource.
+* **Release workflow.** Done: tagging `v*` builds the wheel and the Windows zip in CI, checks that the built exe starts, and attaches both to a GitHub release with notes and checksums. Reuse `packaging\build.ps1` and `packaging\smokeTest.ps1`, refuse a modified tree for a release (`SOURCE.txt` already says "modified"), and read `THIRD_PARTY_NOTICES.txt` and `packaging/nativeNotices.txt` once before the first release. Optional: an exe icon and a version resource.
 
 ### P1, animation depth
 
