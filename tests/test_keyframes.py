@@ -124,3 +124,151 @@ def testSchemaDescribesTheKeyframeFields(client):
     assert properties["customExitKeyframes"]["placeholder"] == exitExample
     assert properties["enterEffect"]["enumLabels"]["custom"] == "Custom keyframes"
     assert "custom" in properties["enterEffect"]["enum"]
+
+
+# values inside a frame
+
+
+def oneValue(key, value, kind="enter"):
+    """A frame with one value in it, between two plain frames, run through the validator."""
+    middle = {"opacity": 0.5, key: value}
+    return problem(frames({"opacity": 0}, middle, {"opacity": 1}), kind)
+
+
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+def testNaNAndInfinityAreBadJson(constant):
+    message = problem(f'[{{"opacity": {constant}}}, {{"opacity": 1}}]', "enter")
+    assert message == "Entrance keyframes aren't valid JSON (line 1, column 14). Check for a missing comma, quote or bracket there."
+
+
+def testDeeplyNestedTextIsAProblemNotACrash():
+    assert "aren't valid JSON" in problem("[" * 4000, "enter")
+
+
+@pytest.mark.parametrize(
+    "key, value, token",
+    [
+        ("transform", "url(x)", "url("),
+        ("filter", "var(--a)", "var("),
+        ("clipPath", "inset(1px);", ";"),
+        ("transform", "scale(1) /* x */", "/*"),
+        ("transform", "scale(1)\\", "\\"),
+        ("transform", "URL(x)", "url("),
+        ("filter", "blur(1px) @x", "@"),
+        ("transform", "{}", "{"),
+    ],
+)
+def testBlockedTextNamesTheToken(key, value, token):
+    expected = f"Entrance keyframes, frame 2: {key} can't contain {token}. Keyframes take plain numbers with px, %, deg, rad or turn."
+    assert oneValue(key, value) == expected
+
+
+def testEscapedBlockedTextIsCaughtOnTheParsedString():
+    text = '[{"opacity": 0}, {"opacity": 1, "transform": "\\u0075rl(x)"}]'
+    assert "can't contain url(" in problem(text, "enter")
+
+
+@pytest.mark.parametrize(
+    "key, value, name",
+    [("transform", "matrix(1,0,0,1,0,0)", "matrix"), ("filter", "drop-shadow(1px 1px red)", "drop-shadow"), ("transform", "translate3d(0,0,0)", "translate3d")],
+)
+def testFunctionsOutsideTheListAreNamed(key, value, name):
+    message = oneValue(key, value)
+    assert message.startswith(f"Entrance keyframes, frame 2: {name}() isn't allowed in {key}. Allowed: ")
+    assert message.endswith(".")
+
+
+def testTheAllowedListNamesTheFunctions():
+    assert "translateX" in oneValue("transform", "matrix(1,0,0,1,0,0)")
+    assert "hue-rotate" in oneValue("filter", "drop-shadow(1px 1px red)")
+    assert "inset, circle" in oneValue("clipPath", "polygon(0 0)")
+
+
+@pytest.mark.parametrize(
+    "key, value, call, limit",
+    [
+        ("transform", "scale(10)", "scale(10)", "4"),
+        ("transform", "translateX(4000px)", "translateX(4000px)", "3000px"),
+        ("transform", "translateY(400%)", "translateY(400%)", "300%"),
+        ("transform", "rotate(4000deg)", "rotate(4000deg)", "3600deg"),
+        ("transform", "skewX(85deg)", "skewX(85deg)", "80deg"),
+        ("transform", "perspective(20000px)", "perspective(20000px)", "10000px"),
+        ("filter", "blur(60px)", "blur(60px)", "40px"),
+        ("filter", "brightness(5)", "brightness(5)", "4"),
+        ("filter", "grayscale(2)", "grayscale(2)", "1"),
+    ],
+)
+def testPastACapIsRefused(key, value, call, limit):
+    assert oneValue(key, value) == f"Entrance keyframes, frame 2: {call} is past the limit of {limit}. Use a smaller value."
+
+
+def testTooManyFunctionsInOneValueAreRefused():
+    nine = " ".join(["rotate(1deg)"] * 9)
+    assert "9 functions" in oneValue("transform", nine)
+    assert oneValue("transform", " ".join(["rotate(1deg)"] * 8)) is None
+
+
+@pytest.mark.parametrize("key, value", [("transform", "translateX(10)"), ("transform", "translateX(1e3px)"), ("transform", "rotate(10px)"), ("transform", "scale(2px)"), ("filter", "blur(-3px)"), ("transform", "scale(1"), ("transform", 5), ("transform", "")])
+def testBadNumbersAndUnitsAreRefused(key, value):
+    message = oneValue(key, value)
+    assert message.startswith("Entrance keyframes, frame 2: ") and message.endswith(f"in {key} needs a number with px, %, deg, rad or turn.")
+
+
+@pytest.mark.parametrize("value", ["translateX(0)", "rotate(0)", "translate(0px, 40px)", "scale(1.2) rotate(-10deg)", "perspective(900px) rotateX(-85deg)", "none", "translateX( 12.5% )"])
+def testGoodTransformsPass(value):
+    assert oneValue("transform", value) is None
+
+
+@pytest.mark.parametrize("key, value", [("filter", "blur(4px) brightness(150%)"), ("filter", "hue-rotate(90deg) saturate(2)"), ("filter", "none"), ("clipPath", "inset(0 10px 20% 0)"), ("clipPath", "circle(50% at 50% 50%)"), ("clipPath", "circle(30px)"), ("clipPath", "none")])
+def testGoodFiltersAndClipPathsPass(key, value):
+    assert oneValue(key, value) is None
+
+
+@pytest.mark.parametrize("value", ["inset()", "inset(1px 2px 3px 4px 5px)", "circle(5px at 1px)", "circle(5px 6px)", "inset(1px) circle(1px)"])
+def testBadClipPathsAreRefused(value):
+    assert "in clipPath needs a number" in oneValue("clipPath", value)
+
+
+@pytest.mark.parametrize("value", [2, "0.5", True, -0.1, None])
+def testOpacityMustBeANumberFromZeroToOne(value):
+    assert oneValue("opacity", value) == "Entrance keyframes, frame 2: opacity must be a number from 0 to 1."
+
+
+def testOffsetsStayInRangeAndInOrder():
+    expected = "Entrance keyframes, frame {n}: offset must be a number from 0 to 1, and not smaller than the frame before."
+    assert problem(frames({"offset": 0.5}, {"offset": 0.2}), "enter") == expected.format(n=2)
+    assert problem(frames({"offset": 0}, {"offset": 1.5}), "enter") == expected.format(n=2)
+    assert problem(frames({"offset": 0}, {"offset": 0.5}, {"offset": 0.5}, {}), "enter") is None
+
+
+@pytest.mark.parametrize("value", ["wobbly", "cubic-bezier(1.5, 0, 0, 1)", "steps(0)", "steps(1, jump-none)", "linear(0, 1)", 4])
+def testBadEasingsAreRefused(value):
+    expected = "Entrance keyframes, frame 2: easing must be smooth, snappy, bounce, gentle, linear, cubic-bezier(...) or steps(...)."
+    assert oneValue("easing", value) == expected
+
+
+@pytest.mark.parametrize("value", ["bounce", "cubic-bezier(.2, 1.5, .4, 1)", "steps(4, end)", "steps(60)", "linear"])
+def testGoodEasingsPass(value):
+    assert oneValue("easing", value) is None
+
+
+def testAnEntranceCannotEndInvisible():
+    expected = "Entrance keyframes, last frame: leave out opacity or set it to 1, so the board ends up visible."
+    assert problem(frames({"opacity": 0}, {"opacity": 0}), "enter") == expected
+    assert problem(frames({"opacity": 0}, {"transform": "scale(1)"}), "enter") is None
+
+
+def testAnExitCannotStartInvisible():
+    expected = "Exit keyframes, first frame: leave out opacity or set it to 1, so the exit starts from the visible board."
+    assert problem(frames({"opacity": 0.5}, {"opacity": 0}), "exit") == expected
+    assert problem(frames({"transform": "scale(1)"}, {"opacity": 0}), "exit") is None
+
+
+def testTheBuiltInFlipPasses():
+    flip = frames({"opacity": 0, "transform": "perspective(900px) rotateX(-85deg)"}, {"opacity": 1, "transform": "perspective(900px) rotateX(0deg)"})
+    assert problem(flip, "enter") is None
+
+
+def testTextOverFourKilobytesIsRefused():
+    big = frames({"opacity": 0, "transform": "scale(1)"}, {"opacity": 1, "easing": "x" * 5000})
+    assert problem(big, "exit") == "Exit keyframes are over 4 KB. Use fewer frames or shorter values."

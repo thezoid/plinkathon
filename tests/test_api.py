@@ -129,3 +129,35 @@ def testPeekAndThemes(client):
 def testPagesServe(client):
     for path in ("/overlay", "/dashboard", "/favicon.ico"):
         assert client.get(path).status_code == 200
+
+
+# keyframe check route
+
+keyframeScale = '[{"opacity": 0, "scale": 0.6}, {"opacity": 1, "scale": 1}]'
+keyframeFine = '[{"opacity": 0, "transform": "scale(0.6)"}, {"opacity": 1, "transform": "scale(1)"}]'
+
+
+def checkKeyframes(client, body, **headers):
+    return client.post("/api/keyframes/check", headers={**client.authHeaders, **headers}, json=body)
+
+
+def testKeyframeCheckAnswersFromTheSameValidator(client):
+    assert checkKeyframes(client, {"kind": "enter", "text": keyframeFine}).json() == {"ok": True, "message": ""}
+    refused = checkKeyframes(client, {"kind": "enter", "text": keyframeScale})
+    assert refused.status_code == 200
+    assert refused.json() == {
+        "ok": False,
+        "message": "Entrance keyframes, frame 1: scale is not supported in OBS 30. Put it inside transform, like transform: scale(1.2).",
+    }
+    assert checkKeyframes(client, {"kind": "exit", "text": ""}).json() == {"ok": True, "message": ""}
+
+
+def testKeyframeCheckRejectsBadRequests(client):
+    assert checkKeyframes(client, {"kind": "big", "text": ""}).status_code == 422
+    assert checkKeyframes(client, {"kind": "enter", "text": "x" * 65537}).status_code == 422
+
+
+def testKeyframeCheckNeedsTheTokenAndASameSiteOrigin(client):
+    body = {"kind": "enter", "text": keyframeFine}
+    assert client.post("/api/keyframes/check", json=body).status_code == 401
+    assert checkKeyframes(client, body, Origin="https://evil.example").status_code == 403

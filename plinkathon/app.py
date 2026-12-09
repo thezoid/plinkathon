@@ -6,17 +6,19 @@ from __future__ import annotations
 import json
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from . import __version__, sourceUrl
 from .config import OutputTarget, Settings
 from .engine import Engine
 from .events import InboundEvent
 from .filenames import fileNameProblem
+from .keyframes import problem as keyframeProblem
 from .redact import withoutSecrets
 from .security import requireAuth, requireToken
 from .sounds import findSound, listSounds, soundHeaders, soundTypes
@@ -228,6 +230,18 @@ async def putSettings(patch: dict = Body(...), engine: Engine = Depends(getEngin
         raise HTTPException(422, validationDetail(err))
     engine.updateSettings(newSettings)
     return newSettings.model_dump()
+
+
+class KeyframeCheck(BaseModel):
+    kind: Literal["enter", "exit"]
+    text: str = Field("", max_length=65536)
+
+
+@app.post("/api/keyframes/check", dependencies=[Depends(requireAuth)], tags=["settings"])
+async def postKeyframeCheck(body: KeyframeCheck):
+    """Ask the validator about keyframe text as typed (saved or not). A refusal is a normal answer, not a 422."""
+    message = keyframeProblem(body.text, body.kind)
+    return {"ok": message is None, "message": message or ""}
 
 
 @app.post("/api/widget/peek", dependencies=[Depends(requireAuth)], tags=["status"])
