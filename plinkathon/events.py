@@ -63,6 +63,11 @@ class InboundEvent(BaseModel):
         return bool(value)
 
 
+def encodable(text: str) -> str:
+    """Drops what UTF-8 cannot hold (a lone surrogate), so the name is safe for the log, /api/results, /ws and every output."""
+    return text.encode("utf-8", "ignore").decode("utf-8")
+
+
 def normalizeTier(value) -> str:
     text = str(value if value is not None else "1").strip().lower()
     text = text.replace("tier", "").replace(" ", "")
@@ -121,12 +126,12 @@ class EventIntake:
             "unitId": uuid.uuid4().hex[:12],
             "eventId": event.id,
             "type": event.type,
-            "user": event.user.strip() or "anonymous",
+            "user": encodable(event.user).strip() or "anonymous",
             "tier": event.tier,
             "count": event.count,
             "seconds": event.seconds,
             "message": event.message,
-            "source": event.source,
+            "source": encodable(event.source),
         }
         key = (unit["user"].lower(), unit["tier"])
 

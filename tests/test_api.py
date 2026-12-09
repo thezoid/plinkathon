@@ -68,6 +68,17 @@ def testSubLandsAndReachesOutput(client, receiver):
     assert client.get("/api/stats").json()["drops"] == 1
 
 
+def testViewerNameWithALoneSurrogateIsCleanedAtIntake(client, receiver):
+    addOutput(client, method="GET", url="http://timer.local/add?u={user}", bodyTemplate="")
+    client.put("/api/settings", headers=client.authHeaders, json={"board": {"enabled": False}})
+    raw = rb'{"type":"sub","user":"a\ud800b"}'
+    assert client.post("/api/events", headers={**client.authHeaders, "Content-Type": "application/json"}, content=raw).status_code == 200
+    assert waitFor(lambda: receiver.requests)
+    assert receiver.requests[0].url.query == b"u=ab"
+    listing = client.get("/api/results", headers=client.authHeaders)
+    assert listing.status_code == 200 and listing.json()[0]["user"] == "ab"
+
+
 def testFailedOutputCanBeResent(client, receiver):
     receiver.status = 500
     addOutput(client, retries=0)
