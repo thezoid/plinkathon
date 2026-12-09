@@ -104,11 +104,11 @@ Plans:
   2. With ghost balls on, a ball rolls at the chosen interval while the widget is shown and idle, with no name tag, sound or output; results, outputs and auto-hide are unchanged, and idle cost stays near zero (measured the same way as Phase 2, in OBS if it is installed, otherwise in a browser, and the record says which)
   3. With jackpot zoom on, a jackpot briefly zooms toward the winning slot and returns, and with reduced motion on there is no zoom
   4. A streamer can paste custom entrance or exit keyframes, preview them in the dashboard, and gets a plain message for invalid ones (bad JSON, `url(`, unsupported property); a hand-edited or imported settings file with bad keyframes cannot leave the board invisible, because it falls back and still appears
-**Plans:** 7 plans
+**Plans:** 1/7 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 04-01-PLAN.md: Custom keyframe fields, one validator on every load path, the disk fallback and the check route (wave 1)
+- [x] 04-01-PLAN.md: Custom keyframe fields, one validator on every load path, the disk fallback and the check route (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 04-02-PLAN.md: The server picks big moments, waits for the big entrance and pause, and sends the moment message (wave 2)
@@ -188,7 +188,7 @@ Phase 2 needs the owner to have installed OBS and Streamer.bot, and no later pha
 | 1. Foundations and Windows download | 5/5 | In Progress | - |
 | 2. Real-world verification | 0/0 | Not started | - |
 | 3. Slot effects and sound packs | 7/7 | In Progress | - |
-| 4. Bigger moments | 0/0 | Not started | - |
+| 4. Bigger moments | 1/7 | In Progress | - |
 | 5. Timer presets | 0/0 | Not started | - |
 | 6. Native Twitch intake | 0/0 | Not started | - |
 | 7. Kick through Streamer.bot | 0/0 | Not started | - |
