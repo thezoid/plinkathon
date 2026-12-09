@@ -350,7 +350,8 @@ class Engine:
         record = await self.outputs.deliver(target, values, self.settings.outputs.signingSecret)
         record["at"] = self.clock()
         entry["deliveries"][target.name] = record
-        self.targetHealth[target.name] = {"ok": record["ok"], "at": record["at"], "error": record["error"]}
+        if not record.get("skipped"):  # nothing was sent, so a skip says nothing about the output's health
+            self.targetHealth[target.name] = {"ok": record["ok"], "at": record["at"], "error": record["error"]}
         self.writeLog({"kind": "delivery", "dropId": entry["dropId"], "target": target.name, **record})
         self.broadcast({"type": "delivery", "dropId": entry["dropId"], "target": target.name, "ok": record["ok"], "status": record["status"], "skipped": record.get("skipped", False)})
         if not record["ok"]:

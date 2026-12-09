@@ -106,6 +106,19 @@ def testZeroSecondResultIsSkippedThroughTheApp(client, receiver, tmp_path):
     assert Engine(tmp_path).byId[dropId]["deliveries"]["Timer"]["skipped"] is True  # survives a restart
 
 
+def testSkippedResultKeepsAFailingOutputFailing(client, receiver):
+    receiver.status = 500
+    setUp(client, value=1, skipZero=True, retries=0)
+    sendSub(client, "first")
+    assert waitFor(lambda: results(client) and results(client)[0]["deliveries"].get("Timer"))
+    assert client.get("/api/public").json()["status"]["failingOutputs"] == ["Timer"]
+    setUp(client, value=0, skipZero=True, retries=0)
+    sendSub(client, "second")
+    assert waitFor(lambda: results(client)[0]["user"] == "second" and results(client)[0]["deliveries"].get("Timer"))
+    assert results(client)[0]["deliveries"]["Timer"]["skipped"] is True
+    assert client.get("/api/public").json()["status"]["failingOutputs"] == ["Timer"]
+
+
 def testZeroSecondResultIsSentWhenSkipIsOff(client, receiver):
     setUp(client)
     sendSub(client)
