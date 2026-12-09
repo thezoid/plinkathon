@@ -34,7 +34,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from pydantic_core import PydanticCustomError
 
-from . import paths
+from . import keyframes, paths
 from .filenames import fileNameProblem, problemMessage
 from .sounds import soundTypes
 
@@ -57,6 +57,20 @@ def clearOrRefuse(value: str, info: ValidationInfo, kind: str, message: str) -> 
         print(f"[plinkathon] settings.json: {info.field_name} {value!r} was cleared ({message})")
         return ""
     raise PydanticCustomError(kind, message)
+
+
+def checkKeyframeText(value: str, info: ValidationInfo) -> str:
+    """Keyframe text is kept as typed when it passes. A bad one is cleared with a console line when settings.json is read, and refused on every other path."""
+    if not value.strip():
+        return ""
+    kind = "enter" if info.field_name == "customEnterKeyframes" else "exit"
+    message = keyframes.problem(value, kind)
+    if message is None:
+        return value
+    if info.context and info.context.get("fromDisk"):
+        print(f"[plinkathon] settings.json: {info.field_name} was cleared ({message}). Custom keyframes effects play a fade.")
+        return ""
+    raise PydanticCustomError("keyframes", message)
 
 
 def checkFileName(value: str, info: ValidationInfo, extensions: tuple[str, ...], endings: str, example: str) -> str:
@@ -85,7 +99,7 @@ def checkColor(value: str, info: ValidationInfo) -> str:
 
 effectLabels = labels(
     fade="Fade", pop="Pop up", zoom="Zoom in", slideLeft="Slide, left side", slideRight="Slide, right side",
-    slideUp="Slide, bottom edge", slideDown="Slide, top edge", drop="Drop", flip="Flip", none="None (instant)",
+    slideUp="Slide, bottom edge", slideDown="Slide, top edge", drop="Drop", flip="Flip", none="None (instant)", custom="Custom keyframes",
 )
 easingLabels = labels(smooth="Smooth", snappy="Snappy", bounce="Bouncy overshoot", gentle="Gentle", linear="Linear")
 
@@ -292,8 +306,10 @@ class LookSettings(BaseModel):
 
 # animation
 
-effectNames = Literal["fade", "pop", "zoom", "slideLeft", "slideRight", "slideUp", "slideDown", "drop", "flip", "none"]
+effectNames = Literal["fade", "pop", "zoom", "slideLeft", "slideRight", "slideUp", "slideDown", "drop", "flip", "none", "custom"]
 easingNames = Literal["smooth", "snappy", "bounce", "gentle", "linear"]
+enterKeyframesExample = '[{"opacity": 0, "transform": "scale(0.6)"}, {"opacity": 1, "transform": "scale(1)"}]'
+exitKeyframesExample = '[{"opacity": 1, "transform": "scale(1)"}, {"opacity": 0, "transform": "scale(0.6)"}]'
 
 
 class AnimationSettings(BaseModel):
@@ -318,6 +334,18 @@ class AnimationSettings(BaseModel):
     staggerMs: int = Field(
         120, ge=0, le=3000, title="Recent drops follow the board by (ms)", description="0 moves the board and the list together."
     )
+    customEnterKeyframes: str = Field(
+        "",
+        title="Entrance keyframes",
+        description="Used when Entrance or Big entrance is Custom keyframes. A list of 2 to 12 frames from hidden to shown. Length and easing come from the fields above. The preview plays a fade until the keyframes pass the check. docs/customizing.md lists what you can use.",
+        json_schema_extra=widget("textarea", rows=6, check="keyframes", placeholder=enterKeyframesExample),
+    )
+    customExitKeyframes: str = Field(
+        "",
+        title="Exit keyframes",
+        description="Used when Exit is Custom keyframes. A list of 2 to 12 frames from shown to hidden. Length and easing come from the fields above. The preview plays a fade until the keyframes pass the check.",
+        json_schema_extra=widget("textarea", rows=6, check="keyframes", placeholder=exitKeyframesExample),
+    )
     ballEntry: Literal["fall", "pop"] = Field(
         "fall", title="Balls arrive by", json_schema_extra=labels(fall="Falling in from above", pop="Popping in at the top")
     )
@@ -340,6 +368,11 @@ class AnimationSettings(BaseModel):
     reduceMotion: bool = Field(
         False, title="Reduce motion", description="Plain fades only, no shake, no confetti. Results still play out the same."
     )
+
+    @field_validator("customEnterKeyframes", "customExitKeyframes")
+    @classmethod
+    def keyframeText(cls, value: str, info: ValidationInfo) -> str:
+        return checkKeyframeText(value, info)
 
     def entranceTotalMs(self) -> int:
         if self.reduceMotion:
