@@ -4,15 +4,15 @@ milestone: v1.0
 current_phase: 01
 current_phase_name: Foundations and Windows download
 status: verifying
-stopped_at: Completed 04-06-PLAN.md
-last_updated: "2026-12-09T12:12:48.053Z"
+stopped_at: Completed 04-07-PLAN.md
+last_updated: "2026-12-09T12:30:18.854Z"
 last_activity: "2026-12-08: Phase 01 execution started"
-state_head: 077a9863dda0b3386996ce1437f8e70e237d1461
+state_head: 4f3007319ef314586fb4d77bb8a77fb47fcb5dfd
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 19
-  completed_plans: 18
+  completed_plans: 19
 last_activity_desc: Phase 01 execution started
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 Phase: 01 (Foundations and Windows download): EXECUTING
 Plan: 5 of 5
-Status: Executing phase 04 (plans 04-01 to 04-06 done, 04-07 remains)
+Status: Phase 04 complete, ready for verification
 Last activity: 2026-12-08: Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -74,6 +74,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 04 P04 | 40min | 3 tasks | 8 files |
 | Phase 04 P05 | 50min | 3 tasks | 7 files |
 | Phase 4 P06 | 25min | 2 tasks | 5 files |
+| Phase 04 P07 | 45min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -107,6 +108,7 @@ Recent decisions affecting current work:
 - [Phase 04]: Overlay render loop schedules frames only while something moves (requestDraw, redraw, keepAnimating)
 - [Phase 04]: 04-05: keyframe check state is derived per paint; stale answers dropped by ticket plus text comparison
 - [Phase 4]: Jackpot zoom animates the canvas inside the clipping .boardView, because a scale on an overflow:hidden element scales its clip box too
+- [Phase 04]: 04-07: frozen exe proven by the same keyframe message as the source; decisions 18 and 19 stay provisional with a narrower option each
 
 ### Pending Todos
 
@@ -148,6 +150,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T12:12:47.234Z
-Stopped at: Completed 04-06-PLAN.md
+Last session: 2026-12-09T12:30:18.272Z
+Stopped at: Completed 04-07-PLAN.md
 Resume file: None
