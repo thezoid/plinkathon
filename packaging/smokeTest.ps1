@@ -339,7 +339,7 @@ function checkSecondCopy {
   if (-not $hasExited) { stopExe $second }
   $exitCode = if ($hasExited) { $second.ExitCode } else { "still running" }
   check "second copy exits with code 1 within 20 seconds" ($hasExited -and $exitCode -eq 1) "exit code: $exitCode"
-  check "second copy output names the port" ((readLogs "second").Contains("$port")) "port $port not in its output"
+  check "second copy output says the port is in use" ((readLogs "second").Contains("Port $port is already in use")) "no 'Port $port is already in use' in its output"
   check "second copy leaves the data folder as it was" ((fingerprint $dataFolder) -eq $before) "files in the data folder changed"
   check "second copy leaves the first copy running" ((getStatus "http://127.0.0.1:$port/api/health") -eq 200) "first copy does not answer"
 }
