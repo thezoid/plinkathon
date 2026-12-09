@@ -4,15 +4,15 @@ milestone: v1.0
 current_phase: 01
 current_phase_name: Foundations and Windows download
 status: verifying
-stopped_at: Completed 04-04-PLAN.md
-last_updated: "2026-12-09T11:43:53.384Z"
+stopped_at: Completed 04-05-PLAN.md
+last_updated: "2026-12-09T12:01:17.061Z"
 last_activity: "2026-12-08: Phase 01 execution started"
-state_head: b55e1cbf1162ec33e6b9a5972e3e5bdeb77e8b4e
+state_head: 8a5cea74f835375fe0da4346586ab7b4e6a7a2df
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 19
-  completed_plans: 16
+  completed_plans: 17
 last_activity_desc: Phase 01 execution started
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 Phase: 01 (Foundations and Windows download): EXECUTING
 Plan: 5 of 5
-Status: Executing phase 04 (plans 04-01 to 04-04 done, 04-05 to 04-07 remain)
+Status: Executing phase 04 (plans 04-01 to 04-05 done, 04-06 to 04-07 remain)
 Last activity: 2026-12-08: Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -72,6 +72,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 04 P02 | 30min | 3 tasks | 7 files |
 | Phase 04 P03 | 45min | 3 tasks | 6 files |
 | Phase 04 P04 | 40min | 3 tasks | 8 files |
+| Phase 04 P05 | 50min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -103,6 +104,7 @@ Recent decisions affecting current work:
 - [Phase 04]: Custom keyframes are built once per play and every failure path ends in settle, with one warning
 - [Phase 04]: Ghost balls: server-picked paths sent as attract, interval from last landing, launch or ghost, only when they land before the widget hides
 - [Phase 04]: Overlay render loop schedules frames only while something moves (requestDraw, redraw, keepAnimating)
+- [Phase 04]: 04-05: keyframe check state is derived per paint; stale answers dropped by ticket plus text comparison
 
 ### Pending Todos
 
@@ -144,6 +146,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T11:43:52.800Z
-Stopped at: Completed 04-04-PLAN.md
+Last session: 2026-12-09T12:01:16.275Z
+Stopped at: Completed 04-05-PLAN.md
 Resume file: None
