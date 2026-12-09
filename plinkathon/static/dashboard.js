@@ -11,7 +11,7 @@ const fieldExtras = {
   "obs.dropMediaSource": { list: "obsInputs" },
   "obs.jackpotMediaSource": { list: "obsInputs" },
 };
-const rangeFields = { "overlay.soundVolume": { min: 0, max: 100, step: 1 }, "overlay.pegScale": { min: 0.4, max: 2.5, step: 0.05 }, "overlay.ballScale": { min: 0.4, max: 2.5, step: 0.05 }, "overlay.rowSpacing": { min: 0.5, max: 1.6, step: 0.05 } };
+const rangeFields = { "overlay.soundVolume": { min: 0, max: 100, step: 1 }, "overlay.tickVolume": { min: 0, max: 100, step: 1 }, "overlay.landVolume": { min: 0, max: 100, step: 1 }, "overlay.jackpotVolume": { min: 0, max: 100, step: 1 }, "overlay.pegScale": { min: 0.4, max: 2.5, step: 0.05 }, "overlay.ballScale": { min: 0.4, max: 2.5, step: 0.05 }, "overlay.rowSpacing": { min: 0.5, max: 1.6, step: 0.05 } };
 
 const slotPresets = {
   classic: { name: "Classic 9 (default)", slots: [["5x", 5, 1, "#FF5D8F"], ["2x", 2, 8, "#F2C14E"], ["1.5x", 1.5, 28, "#3DDC97"], ["1x", 1, 56, "#5BC0EB"], ["0.5x", 0.5, 70, "#9B8AC4"], ["1x", 1, 56, "#5BC0EB"], ["1.5x", 1.5, 28, "#3DDC97"], ["2x", 2, 8, "#F2C14E"], ["5x", 5, 1, "#FF5D8F"]] },
@@ -432,6 +432,7 @@ function renderField(prop, binding, { id, path }) {
 
   if (widget === "slots") return renderSlotEditor(prop);
   if (widget === "objectList") return renderObjectList(prop, binding, path);
+  if (widget === "soundFile") return renderSoundField(prop, binding, { id, path });
 
   if (prop.type === "boolean") {
     const input = el("input", { type: "checkbox", role: "switch", id, onchange: (e) => binding.set(e.target.checked) });
@@ -924,6 +925,7 @@ async function init() {
     $("version").textContent = `v${health.version}`;
     $("sourceLink").href = health.source;
     renderSettings();
+    loadSoundList(true);
     loadResults();
   } catch (err) {
     toast(`Couldn't load settings: ${err.message}`, true);
