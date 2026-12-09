@@ -18,6 +18,7 @@ const els = {
   boardBlock: document.getElementById("boardBlock"),
   canvas: document.getElementById("board"),
   banner: document.getElementById("banner"),
+  incoming: document.getElementById("incoming"),
   feed: document.getElementById("feedBlock"),
   settingsVars: document.getElementById("settingsVars"),
   themeLink: document.getElementById("themeLink"),
@@ -44,6 +45,7 @@ const tuning = {
   jackpotGapMs: 400, // minimum gap between jackpot sounds
   maxFileVoices: 6, // sound files playing at once; past this a sound stays quiet
   boardCornerRadius: 28,
+  incomingMinMs: 1200, // the incoming banner stays at least this long, even when the pause is shorter
 };
 
 const state = {
@@ -653,6 +655,20 @@ function addToFeed(entry) {
   renderFeed(true);
 }
 
+// incoming banner: shown on a moment message, during a big entrance's pause. Plain text only.
+
+function showIncoming(drop, durationMs) {
+  if (!state.config || els.boardBlock.hidden) return;
+  const text = fillIncoming(state.config.text.incomingText, drop);
+  if (!text) return;
+  els.incoming.textContent = text;
+  els.incoming.style.setProperty("--incomingMs", `${Math.max(durationMs || 0, tuning.incomingMinMs)}ms`);
+  els.incoming.classList.toggle("reduced", !motionOk());
+  els.incoming.classList.remove("show");
+  void els.incoming.offsetWidth;
+  els.incoming.classList.add("show");
+}
+
 // presence: the widget's entrance and exit. The server decides when; this decides how.
 
 const easings = {
@@ -697,33 +713,41 @@ function settle(el, visible) {
   el.classList.toggle("ghost", !visible && isGhost);
 }
 
-function playPresence(entering) {
+// How one entrance or exit plays: the effect, length, easing and stagger. Reduce motion forces a short fade.
+function presenceSpec(entering, name) {
   const a = anim();
   const reduce = !motionOk();
-  const effect = reduce ? "fade" : entering ? a.enterEffect : a.exitEffect;
-  const duration = Math.min(entering ? a.enterDurationMs : a.exitDurationMs, reduce ? 300 : 99999);
-  const easing = easings[entering ? a.enterEasing : a.exitEasing] || easings.smooth;
-  parts().forEach((el, index) => {
-    const from = getComputedStyle(el);
-    const current = { opacity: from.opacity, transform: from.transform === "none" ? "none" : from.transform };
-    const midway = el.getAnimations().some((x) => x.playState === "running");
-    el.getAnimations().forEach((x) => x.cancel());
-    el.classList.remove("offstage", "ghost");
-    const [hidden, shown] = frames(effect, el);
-    const delay = reduce ? 0 : index * a.staggerMs;
-    const keyframes = entering ? [midway ? current : hidden, shown] : [current, hidden];
-    if (duration === 0 || effect === "none") return settle(el, entering);
-    const run = el.animate(keyframes, { duration, delay, easing, fill: "both" });
-    run.onfinish = () => settle(el, entering);
-  });
+  const seq = sequenceOf(a, name);
+  const effect = reduce ? "fade" : entering ? seq.effect : a.exitEffect;
+  const length = entering ? seq.durationMs : a.exitDurationMs;
+  const easing = easings[entering ? seq.easing : a.exitEasing] || easings.smooth;
+  return { effect, duration: Math.min(length, reduce ? 300 : 99999), easing, stagger: reduce ? 0 : a.staggerMs };
 }
 
-function setPresence(next, animate) {
+function playPart(el, index, entering, spec) {
+  const from = getComputedStyle(el);
+  const current = { opacity: from.opacity, transform: from.transform === "none" ? "none" : from.transform };
+  const midway = el.getAnimations().some((x) => x.playState === "running");
+  el.getAnimations().forEach((x) => x.cancel());
+  el.classList.remove("offstage", "ghost");
+  const [hidden, shown] = frames(spec.effect, el);
+  const keyframes = entering ? [midway ? current : hidden, shown] : [current, hidden];
+  if (spec.duration === 0 || spec.effect === "none") return settle(el, entering);
+  const run = el.animate(keyframes, { duration: spec.duration, delay: index * spec.stagger, easing: spec.easing, fill: "both" });
+  run.onfinish = () => settle(el, entering);
+}
+
+function playPresence(entering, name = "normal") {
+  const spec = presenceSpec(entering, name);
+  parts().forEach((el, index) => playPart(el, index, entering, spec));
+}
+
+function setPresence(next, animate, name = "normal") {
   const visible = next === "shown" || next === "entering";
   const wasVisible = state.presence === "shown" || state.presence === "entering";
   state.presence = next;
   if (!animate) return parts().forEach((el) => settle(el, visible));
-  if (visible !== wasVisible || next === "entering") playPresence(visible);
+  if (visible !== wasVisible || next === "entering") playPresence(visible, name);
 }
 
 // messages
@@ -737,9 +761,11 @@ function handle(msg) {
   } else if (msg.type === "config") {
     applyConfig(msg.config);
   } else if (msg.type === "widget") {
-    if (msg.state === "enter") setPresence("entering", true);
+    if (msg.state === "enter") setPresence("entering", true, msg.sequence === "big" ? "big" : "normal");
     else if (msg.state === "exit") setPresence("exiting", true);
     else if (msg.state === "shown" && state.presence !== "shown" && state.presence !== "entering") setPresence("shown", true);
+  } else if (msg.type === "moment") {
+    if (msg.kind === "incoming") showIncoming(msg.drop, msg.durationMs);
   } else if (msg.type === "drop") {
     spawnBall(msg.drop);
   } else if (msg.type === "landed") {
