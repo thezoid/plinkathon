@@ -12,6 +12,7 @@ Order:
 
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -41,3 +42,20 @@ def dataDirWithReason() -> tuple[Path, str]:
 
 def dataDir() -> Path:
     return dataDirWithReason()[0]
+
+
+def folderProblem(folder: Path) -> str | None:
+    """None when the folder exists (or was just created) and a file can be written in it.
+
+    It never picks another folder: that would split a streamer's settings, queue and results in two.
+    """
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryFile(dir=folder):
+            pass
+    except OSError:
+        return (
+            f"Plinkathon can't write to {folder}. "
+            "Move that folder somewhere you can write, or set PLINKATHON_DATA to another folder."
+        )
+    return None
