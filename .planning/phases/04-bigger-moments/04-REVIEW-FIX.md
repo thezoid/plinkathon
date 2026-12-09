@@ -81,3 +81,51 @@ Not verified: a real OBS 30 browser source. The overlay changes are small (an ea
 _Fixed: 2026-12-09_
 _Fixer: gsd-code-fixer_
 _Iteration: 1_
+
+
+## Iteration 2
+
+**Fixed at:** 2026-12-09
+**Source review:** .planning/phases/04-bigger-moments/04-REVIEW.md (iteration 2)
+**Iteration:** 2
+
+**Summary:**
+- Findings in scope: 3 (fix scope: all)
+- Fixed: 3 (one in part)
+- Skipped: 0 whole findings; one optional part of IN-02 skipped (below)
+
+### WR-01: The keyframe validator still accepts a vertical tab as whitespace
+
+**Status:** fixed
+**Files modified:** `plinkathon/keyframes.py`, `tests/test_keyframes.py`
+**Commit:** 76e7dba
+**Applied fix:** One whitespace class (`ws`, the five ASCII characters CSS reads) now builds `callPattern`, `cubicPattern`, `stepsPattern` and `spacePattern`, so no `\s` is left in the file. New rows in `testBadNumbersAndUnitsAreRefused` (a vertical tab between two transform calls and inside `translateX(...)`) and `testBadEasingsAreRefused` (inside `cubic-bezier`, and before and after the comma in `steps`). Four of the five new rows fail on the old validator; the fifth already failed through the strip and is kept as a pin.
+
+### IN-01: Two jackpots between 0.4 s and 1.2 s apart restart the zoom
+
+**Status:** fixed
+**Files modified:** `plinkathon/static/overlay.js`, `tests/checkZoom.py`
+**Commit:** 3174b5b
+**Applied fix:** `zoomTo` keeps its animation on `state.zoom` and returns early while it is running or pending, so the running zoom finishes undisturbed and its origin is not rewritten. Took the review's first option (skip) because cancel would also snap the board back to full size. `checkZoom.py` gained `checkOverlap` (a jackpot past the gap but inside the zoom adds no second zoom, one after the zoom ended zooms again); it fails on the old overlay. The existing flood check waited only for the gap, which now falls inside the zoom, so it waits for the zoom to end first.
+
+### IN-02: The new `.boardView` wrapper clips a glow a theme or custom CSS puts on the canvas
+
+**Status:** fixed in part
+**Files modified:** `docs/customizing.md`
+**Commit:** c7f0b92
+**Applied fix:** The `.boardView` line in `docs/customizing.md` now says it also clips anything painted outside the canvas, such as a drop-shadow on it, and to put a glow on `.boardView` instead.
+**Skipped part:** the optional change of the dead `.board canvas` selector in `plinkathon/themes/neon.css` to `.boardView`. It would turn on a cyan glow the bundled neon theme has never shown, which is a look decision for the owner (Tier 3), not a correctness fix. Left as is; the selector still matches nothing.
+
+## Iteration 2 verification
+
+Run in the main checkout on `gsd/phase-04-bigger-moments`, not an isolated worktree: the repo's `.venv` and editable install live there. Each browser script started its own server on a scratch data folder and free port and stopped it; nothing touched the owner's port, folder or OBS.
+
+* `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider`: 356 passed, 2 skipped (351 before, so 5 rows added).
+* `checkMoments.py`, `checkMomentsDashboard.py`, `checkGhosts.py`, `checkIdle.py` and `checkZoom.py`: all passed in headless Chromium.
+* `docs/handoff.md` phase 4 test row updated.
+
+Not verified: a real OBS 30 browser source.
+
+_Fixed: 2026-12-09_
+_Fixer: gsd-code-fixer_
+_Iteration: 2_
