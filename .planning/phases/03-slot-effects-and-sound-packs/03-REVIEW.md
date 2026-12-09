@@ -2,7 +2,7 @@
 phase: 03-slot-effects-and-sound-packs
 reviewed: 2026-12-09T00:00:00Z
 depth: standard
-iteration: 2
+iteration: 3
 files_reviewed: 32
 files_reviewed_list:
   - .gitattributes
@@ -49,37 +49,25 @@ status: issues_found
 # Phase 3: Code Review Report
 
 **Reviewed:** 2026-12-09
-**Depth:** standard (iteration 2 of at most 3)
+**Depth:** standard
 **Files Reviewed:** 32
 **Status:** issues_found
 
 ## Summary
 
-Re-reviewed the full Phase 3 diff (5635f2c..HEAD, outside .planning) after the iteration 1 fixes (f665fbc, 981fcfd, 59c8fc8, 57c79d4, cddc611, 16ffec9). All six iteration 1 findings are closed and I found no regressions from the fixes. I re-read `sounds.py` and `filenames.py` line by line and checked each fix against its test: the chunk-walking `wavSeconds` reads from the open file, is bounded by 64 chunks, and returns `None` on a short read, a zero byte rate or a missing data chunk. `findSound` and `listSounds` now share `soundEntries(folder)[:maxListed]`, so the dashboard and the overlay agree. `scandir` and `stat` failures return an empty or skipped result. The Ogg header offsets (Vorbis sample rate at byte 40, Opus pre-skip at byte 38) are correct. The full pytest suite passes (185 passed, 2 skipped) and the tree has no em dashes.
+Third pass over everything changed in `5635f2c..HEAD` outside `.planning`, with the iteration 2 finding (IN-01, a sound file name that is not valid text) re-checked against the fix in `5c4a8b4`. That fix holds: `soundEntries` now drops entries that fail `isEncodable`, `findSound` and `listSounds` both go through it, and `testNameThatIsNotValidTextIsSkippedNotA500` covers the surrogate case. The full suite runs at 186 passed, 2 skipped, the working tree is clean, `node --check` is clean for every changed script, and no em dash appears in any changed file.
 
-The security posture holds. A client name is judged by `fileNameProblem` alone before any filesystem access, only the directory listing's own entry is opened, symlinks are skipped, the response carries `nosniff` and `same-origin` resource policy headers with a fixed audio type, and the settings validators plus the clear-on-load path run with the `fromDisk` context only for `settings.json` (the PUT path still refuses bad values). On the overlay side, the per-kind gaps, the voice cap, the confetti cap and the `level > 0` guard cover the flood and throw cases, and slot effects are looked up by index at landing time without touching the roll, the drop message or `queue.json`. No structural findings or external reviewer evidence were supplied. The necessity rubric was read and nothing in the diff guards against a state that cannot occur in this stack, so there are no necessity findings.
+I re-traced the areas most likely to hide a defect and found nothing new that is wrong in behavior. The WAV chunk walk (`wavSeconds`) is bounded by `maxWavChunks`, handles the streaming size of `0xFFFFFFFF` and a zero byte rate, and cannot read past the file. The Ogg offsets for the Vorbis and Opus identification headers are correct for a one-segment first page. A client name is judged by `fileNameProblem` before any filesystem access and only the directory listing's own entry is opened, so path traversal, device names and symlinks stay closed. The trailing newline that `$` lets through in `plainName` is still refused, because the extension check runs on the unstripped name. On the overlay side, `slotFor` guards a missing or out-of-range index, `playKind` guards a zero or NaN level before any ramp, `throwConfetti` cannot go negative, the jackpot gap gates only the flash, shake and banner (not the sound or the confetti), and `confetti` "auto" keeps the old jackpot rule including `reduceMotion`. `/ws` still carries only file names and colors, so invariant 4 holds. No structural findings or external reviewer evidence were supplied. The necessity rubric was read and nothing in the diff guards against a state that cannot occur in this stack, so there are no necessity findings.
 
-One remaining item, low severity and POSIX only.
+One item remains, documentation only.
 
 ## Info
 
-### IN-01: A sound file name that is not valid text makes /api/sounds answer 500
+### IN-01: Handoff verification rows for phase 3 predate the review fixes that changed shipped code
 
-**File:** `plinkathon/sounds.py:136-141` (`listSounds`), `plinkathon/sounds.py:39-46` (`soundEntries`)
-**Issue:** `soundEntries` keeps every entry with a `.wav` or `.ogg` extension, including ones whose name breaks the plain name rule, so the dashboard can show them as `badName`. On POSIX (run.sh and the Docker image are supported) a file name with bytes that are not valid UTF-8 is decoded by `os.scandir` with surrogate escapes, so `entry.name` holds a lone surrogate. `listSounds` copies that name into the response, and the JSON encoder that FastAPI uses (`ensure_ascii=False`, then UTF-8 encode) raises `UnicodeEncodeError`. I confirmed that encoding step raises for `"\udc80.wav"`. One such file in `data/sounds` (for example from a zip extracted with the wrong code page) makes `/api/sounds` a 500 for as long as it sits there, so every sound field on the dashboard shows "Couldn't list data/sounds" and file checks stay paused. The overlay is unaffected, since `findSound` rejects the name first. Windows names are normally valid text, so this is rare on the daily driver.
-**Fix:** Skip entries whose name cannot be encoded rather than listing them, in `soundEntries`:
-```python
-def hasSoundExtension(name: str) -> bool:
-    return os.path.splitext(name)[1].lower() in soundTypes
-
-def isEncodable(name: str) -> bool:
-    try:
-        name.encode("utf-8")
-    except UnicodeEncodeError:
-        return False
-    return True
-```
-and add `and isEncodable(e.name)` to the comprehension, with a test that fakes a surrogate-named `DirEntry` the way `testUnreadableFolderOrVanishedFileIsNotA500` does.
+**File:** `docs/handoff.md:30-32`
+**Issue:** The three "Phase 3" rows state their results "at commit `67a60b0`": 181 tests, the four Playwright check scripts, and the frozen exe smoke test (43 checks). Since that commit the review fixes changed `plinkathon/sounds.py` (WAV chunk walk, `findSound` limited to the listed 60 files, scandir and stat failures, surrogate names), `plinkathon/static/soundfield.js` (copy) and `tests/test_sounds.py`. The suite is now 186 passed. The rows are honest about the commit they ran at, but a reader of the handoff cannot tell that the exe smoke test and the browser checks were not repeated at the current HEAD, and CLAUDE.md asks for the handoff status to be refreshed and for anything unverified to be listed. The affected paths are exercised only through pytest and the check scripts at fix time (per the fix report), not through the frozen exe.
+**Fix:** Add one line to the phase 3 rows, for example: "Review fixes after `67a60b0` (sounds.py WAV walk, listing cut-off, surrogate names) were checked with `pytest` (186 passed, 2 skipped) and the three browser checks, not with a new `smokeTest.ps1 -Build`." Or re-run `packaging\smokeTest.ps1 -Build` at HEAD and update the commit hash and counts.
 
 _Reviewed: 2026-12-09_
 _Reviewer: gsd-code-reviewer_
