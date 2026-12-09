@@ -179,6 +179,31 @@ def testUnreadableFolderOrVanishedFileIsNotA500(client, monkeypatch):
     assert client.get("/sounds/tick.wav").status_code == 404
 
 
+def testNameThatIsNotValidTextIsSkippedNotA500(client, monkeypatch):
+    folder = client.engine.soundsDir
+    writeWav(folder / "tick.wav")
+
+    class FakeEntry:
+        def __init__(self, name):
+            self.name, self.path = name, str(folder / name)
+
+        def is_file(self, follow_symlinks=True):
+            return True
+
+        def stat(self, follow_symlinks=True):
+            return (folder / "tick.wav").stat()
+
+    class FakeScan:
+        def __enter__(self):
+            return iter([FakeEntry("\udc80.wav"), FakeEntry("tick.wav")])
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr("plinkathon.sounds.os.scandir", lambda _: FakeScan())
+    assert [f["name"] for f in listing(client)["files"]] == ["tick.wav"]
+
+
 def testListingNeedsTokenAndCarriesLimits(client):
     writeWav(client.engine.soundsDir / "tick.wav")
     assert client.get("/api/sounds").status_code == 401

@@ -36,11 +36,21 @@ def hasSoundExtension(name: str) -> bool:
     return os.path.splitext(name)[1].lower() in soundTypes
 
 
+def isEncodable(name: str) -> bool:
+    """False for a name that is not valid text (POSIX surrogate escapes), which JSON cannot carry."""
+    try:
+        name.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def soundEntries(folder: Path) -> list[os.DirEntry]:
-    """Regular files with a sound extension, sorted by lower-cased name. Symlinks are skipped."""
+    """Regular files with a sound extension, sorted by lower-cased name. Symlinks are skipped,
+    and so is a name that is not valid text."""
     try:
         with os.scandir(folder) as found:
-            entries = [e for e in found if hasSoundExtension(e.name) and isPlainFile(e)]
+            entries = [e for e in found if hasSoundExtension(e.name) and isEncodable(e.name) and isPlainFile(e)]
     except OSError:
         return []
     return sorted(entries, key=lambda e: e.name.lower())
