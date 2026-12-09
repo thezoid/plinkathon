@@ -65,7 +65,6 @@ class Engine:
         # widget visibility: hidden -> entering -> shown -> exiting -> hidden
         self.presence = "hidden" if self.settings.animation.autoHide else "shown"
         self.presenceUntil = 0
-        self.presenceSequence = "normal"
         self.holds: dict[str, dict] = {}  # dropId -> announceAt, releaseAt, announced (memory only)
         self.lastActivityMs = 0
         self.peekUntil = 0
@@ -235,7 +234,6 @@ class Engine:
             head = nextQueued(self.queue)  # only a big ball that falls next gets the big entrance; one behind a normal ball is held when it gets to the front
             bigDrop = head if head and head.get("big") else None
             name = "big" if bigDrop else "normal"
-            self.presenceSequence = name
             self.setPresence("entering", now, anim.entranceTotalMs(name), name)
             if bigDrop:  # the pause sits inside the big entrance's own time, so it is not added twice
                 self.startHold(bigDrop, self.presenceUntil - anim.bigBeatMs, self.presenceUntil)

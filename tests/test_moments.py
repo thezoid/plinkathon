@@ -100,7 +100,6 @@ def testBigGiftOpensTheBigEntranceAndTheBallWaitsForAllOfIt(tmp_path):
     start = clock.now
     engine.updatePresence()
     assert widgetMessages(engine)[-1] == {"type": "widget", "state": "enter", "sequence": "big"}
-    assert engine.presenceSequence == "big"
     assert engine.presenceUntil == start + engine.settings.animation.entranceTotalMs("big")
     assert engine.queue[0]["big"] is True and engine.queue[0]["unitCount"] == 10
     clock.now = engine.presenceUntil - 1
@@ -328,7 +327,7 @@ def testExitInterruptedByABigEventReentersWithTheBigSequence(tmp_path):
     engine.presence, engine.presenceUntil = "exiting", clock.now + 400
     gift(engine, 10)
     engine.updatePresence()
-    assert engine.presence == "entering" and engine.presenceSequence == "big"
+    assert engine.presence == "entering"
     assert widgetMessages(engine)[-1] == {"type": "widget", "state": "enter", "sequence": "big"}
 
 
