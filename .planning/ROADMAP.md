@@ -136,11 +136,11 @@ Plans:
   2. The dashboard offers a Mix It Up preset and a Stagetimer preset, each with a contract test of its exact request shape
   3. Each preset's README entry and dashboard note say which product version and date it was checked and whether it was replayed against the real product on this PC or checked against its documentation only; no preset ships for a timer with no documented API
   4. Before resending a result to a target where a resend could add the time twice, the dashboard says so and asks the streamer to confirm
-**Plans:** 5 plans
+**Plans:** 1/5 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 05-01-PLAN.md: Presets as server data in the schema, dropGuid, and contract tests for the Subathon Manager, Mix It Up and Stagetimer requests (wave 1)
+- [x] 05-01-PLAN.md: Presets as server data in the schema, dropGuid, and contract tests for the Subathon Manager, Mix It Up and Stagetimer requests (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 05-02-PLAN.md: Skip results of 0 seconds and Safe to resend in deliver, the skipped record and no retry after a read timeout (wave 2)
@@ -205,7 +205,7 @@ Phase 2 needs the owner to have installed OBS and Streamer.bot, and no later pha
 | 2. Real-world verification | 0/0 | Not started | - |
 | 3. Slot effects and sound packs | 7/7 | In Progress | - |
 | 4. Bigger moments | 7/7 | In Progress | - |
-| 5. Timer presets | 0/0 | Not started | - |
+| 5. Timer presets | 1/5 | In Progress | - |
 | 6. Native Twitch intake | 0/0 | Not started | - |
 | 7. Kick through Streamer.bot | 0/0 | Not started | - |
 | 8. Public repo and release | 0/0 | Not started | - |
