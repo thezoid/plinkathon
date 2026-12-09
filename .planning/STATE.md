@@ -4,15 +4,15 @@ milestone: v1.0
 current_phase: 01
 current_phase_name: Foundations and Windows download
 status: verifying
-stopped_at: Completed 03-03-PLAN.md
-last_updated: "2026-12-09T07:42:10.214Z"
+stopped_at: Completed 03-04-PLAN.md
+last_updated: "2026-12-09T07:55:02.715Z"
 last_activity: "2026-12-08: Phase 01 execution started"
-state_head: ebe60420d3e361efc89a6d89c02816641f0adcf3
+state_head: 40a6fd31fd5374067e6268769fcb50052508d873
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 12
-  completed_plans: 8
+  completed_plans: 9
 last_activity_desc: Phase 01 execution started
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 Phase: 01 (Foundations and Windows download): EXECUTING
 Plan: 5 of 5
-Status: Phase complete: ready for verification
+Status: Phase complete — ready for verification
 Last activity: 2026-12-08: Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -64,6 +64,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 03 P01 | 35min | 3 tasks | 9 files |
 | Phase 03 P02 | 25min | 3 tasks | 6 files |
 | Phase 03 P03 | 30min | 2 tasks | 6 files |
+| Phase 03 P04 | 12min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -87,6 +88,7 @@ Recent decisions affecting current work:
 - [Phase 03]: findSound is the single place deciding what /sounds/{name} serves; scandir listing match, never a joined client path
 - [Phase 03]: Bad sound names, slot sounds, floaterColor and theme names are cleared on disk load (fromDisk context) and refused on every save path
 - [Phase 03]: Overlay sound goes through one playKind: master volume times per-sound volume, a zero level returns before any audio node, a full file voice cap stays quiet
+- [Phase 03]: A slot's own landing sound wins over the jackpot sound on that slot and plays at the landing volume
 
 ### Pending Todos
 
@@ -127,6 +129,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T07:42:09.910Z
-Stopped at: Completed 03-03-PLAN.md
+Last session: 2026-12-09T07:55:02.409Z
+Stopped at: Completed 03-04-PLAN.md
 Resume file: None
