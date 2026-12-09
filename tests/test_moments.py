@@ -3,12 +3,14 @@
 
 import asyncio
 import json
+import random
 
 from conftest import FakeClock
 
 from plinkathon.config import AnimationSettings, Settings, TextSettings
 from plinkathon.engine import Engine
 from plinkathon.events import InboundEvent
+from plinkathon.moments import attractMessage, ghostDue, ghostLandMarginMs
 
 
 def bigEngine(tmp_path, threshold=10, **animation):
@@ -339,3 +341,150 @@ def testRestartReplaysTheBigMomentWithItsHold(tmp_path):
     assert widgetMessages(revived)[-1]["sequence"] == "big" and len(revived.holds) == 1
     runTicks(revived, clock, revived.presenceUntil - clock.now)
     assert [m["type"] for m in revived.sent if m["type"] in ("moment", "drop")] == ["moment", "drop"]
+
+
+# ghost balls: the server sends a path now and then, and changes nothing else
+
+
+def ghostEngine(tmp_path, dropMs=1500, **animation):
+    """Ghost balls on, auto-hide off, a landing just now; every call that could count is a spy."""
+    engine, clock = bigEngine(tmp_path, threshold=0, **{"ghostBalls": True, "autoHide": False, "ghostEveryMs": 2000, **animation})
+    engine.settings.board.dropDurationMs = dropMs
+    engine.presence = "shown"
+    engine.lastActivityMs = clock.now
+    engine.calls = []
+    for name in ("dispatch", "notifyObs", "writeLog"):
+        setattr(engine, name, lambda *args, _name=name, **kwargs: engine.calls.append(_name))
+    return engine, clock
+
+
+def attracts(engine):
+    return [m for m in engine.sent if m["type"] == "attract"]
+
+
+def firstExit(tmp_path, ghostBalls, dropMs=1500, **animation):
+    """Run an idle shown widget with auto-hide on until it starts to exit. Returns the tick time and the ghosts sent on the way."""
+    engine, clock = ghostEngine(tmp_path, dropMs, **{**animation, "autoHide": True, "ghostBalls": ghostBalls})
+    engine.presence = "shown"
+    for _ in range(300):
+        runTicks(engine, clock, 100)
+        if engine.presence == "exiting":
+            break
+    return timesOf(engine, "widget")[-1], timesOf(engine, "attract")
+
+
+def testGhostBallsAreOffByDefault(tmp_path):
+    engine, clock = ghostEngine(tmp_path, ghostBalls=False)
+    runTicks(engine, clock, 60000)
+    assert attracts(engine) == [] and AnimationSettings().ghostBalls is False
+
+
+def testFirstGhostComesAfterTheIntervalAndTheNextOneAfterItLands(tmp_path):
+    engine, clock = ghostEngine(tmp_path)
+    start = clock.now
+    runTicks(engine, clock, 12000)
+    times = timesOf(engine, "attract")
+    assert times[0] == start + 2000
+    assert [b - a for a, b in zip(times, times[1:])] == [1500 + 2000] * (len(times) - 1) and len(times) >= 3
+
+
+def testAttractMessageHoldsOnlyTheFieldsOfAPath(tmp_path):
+    slots = Settings().board.slots
+    for _ in range(50):
+        message = attractMessage(slots, 1500)
+        assert set(message) == {"type", "path", "slotIndex", "slotCount", "durationMs"}
+        assert message["type"] == "attract" and message["slotCount"] == len(slots) and message["durationMs"] == 1500
+        assert len(message["path"]) == len(slots) - 1 and sum(message["path"]) == message["slotIndex"] < len(slots)
+
+
+def testAttractFollowsTheSlotWeights():
+    slots = [slot.model_copy(update={"weight": 0 if i % 2 else 1}) for i, slot in enumerate(Settings().board.slots)]
+    rng = random.Random(7)
+    picked = {attractMessage(slots, 1500, rng)["slotIndex"] for _ in range(500)}
+    assert picked and all(i % 2 == 0 for i in picked)
+
+
+def testGhostsChangeNothingThatCounts(tmp_path):
+    engine, clock = ghostEngine(tmp_path)
+    engine.stats["drops"] = 4
+    before = (engine.lastActivityMs, engine.lastLaunchMs, engine.presence, engine.presenceUntil, list(engine.recent), dict(engine.stats), list(engine.queue))
+    runTicks(engine, clock, 30000)
+    after = (engine.lastActivityMs, engine.lastLaunchMs, engine.presence, engine.presenceUntil, list(engine.recent), dict(engine.stats), list(engine.queue))
+    assert len(attracts(engine)) >= 6 and before == after and engine.calls == []
+    assert {m["type"] for m in engine.sent} <= {"widget", "attract"}
+
+
+def testNoGhostWhenSomethingBlocksIt(tmp_path):
+    engine, clock = ghostEngine(tmp_path)
+    clock.now += 10000
+    engine.presence = "shown"
+    assert ghostDue(engine, clock.now)
+    for presence in ("hidden", "entering", "exiting"):
+        engine.presence = presence
+        assert not ghostDue(engine, clock.now), presence
+    engine.presence = "shown"
+    engine.inFlight["x"] = object()
+    assert not ghostDue(engine, clock.now)
+    engine.inFlight.clear()
+    engine.queue.append({"dropId": "q", "state": "queued"})
+    assert not ghostDue(engine, clock.now)
+    engine.queue.clear()
+    for name, value in (("reduceMotion", True),):
+        setattr(engine.settings.animation, name, value)
+        assert not ghostDue(engine, clock.now)
+        setattr(engine.settings.animation, name, False)
+    engine.settings.board.enabled = False
+    assert not ghostDue(engine, clock.now)
+
+
+def testAHiddenWidgetNeverGetsAGhost(tmp_path):
+    engine, clock = ghostEngine(tmp_path, autoHide=True)
+    engine.presence = "hidden"
+    engine.lastActivityMs = 0
+    runTicks(engine, clock, 30000)
+    assert engine.presence == "hidden" and attracts(engine) == []
+
+
+def testAutoHideDefaultsGetNoGhostAndTheSameExit(tmp_path):
+    withGhosts = firstExit(tmp_path, True, dropMs=3500, holdAfterMs=3500)
+    without = firstExit(tmp_path / "off", False, dropMs=3500, holdAfterMs=3500)
+    assert withGhosts == without and withGhosts[1] == []
+
+
+def testAutoHideWithALongHoldGetsGhostsThatLandBeforeTheExit(tmp_path):
+    engine, clock = ghostEngine(tmp_path, autoHide=True, holdAfterMs=20000)
+    engine.presence = "shown"
+    start = clock.now
+    runTicks(engine, clock, 25000)
+    times = timesOf(engine, "attract")
+    assert len(times) >= 3 and all(at + 1500 + ghostLandMarginMs <= start + 20000 for at in times)
+    off = firstExit(tmp_path / "off", False, holdAfterMs=20000)
+    on = firstExit(tmp_path / "on", True, holdAfterMs=20000)
+    assert on[0] == off[0] and on[1]
+
+
+def testPeekWidensTheGhostWindowTheSameWay(tmp_path):
+    def run(path, ghostBalls):
+        engine, clock = ghostEngine(path, autoHide=True, ghostBalls=ghostBalls, holdAfterMs=0)
+        engine.lastActivityMs = 0
+        engine.presence = "hidden"
+        engine.peek(12)
+        runTicks(engine, clock, 20000)
+        return engine.peekUntil, timesOf(engine, "widget")[-1], timesOf(engine, "attract")
+
+    until, exitAt, times = run(tmp_path / "on", True)
+    assert times and all(at + 1500 + ghostLandMarginMs <= until for at in times)
+    assert (until, exitAt) == run(tmp_path / "off", False)[:2]
+
+
+def testASubDuringAGhostLaunchesAtTheSameTickAsWithoutGhosts(tmp_path):
+    def launchTime(path, ghostBalls):
+        engine, clock = ghostEngine(path, ghostBalls=ghostBalls)
+        runTicks(engine, clock, 2500)
+        engine.handleEvent(InboundEvent(type="sub", user="viewer", count=1))
+        runTicks(engine, clock, 500)
+        return timesOf(engine, "drop"), len(attracts(engine))
+
+    with_ghost, ghosts = launchTime(tmp_path / "on", True)
+    without, none = launchTime(tmp_path / "off", False)
+    assert ghosts == 1 and none == 0 and with_ghost == without and len(with_ghost) == 1
