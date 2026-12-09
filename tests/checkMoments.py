@@ -93,6 +93,14 @@ def checkGuard(page):
     replay(page)
     time.sleep(0.9)
     report("a custom effect with empty text plays a fade with no warning", not page.evaluate("els.boardBlock.classList.contains('offstage')") and len(page.seen["warnings"]) == before, "")
+    padded = '[{"opacity": 0, "easing": " bounce "}, {"opacity": 1}]'  # the server accepts this, so the overlay must play it
+    previewSettings(page, {"enterEffect": "custom", "customEnterKeyframes": padded})
+    page.evaluate(resetScript)
+    replay(page)
+    time.sleep(0.4)
+    run = (boardAnimates(page) or [{}])[-1]
+    easing = ((run.get("frames") or [{}])[0]).get("easing")
+    report("an easing name with spaces around it plays as the named easing with no warning", easing == "cubic-bezier(.34, 1.56, .64, 1)" and len(page.seen["warnings"]) == before, f"easing {easing}, run {run}")
 
 
 def checkRestartAndReduce(page):

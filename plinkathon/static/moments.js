@@ -38,7 +38,9 @@ function customFrame(frame, easingTable) {
   for (const key of customFrameKeys.filter((k) => hasOwn(frame, k))) {
     const value = frame[key];
     if (customBlocked.test(JSON.stringify(value))) throw new Error("a value could load a resource");
-    out[key] = key === "easing" && hasOwn(easingTable, value) ? easingTable[value] : value;
+    // The server accepts an easing name with spaces around it, so look the name up trimmed (the browser refuses " smooth ").
+    const easing = key === "easing" && typeof value === "string" ? value.trim() : value;
+    out[key] = key === "easing" && hasOwn(easingTable, easing) ? easingTable[easing] : easing;
   }
   return out;
 }

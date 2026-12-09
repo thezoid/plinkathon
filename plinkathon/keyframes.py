@@ -65,11 +65,14 @@ filterSpecs = {
 clipSpecs = {"inset": Spec(1, 4, edgeCaps, False), "circle": Spec(1, 3, edgeCaps, False)}
 specTables = {"transform": transformSpecs, "filter": filterSpecs, "clipPath": clipSpecs}
 
-numberToken = re.compile(r"^(-?(?:\d+(?:\.\d+)?|\.\d+))(px|%|deg|rad|turn)?$")
-callPattern = re.compile(r"\s*([A-Za-z][A-Za-z0-9-]*)\(([^()]*)\)")
+# CSS reads ASCII digits and ASCII spaces only, but \d and \s match more in Python, so these patterns and strips stay ASCII.
+asciiSpace = " \t\r\n\f"
+spacePattern = r"[ \t\r\n\f]+"
+numberToken = re.compile(r"^(-?(?:\d+(?:\.\d+)?|\.\d+))(px|%|deg|rad|turn)?$", re.ASCII)
+callPattern = re.compile(r"\s*([A-Za-z][A-Za-z0-9-]*)\(([^()]*)\)", re.ASCII)
 numberText = r"(-?(?:\d+(?:\.\d+)?|\.\d+))"
-cubicPattern = re.compile(rf"^cubic-bezier\(\s*{numberText}\s*,\s*{numberText}\s*,\s*{numberText}\s*,\s*{numberText}\s*\)$")
-stepsPattern = re.compile(r"^steps\(\s*(\d+)\s*(?:,\s*(?:start|end)\s*)?\)$")
+cubicPattern = re.compile(rf"^cubic-bezier\(\s*{numberText}\s*,\s*{numberText}\s*,\s*{numberText}\s*,\s*{numberText}\s*\)$", re.ASCII)
+stepsPattern = re.compile(r"^steps\(\s*(\d+)\s*(?:,\s*(?:start|end)\s*)?\)$", re.ASCII)
 
 
 class RefusedConstant(ValueError):
@@ -129,7 +132,7 @@ def isNumber(value) -> bool:
 def easingFine(value) -> bool:
     if not isinstance(value, str):
         return False
-    text = value.strip()
+    text = value.strip(asciiSpace)  # the overlay trims the same way before it looks the name up
     if text in easingNames:
         return True
     cubic = cubicPattern.match(text)
@@ -155,7 +158,7 @@ def findSpec(table: dict, name: str) -> Spec | None:
 def splitCalls(text: str):
     """The name(args) calls in a value, or None when anything else is in it."""
     calls, position = [], 0
-    while position < len(text.rstrip()):
+    while position < len(text.rstrip(asciiSpace)):
         found = callPattern.match(text, position)
         if not found:
             return None
@@ -168,7 +171,7 @@ def shapeProblem(where: str, key: str, value) -> str | None:
     """transform, filter and clipPath: the word none, or a short list of allowed functions."""
     if not isinstance(value, str):
         return badNumber(where, key, json.dumps(value))
-    if value.strip().lower() == "none":
+    if value.strip(asciiSpace).lower() == "none":
         return None
     calls = splitCalls(value)
     if not calls or (key == "clipPath" and len(calls) > 1):
@@ -182,15 +185,19 @@ def shapeProblem(where: str, key: str, value) -> str | None:
     return None
 
 
+def splitSpaces(text: str) -> list[str]:
+    return [word for word in re.split(spacePattern, text) if word]
+
+
 def argTokens(name: str, args: str) -> list[str]:
     """The arguments of one call: comma separated, except inset and circle which use spaces and 'at'."""
     if name.lower() == "inset":
-        return args.split()
+        return splitSpaces(args)
     if name.lower() == "circle":
-        parts = re.split(r"\s+at\s+", args.strip(), maxsplit=1)
-        radius, position = parts[0].split(), parts[1].split() if len(parts) > 1 else []
+        parts = re.split(rf"{spacePattern}at{spacePattern}", args.strip(asciiSpace), maxsplit=1)
+        radius, position = splitSpaces(parts[0]), splitSpaces(parts[1]) if len(parts) > 1 else []
         return radius + position if len(radius) == 1 and len(position) in (0, 2) else [""]
-    return [part.strip() for part in args.split(",")]
+    return [part.strip(asciiSpace) for part in args.split(",")]
 
 
 def callProblem(where: str, key: str, name: str, args: str) -> str | None:
