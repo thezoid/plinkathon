@@ -8,7 +8,7 @@
 ### Foundations
 
 - [x] **FND-01**: Settings, queue and results land in a predictable data folder however the app was started, and `PLINKATHON_DATA` still overrides it
-- [ ] **FND-02**: Every setting marked secret in the schema is masked or left out of exports without a second hand-kept list
+- [x] **FND-02**: Every setting marked secret in the schema is masked or left out of exports without a second hand-kept list
 - [x] **FND-03**: A request that arrives through a tunnel or with an unexpected Host header never counts as coming from this PC
 
 ### Verification
@@ -17,7 +17,7 @@
 - [ ] **VER-02**: The overlay's idle CPU cost in OBS is measured and recorded
 - [ ] **VER-03**: Text updates, media triggers and custom events work against real OBS with password auth
 - [ ] **VER-04**: A sub sent from a real Streamer.bot action drops a ball, and the result arrives in a Streamer.bot action with the right seconds
-- [ ] **VER-05**: `run.bat` and `run.ps1` start the app from a fresh clone in Windows PowerShell 5.1 and PowerShell 7
+- [x] **VER-05**: `run.bat` and `run.ps1` start the app from a fresh clone in Windows PowerShell 5.1 and PowerShell 7
 - [ ] **VER-06**: After an app upgrade, OBS loads the new overlay without the streamer clearing a cache
 
 ### Release
@@ -25,7 +25,7 @@
 - [ ] **REL-01**: The public repo at `thezoid/plinkathon` has passing CI, real source links and no personal data or secrets in its files or history
 - [ ] **REL-02**: A streamer can download a zip, unzip it and start Plinkathon on Windows without Python
 - [ ] **REL-03**: Pushing a `v*` tag builds the wheel and Windows zip, checks that the built exe starts, and attaches both to a GitHub release with notes and checksums
-- [ ] **REL-04**: The Windows zip carries the license, a link to its exact source and third-party notices
+- [x] **REL-04**: The Windows zip carries the license, a link to its exact source and third-party notices
 - [ ] **REL-05**: The README shows an overlay GIF and a dashboard screenshot, and explains the SmartScreen warning
 
 ### Slot effects
@@ -95,18 +95,18 @@ Each v1 requirement maps to exactly one phase.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | FND-01 | Phase 1 | Complete |
-| FND-02 | Phase 1 | Pending |
+| FND-02 | Phase 1 | Complete |
 | FND-03 | Phase 1 | Complete |
 | VER-01 | Phase 2 | Pending |
 | VER-02 | Phase 2 | Pending |
 | VER-03 | Phase 2 | Pending |
 | VER-04 | Phase 2 | Pending |
-| VER-05 | Phase 1 | Pending |
+| VER-05 | Phase 1 | Complete |
 | VER-06 | Phase 2 | Pending |
 | REL-01 | Phase 8 | Pending |
 | REL-02 | Phase 1 | Pending |
 | REL-03 | Phase 8 | Pending |
-| REL-04 | Phase 1 | Pending |
+| REL-04 | Phase 1 | Complete |
 | REL-05 | Phase 8 | Pending |
 | SLOT-01 | Phase 3 | Pending |
 | SLOT-02 | Phase 3 | Pending |

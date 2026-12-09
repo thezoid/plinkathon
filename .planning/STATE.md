@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 01
 current_phase_name: Foundations and Windows download
-status: executing
-stopped_at: Completed 01-04-PLAN.md
-last_updated: "2026-12-09T03:41:38.695Z"
+status: verifying
+stopped_at: Completed 01-05-PLAN.md
+last_updated: "2026-12-09T04:08:39.919Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 01 execution started
-state_head: 3ddcf6993b2d549451860e3a5382c71494efb75d
+state_head: eb920919b804b8843a95367706d83a96a5190b6a
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 5
-  completed_plans: 4
+  completed_plans: 5
 ---
 
 # Project State
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 Phase: 01 (Foundations and Windows download) — EXECUTING
 Plan: 5 of 5
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-08 — Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -60,6 +60,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P02 | 13min | 3 tasks | 8 files |
 | Phase 01 P03 | 11min | 2 tasks | 5 files |
 | Phase 01 P04 | 28min | 3 tasks | 7 files |
+| Phase 01 P05 | 80min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -78,6 +79,8 @@ Recent decisions affecting current work:
 - [Phase 01]: [01-03] A failed exe start waits for Enter once, only on a terminal, then exits 1
 - [Phase 01]: [01-04] Zip is written with ZipArchive and forward slash names, because Compress-Archive in 5.1 writes backslashes
 - [Phase 01]: [01-04] setuptools, pkg_resources and _distutils_hack excluded from the exe; the lock file keeps build tools below a marker line
+- [Phase 01]: [01-05] Docs name the tunnel that sends localhost as Host and adds no header as a gap the trust rule cannot see, and advise turning Trust this PC off before any tunnel or proxy
+- [Phase 01]: [01-05] The second-copy check covers one port; two copies on different ports must not share a data folder
 
 ### Pending Todos
 
@@ -111,6 +114,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T03:41:38.641Z
-Stopped at: Completed 01-04-PLAN.md
+Last session: 2026-12-09T04:08:39.870Z
+Stopped at: Completed 01-05-PLAN.md
 Resume file: None
