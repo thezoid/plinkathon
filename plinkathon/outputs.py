@@ -72,7 +72,10 @@ class OutputDispatcher:
             return skippedRecord()
         if not target.url.strip().startswith(("http://", "https://")):
             return {"ok": False, "status": None, "error": "URL must start with http:// or https://", "attempts": 0, "ms": 0, "mayHaveApplied": False}
-        request = buildRequest(target, values, secret)
+        try:
+            request = buildRequest(target, values, secret)
+        except ValueError as err:  # UnicodeError is a ValueError: a lone surrogate in a viewer name cannot be encoded
+            return {"ok": False, "status": None, "error": f"the request could not be built: {err}. Check the URL, Headers and Body.", "attempts": 0, "ms": 0, "mayHaveApplied": False}
         attempts, error, status, mayHaveApplied = 0, None, None, False
         for attempt in range(target.retries + 1):
             attempts = attempt + 1

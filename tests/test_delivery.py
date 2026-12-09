@@ -258,6 +258,19 @@ def testARequestThatCannotBeBuiltIsARecordNotAnException(over):
     assert record["error"].startswith("the request could not be built: ") and record["error"].endswith("Check the URL and Headers.")
 
 
+@pytest.mark.parametrize("over", [
+    {"url": "http://timer.local/add?u={user}"},
+    {"method": "POST", "bodyTemplate": "u={user}"},
+])
+def testANameThatCannotBeEncodedIsARecordNotAnException(over):
+    handler = Counter()
+    target = OutputTarget(**{"url": "http://timer.local/add", "method": "GET", "sign": False, "retries": 2, **over})
+    record = deliverThrough(handler, target, sampleValues(user="a\ud800b"))
+    assert handler.calls == 0
+    assert (record["ok"], record["attempts"], record["mayHaveApplied"]) == (False, 0, False)
+    assert record["error"].startswith("the request could not be built: ") and record["error"].endswith("Check the URL, Headers and Body.")
+
+
 @pytest.mark.parametrize("raises", [httpx.LocalProtocolError, httpx.UnsupportedProtocol])
 def testALocalRefusalIsNotCalledMaybeApplied(raises):
     handler = Counter(raises)
