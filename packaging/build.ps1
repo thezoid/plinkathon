@@ -56,6 +56,19 @@ function prepareVenv {
   return $python
 }
 
+function checkNoticeVersions {
+  # The notices name the exact Python and OpenSSL they were reviewed against. A patch update must not ship stale ones.
+  param([string]$repo, [string]$python)
+  $reported = @(& $python -c "import platform, ssl; print(platform.python_version()); print(ssl.OPENSSL_VERSION.split()[1])")
+  if ($LASTEXITCODE -ne 0 -or $reported.Count -ne 2) { throw "could not read the Python and OpenSSL versions from the build venv" }
+  $notices = [System.IO.File]::ReadAllText((Join-Path $repo "packaging\nativeNotices.txt"))
+  foreach ($name in @("Python $($reported[0].Trim())", "OpenSSL $($reported[1].Trim())")) {
+    if (-not [regex]::IsMatch($notices, [regex]::Escape($name) + '(?![\d.]*\d)')) {
+      throw "packaging\nativeNotices.txt does not name $name. Review the notices against this runtime, then update the versions in that file."
+    }
+  }
+}
+
 function buildExe {
   param([string]$repo, [string]$python)
   $spec = Join-Path $repo "packaging\plinkathon.spec"
@@ -207,6 +220,7 @@ function runBuild {
   $repo = Split-Path -Parent $PSScriptRoot
   $info = readAppInfo $repo
   $python = prepareVenv $repo
+  checkNoticeVersions $repo $python
   buildExe $repo $python
   $stage = makeStage $repo $info
   copyStaticFiles $repo $stage
