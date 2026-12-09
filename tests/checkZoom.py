@@ -12,8 +12,8 @@ Checks: with the zoom on, a jackpot scales the canvas toward the winning slot an
 scale 1 with no animation left, the banners sit beside the clip box and not inside it, and the clip box
 keeps its size while the canvas grows inside it. With the toggle off, or Reduce motion on, there is no zoom
 (and Reduce motion keeps no shake). Instant results zoom too, a flood of jackpots zooms once per jackpot
-gap, a presence exit and entrance after a zoom still play on the board block, and a jackpot in the first
-and the last slot zoom toward that slot (screenshots mid-zoom).
+gap, a second jackpot inside a running zoom leaves it alone, a presence exit and entrance after a zoom still
+play on the board block, and a jackpot in the first and the last slot zoom toward that slot (screenshots mid-zoom).
 
 Every drop lands in one slot (the others have weight 0) and that slot is a jackpot. An init script records
 every animate call with the target's id, keyframes, options and transform origin at that moment. Screenshots
@@ -199,12 +199,28 @@ def checkFlood(page, port):
     configure(port, board={"maxQueuedBalls": 0})
     zooms = dropAndZoom(page, port, 6)
     time.sleep(0.3)
-    gap = page.evaluate("tuning.jackpotGapMs")
     report("a flood of 6 instant jackpots inside one gap zooms once", len(zoomsOf(page)) == 1, f"zooms: {len(zoomsOf(page))}")
-    time.sleep(gap / 1000 + 0.2)
+    waitFor(page, "els.canvas.getAnimations().length === 0", timeout=4000)
+    time.sleep(page.evaluate("tuning.jackpotGapMs") / 1000 + 0.2)
     sendSub(port)
     waitFor(page, "window.__animates.filter((a) => a.id === 'board').length >= 2", timeout=4000)
-    report("one more jackpot after the gap zooms again", len(zoomsOf(page)) == 2, f"zooms: {len(zoomsOf(page))}")
+    report("one more jackpot after the gap and the zoom zooms again", len(zoomsOf(page)) == 2, f"zooms: {len(zoomsOf(page))}")
+
+
+def checkOverlap(page, port):
+    """A jackpot past the gap but inside the 1200 ms zoom leaves the running zoom alone; one after it zooms again."""
+    configure(port, board={"maxQueuedBalls": 0})
+    zooms = dropAndZoom(page, port)
+    time.sleep(page.evaluate("tuning.jackpotGapMs") / 1000 + 0.2)
+    running = page.evaluate("els.canvas.getAnimations().length")
+    sendSub(port)
+    time.sleep(0.4)
+    report("the first zoom is still running when the second jackpot lands", len(zooms) == 1 and running == 1, f"zooms: {len(zooms)}, running: {running}")
+    report("a jackpot inside a running zoom does not start a second zoom", len(zoomsOf(page)) == 1, f"zooms: {len(zoomsOf(page))}")
+    waitFor(page, "els.canvas.getAnimations().length === 0", timeout=4000)
+    sendSub(port)
+    waitFor(page, "window.__animates.filter((a) => a.id === 'board').length >= 2", timeout=4000)
+    report("one more jackpot after the zoom ended zooms again", len(zoomsOf(page)) == 2, f"zooms: {len(zoomsOf(page))}")
 
 
 def checkEdgeSlots(page, port, shots):
@@ -262,6 +278,7 @@ def runChecks(port, shots):
         checkReduceMotion(page, port)
         checkInstant(page, port)
         checkFlood(page, port)
+        checkOverlap(page, port)
         checkEdgeSlots(page, port, shots)
         checkPresenceAfterZoom(page, port)
         browser.close()

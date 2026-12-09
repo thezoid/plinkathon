@@ -62,6 +62,7 @@ const state = {
   buckets: new Map(),
   flashAt: 0,
   lastCelebrateAt: -Infinity, // when flash, shake and banner last ran, for the jackpot gap
+  zoom: null, // the jackpot zoom's animation, so a second jackpot does not restart it
   feed: [],
   presence: "hidden",
   animateUntil: 0,
@@ -407,9 +408,11 @@ function throwConfetti(drop, now) {
 function zoomTo(slotIndex) {
   const g = state.geometry;
   if (!g) return;
+  // A second jackpot inside the zoom would restart it at full size and move its origin, so the running one finishes first.
+  if (state.zoom && (state.zoom.playState === "running" || state.zoom.playState === "pending")) return;
   els.canvas.style.transformOrigin = `${slotX(g, slotIndex)}px ${g.bucketTop + g.bucketH / 2}px`;
   const full = `scale(${tuning.zoomScale})`;
-  els.canvas.animate(
+  state.zoom = els.canvas.animate(
     [{ transform: "scale(1)" }, { transform: full, offset: 0.25 }, { transform: full, offset: 0.65 }, { transform: "scale(1)" }],
     { duration: tuning.zoomMs, easing: "ease-in-out" },
   );
