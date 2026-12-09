@@ -248,15 +248,15 @@ const sound = {
   },
 };
 
-// One landing, animated or instant: the jackpot sound for a jackpot, otherwise the landing sound.
-function playLanding(drop) {
-  const o = state.config.overlay;
-  if (drop.jackpot) {
-    sound.playKind("jackpot", o.jackpotSound, o.jackpotVolume, (level) => sound.fanfare(level));
-    return;
-  }
+// One landing, animated or instant. landingSound lists the files to try (the slot's own first, then
+// the global choice); the first one that is ready plays, otherwise the last choice, which falls to
+// the synthesized note when its file cannot play.
+function playLanding(drop, slot) {
+  const { kind, choices } = landingSound(state.config, drop, slot);
+  const pick = choices.find((c) => c.fileName && soundFiles.isReady(c.fileName)) || choices[choices.length - 1];
   const ratio = drop.baseMs ? drop.resultMs / drop.baseMs : 1;
-  sound.playKind("land", o.landSound, o.landVolume, (level) => sound.chime(ratio, level));
+  const synth = kind === "jackpot" ? (level) => sound.fanfare(level) : (level) => sound.chime(ratio, level);
+  sound.playKind(kind, pick.fileName, pick.volumePercent, synth);
 }
 
 // Every sound file the settings name, so they are fetched and decoded before the first ball lands.
@@ -346,18 +346,26 @@ function ballPosition(ball, now) {
 }
 
 function landBall(ball, now) {
-  const g = state.geometry;
   const drop = ball.drop;
   ball.landedAt = now;
   state.buckets.set(drop.slotIndex, now);
-  const shows = state.config.overlay.floaterShows;
-  const text = shows === "label" ? drop.label : shows === "bonus" ? formatDelta(drop.resultMs - drop.baseMs) : formatDelta(drop.resultMs);
-  if (anim().floaterStyle !== "none") {
+  landingEffects(drop, now, true);
+  keepAnimating(2600);
+}
+
+// Everything a landing does, animated or instant. The slot's choices are read from the current
+// config here, at landing time, so an edit reaches balls that were queued before it. Instant
+// results have no floater (withFloater is false), as before.
+function landingEffects(drop, now, withFloater) {
+  const g = state.geometry;
+  const slot = slotFor(state.config, drop);
+  if (withFloater && anim().floaterStyle !== "none") {
+    const shows = state.config.overlay.floaterShows;
+    const text = shows === "label" ? drop.label : shows === "bonus" ? formatDelta(drop.resultMs - drop.baseMs) : formatDelta(drop.resultMs);
     state.floaters.push({ text, color: drop.color, x: slotX(g, drop.slotIndex), y: g.bucketTop - 6, start: now, style: motionOk() ? anim().floaterStyle : "rise" });
   }
   if (drop.jackpot) celebrate(drop, now);
-  playLanding(drop);
-  keepAnimating(2600);
+  playLanding(drop, slot);
 }
 
 // jackpot
@@ -725,10 +733,7 @@ function handle(msg) {
     spawnBall(msg.drop);
   } else if (msg.type === "landed") {
     const entry = msg.entry;
-    if (entry.instant) {
-      if (entry.jackpot) celebrate(entry, performance.now());
-      playLanding(entry);
-    }
+    if (entry.instant) landingEffects(entry, performance.now(), false);
     addToFeed(entry);
   }
 }
