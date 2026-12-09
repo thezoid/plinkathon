@@ -4,7 +4,7 @@
    The variables below are the theming surface. The dashboard writes them from
    Look settings, then a theme file (data/themes/*.css) and Custom CSS can
    override them. The canvas reads them too, so pegs, balls and the board follow.
-   Stable class names: .stage .widget .boardBlock .banner .incoming .feed .feedItem
+   Stable class names: .stage .widget .boardBlock .boardView .banner .incoming .feed .feedItem
    .feedChip .feedText .feedUser .feedResult .jackpot */
 
 :root {
@@ -53,6 +53,7 @@ body.withBackdrop { background: #160F27; }
 /* Board */
 
 .boardBlock { position: relative; }
+.boardView { overflow: hidden; } /* the jackpot zoom scales the canvas inside this box */
 .boardBlock canvas { display: block; }
 
 .banner {

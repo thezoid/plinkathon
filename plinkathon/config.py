@@ -412,8 +412,15 @@ class AnimationSettings(BaseModel):
     confettiAmount: int = Field(110, ge=0, le=400, title="Confetti pieces")
     jackpotFlash: bool = Field(True, title="Flash the board on a jackpot")
     jackpotShake: bool = Field(True, title="Shake the board on a jackpot")
+    jackpotZoom: bool = Field(
+        False,
+        title="Zoom toward the slot on a jackpot",
+        description="A short zoom into the winning slot and back. Off while Reduce motion is on.",
+    )
     reduceMotion: bool = Field(
-        False, title="Reduce motion", description="Plain fades only, no shake, no confetti. Results still play out the same."
+        False,
+        title="Reduce motion",
+        description="Plain fades only: no shake, zoom, ghost balls or confetti, and custom keyframes are skipped. Results still play out the same.",
     )
 
     @field_validator("customEnterKeyframes", "customExitKeyframes")

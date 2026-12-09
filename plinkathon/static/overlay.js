@@ -47,6 +47,8 @@ const tuning = {
   boardCornerRadius: 28,
   incomingMinMs: 1200, // the incoming banner stays at least this long, even when the pause is shorter
   ghostAlpha: 0.45, // how faint a ghost ball and its trail are
+  zoomScale: 1.25, // jackpot zoom: how far the board scales toward the winning slot
+  zoomMs: 1200, // jackpot zoom: in, hold and back out
 };
 
 const state = {
@@ -399,7 +401,21 @@ function throwConfetti(drop, now) {
   keepAnimating(tuning.confettiMs + 300);
 }
 
-// jackpot: flash, shake and banner. A raid of instant jackpots would restart them hundreds of times,
+// Zoom the canvas toward a slot and back. The canvas sits inside .boardView, which clips to the board's own box,
+// and the animation runs on the canvas: boardBlock already carries the presence animation and the shake (two
+// transform animations on one element override each other), and a transformed clip box would scale with it.
+function zoomTo(slotIndex) {
+  const g = state.geometry;
+  if (!g) return;
+  els.canvas.style.transformOrigin = `${slotX(g, slotIndex)}px ${g.bucketTop + g.bucketH / 2}px`;
+  const full = `scale(${tuning.zoomScale})`;
+  els.canvas.animate(
+    [{ transform: "scale(1)" }, { transform: full, offset: 0.25 }, { transform: full, offset: 0.65 }, { transform: "scale(1)" }],
+    { duration: tuning.zoomMs, easing: "ease-in-out" },
+  );
+}
+
+// jackpot: flash, shake, zoom and banner. A raid of instant jackpots would restart them hundreds of times,
 // so one celebration per jackpotGapMs is enough.
 
 function celebrate(drop, now) {
@@ -413,6 +429,7 @@ function celebrate(drop, now) {
       { duration: 520, easing: "ease-out" },
     );
   }
+  if (a.jackpotZoom && motionOk()) zoomTo(drop.slotIndex);
   els.banner.textContent = state.config.text.jackpotText;
   els.banner.classList.remove("show");
   void els.banner.offsetWidth;
