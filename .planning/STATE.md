@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-08)
 
 **Core value:** A streamer can make the board their own without touching code, and every sub reliably becomes a ball on stream and the right number of seconds in their timer.
-**Current focus:** Phase 01 — Foundations and Windows download
+**Current focus:** Phase 01: Foundations and Windows download
 
 ## Current Position
 
-Phase: 01 (Foundations and Windows download) — EXECUTING
+Phase: 01 (Foundations and Windows download): EXECUTING
 Plan: 5 of 5
-Status: Phase complete — ready for verification
-Last activity: 2026-12-08 — Phase 01 execution started
+Status: Phase complete: ready for verification
+Last activity: 2026-12-08: Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
 

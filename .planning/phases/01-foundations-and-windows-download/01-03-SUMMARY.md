@@ -42,7 +42,7 @@ key-decisions:
 patterns-established:
   - "Tests that call main() with a faked isFrozen must set PLINKATHON_DATA to a tmp folder, or the frozen branch would reach the real LOCALAPPDATA"
 
-requirements-completed: [FND-01, REL-02]
+requirements-completed: [FND-01]
 
 coverage:
   - id: D1
