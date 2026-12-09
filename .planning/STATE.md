@@ -150,6 +150,7 @@ None.
 | 02 | waiting_on_installs: needs OBS 30, current OBS and Streamer.bot on the test PC; roadmap lets phases 3 to 7 run first | /gsd-autonomous --only 2 |
 | 03 | human_needed: code, review, security, validation and smoke done at 01481d3; waits on owner question 1 (token-free /sounds/{name}), the fallback order answer, the provisional design picks and real OBS playback (phase 2) | /gsd-verify-work 3 |
 | 04 | human_needed: 4/4 criteria verified in headless Chromium and the full suite; waits on OBS 30 playback and idle cost (phase 2), the owner's looks-and-feel UAT, a frozen-exe smoke rerun at the current head and the five owner questions in 04-07-SUMMARY.md | /gsd-verify-work 4 |
+| 05 | human_needed: 4/4 criteria verified at b3d4442 (423 passed, all check scripts, frozen exe smoke 54 ok in 5.1 and 7); waits on real-product replays of Subathon Manager and Mix It Up, the owner's looks-and-copy pass, the five owner questions in 05-05-SUMMARY.md and OBS 30 (phase 2) | /gsd-verify-work 5 |
 
 ## Deferred Items
 
