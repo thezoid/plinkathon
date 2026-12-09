@@ -14,9 +14,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from . import __version__, sourceUrl
-from .config import OutputTarget, Settings, withoutSecrets
+from .config import OutputTarget, Settings
 from .engine import Engine
 from .events import InboundEvent
+from .redact import withoutSecrets
 from .security import requireAuth, requireToken
 from .templates import templateVariables
 
@@ -106,7 +107,13 @@ async def getSchema():
 @app.get("/api/settings/defaults", tags=["settings"])
 async def getDefaults():
     """Factory settings, minus generated secrets. Used by Reset tab to defaults."""
-    return withoutSecrets(Settings().model_dump())
+    return withoutSecrets(Settings().model_dump(), Settings)
+
+
+@app.post("/api/settings/export", dependencies=[Depends(requireAuth)], tags=["settings"])
+async def exportSettings(draft: dict = Body(...)):
+    """The settings as typed (saved or not), minus secrets and output header values. Nothing is validated or saved."""
+    return withoutSecrets(draft, Settings)
 
 
 @app.get("/api/templates/variables", tags=["outputs"])

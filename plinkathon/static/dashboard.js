@@ -6,7 +6,6 @@
 const $ = (id) => document.getElementById(id);
 
 const sectionOrder = ["board", "events", "overlay", "animation", "text", "outputs", "obs", "access"];
-const secretFields = { outputs: ["signingSecret"], obs: ["password"], access: ["apiToken"] };
 const fieldExtras = {
   "obs.lastDropTextSource": { list: "obsInputs" },
   "obs.dropMediaSource": { list: "obsInputs" },
@@ -55,13 +54,13 @@ function debounce(fn, ms) {
   return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), ms); };
 }
 
-function toast(message, isError = false) {
+function toast(message, isError = false, ms = isError ? 5500 : 2400) {
   const box = $("toast");
   box.textContent = message;
   box.classList.toggle("error", isError);
   box.classList.add("show");
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => box.classList.remove("show"), isError ? 5500 : 2400);
+  toast.timer = setTimeout(() => box.classList.remove("show"), ms);
 }
 
 function el(tag, attrs = {}, children = []) {
@@ -122,12 +121,6 @@ function randomToken() {
   const bytes = new Uint8Array(24);
   crypto.getRandomValues(bytes);
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function stripSecrets(data) {
-  const out = clone(data);
-  for (const [section, keys] of Object.entries(secretFields)) keys.forEach((k) => out[section] && delete out[section][k]);
-  return out;
 }
 
 // API
@@ -803,13 +796,19 @@ async function save() {
   }
 }
 
-function exportSettings() {
-  const blob = new Blob([JSON.stringify(stripSecrets(ui.draft), null, 2)], { type: "application/json" });
+async function exportSettings() {
+  let clean;
+  try {
+    clean = await apiFetch("/api/settings/export", { method: "POST", body: JSON.stringify(ui.draft) });
+  } catch (err) {
+    return toast(err.message, true);
+  }
+  const blob = new Blob([JSON.stringify(clean, null, 2)], { type: "application/json" });
   const link = el("a", { href: URL.createObjectURL(blob), download: "plinkathon-settings.json" });
   document.body.append(link);
   link.click();
   link.remove();
-  toast("Exported without your token, secret or OBS password");
+  toast("Exported without your secrets or output header values. Output URLs and bodies are included and may hold keys, so check them before you share the file.", false, 9000);
 }
 
 async function importSettings(file) {

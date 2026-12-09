@@ -8,12 +8,17 @@ optionally a description or widget hint). No JS changes needed.
 Widget hints (json_schema_extra={"widget": ...}):
   duration    seconds, typed as 1:30, 90s, 2m
   color       color picker plus hex text
-  secret      masked text with Show, Copy, New
+  secret      masked text with Show, Copy, New. Also keeps the field out of exports and defaults
   textarea    multi-line text
   template    multi-line text with the template variable chips underneath
   slots       the plinko slot table
   objectList  a list of sub-models, rendered as editable cards (used for outputs)
   themeFile   text input with a list of CSS files found in data/themes
+
+Other schema hints (json_schema_extra={"secretPart": ...}):
+  headerValues  keeps header names in exports but not their values
+
+redact.py reads these hints from the schema. There is no list of secrets to keep in step.
 """
 
 from __future__ import annotations
@@ -303,7 +308,7 @@ class OutputTarget(BaseModel):
     )
     method: Literal["POST", "PUT", "GET"] = Field("POST", title="Method")
     url: str = Field("", title="URL", description="Template variables work here too, URL-encoded for you.")
-    headers: str = Field("", title="Headers", description="One per line, like Authorization: Bearer abc", json_schema_extra=widget("textarea", rows=2))
+    headers: str = Field("", title="Headers", description="One per line, like Authorization: Bearer abc", json_schema_extra=widget("textarea", rows=2, secretPart="headerValues"))
     bodyTemplate: str = Field(
         defaultBody,
         title="Body",
@@ -400,16 +405,6 @@ class Settings(BaseModel):
             "dropDurationMs": self.board.dropDurationMs,
             "jackpotAt": self.board.jackpotAt,
         }
-
-
-secretPaths = [("outputs", "signingSecret"), ("obs", "password"), ("access", "apiToken")]
-
-
-def withoutSecrets(data: dict) -> dict:
-    clean = json.loads(json.dumps(data))
-    for section, key in secretPaths:
-        clean.get(section, {}).pop(key, None)
-    return clean
 
 
 def atomicWriteJson(path: Path, data) -> None:
