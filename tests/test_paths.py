@@ -146,10 +146,10 @@ def testOnlyTheWildcardIPv6HostAsksForDualStack(monkeypatch, host, wantsDualStac
     listener, problem = claimPort(host, 1)
     listener.close()
     assert problem is None
-    assert asked["dualstack_ipv6"] == (wantsDualStack and socket.has_dualstack_ipv6())
+    assert asked["dualstack_ipv6"] == (wantsDualStack and sys.platform != "win32" and socket.has_dualstack_ipv6())
 
 
-@pytest.mark.skipif(not socket.has_dualstack_ipv6(), reason="this machine has no dual-stack IPv6")
+@pytest.mark.skipif(sys.platform == "win32" or not socket.has_dualstack_ipv6(), reason="dual-stack is only asked for off Windows")
 def testWildcardIPv6HostStillTakesIPv4Clients():
     port = freePort()
     listener, problem = claimPort("::", port)
@@ -320,7 +320,10 @@ def testCtrlCAfterStartReturnsQuietlyWithoutWaiting(monkeypatch, freePortStart, 
     port, waits = freePortStart
     monkeypatch.setattr(paths, "isFrozen", lambda: frozen)
     monkeypatch.setattr("uvicorn.Server.run", fakeServerRun(started=True, interrupted=True))
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        pytest.fail("Ctrl+C after start must end main() quietly")
     assert waits == []
     assertPortIsFree(port)
 

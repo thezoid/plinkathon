@@ -19,7 +19,7 @@ import uvicorn
 
 from . import paths
 
-STARTUP_FAILURE = 3  # uvicorn.run's exit code for a start that never finished
+startupFailureCode = 3  # uvicorn.run's exit code for a start that never finished
 
 
 def claimPort(host: str, port: int) -> tuple[socket.socket | None, str | None]:
@@ -28,7 +28,8 @@ def claimPort(host: str, port: int) -> tuple[socket.socket | None, str | None]:
     get past this check, and a second copy never loads or rewrites the first copy's queue."""
     family = socket.AF_INET6 if ":" in host else socket.AF_INET
     try:
-        dualStack = host == "::" and socket.has_dualstack_ipv6()  # keep "::" taking IPv4 clients too, as uvicorn's own bind did on Linux
+        # Match the OS default uvicorn's own bind kept: "::" takes IPv4 clients too off Windows, and stays IPv6 only on Windows.
+        dualStack = host == "::" and sys.platform != "win32" and socket.has_dualstack_ipv6()
         return socket.create_server((host, port), family=family, dualstack_ipv6=dualStack), None
     except OSError:
         return None, (
@@ -71,12 +72,9 @@ def serve() -> None:
         # Proxy header handling stays off: request.client is always the TCP peer, whatever X-Forwarded-For or FORWARDED_ALLOW_IPS say.
         config = uvicorn.Config(app, host=host, port=port, log_level="warning", proxy_headers=False)
         server = uvicorn.Server(config)
-        try:
-            server.run(sockets=[listener])
-        except KeyboardInterrupt:
-            pass  # uvicorn re-raises the Ctrl+C it already shut down for; uvicorn.run swallows it too
+        server.run(sockets=[listener])  # a Ctrl+C here or earlier ends in main()
         if not server.started:
-            raise SystemExit(STARTUP_FAILURE)  # never exit 0 after a start that failed, whatever uvicorn version
+            raise SystemExit(startupFailureCode)  # never exit 0 after a start that failed, whatever uvicorn version
     finally:
         listener.close()  # a crashed copy must not keep the port while its window waits for Enter
 
@@ -95,6 +93,8 @@ def main() -> None:
     try:
         serve()
         return
+    except KeyboardInterrupt:
+        return  # Ctrl+C at any point closes quietly, as uvicorn.run did
     except SystemExit as stopped:
         if stopped.code in (0, None) or not paths.isFrozen():
             raise
