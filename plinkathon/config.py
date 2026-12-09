@@ -513,6 +513,11 @@ class OutputTarget(BaseModel):
         json_schema_extra=widget("template"),
     )
     sign: bool = Field(True, title="Sign with HMAC", description="Adds X-Plinkathon-Signature: sha256=... using the signing secret.")
+    skipZero: bool = Field(
+        False,
+        title="Skip results of 0 seconds",
+        description="A ball that lands on 0 seconds sends nothing to this output. Turn this on for timers that turn 0 into a default amount, like Subathon Manager.",
+    )
     timeoutMs: int = Field(3000, ge=250, le=30000, title="Timeout (ms)")
     retries: int = Field(2, ge=0, le=5, title="Retries")
 

@@ -352,7 +352,7 @@ class Engine:
         entry["deliveries"][target.name] = record
         self.targetHealth[target.name] = {"ok": record["ok"], "at": record["at"], "error": record["error"]}
         self.writeLog({"kind": "delivery", "dropId": entry["dropId"], "target": target.name, **record})
-        self.broadcast({"type": "delivery", "dropId": entry["dropId"], "target": target.name, "ok": record["ok"], "status": record["status"]})
+        self.broadcast({"type": "delivery", "dropId": entry["dropId"], "target": target.name, "ok": record["ok"], "status": record["status"], "skipped": record.get("skipped", False)})
         if not record["ok"]:
             print(f"[plinkathon] output '{target.name}' failed for {entry['user']}: {record['error']}")
         self.broadcastStatus()
@@ -461,6 +461,8 @@ class Engine:
                         self.countStats(entry)
                     elif line.get("kind") == "delivery" and line.get("dropId") in self.byId:
                         record = {k: line.get(k) for k in ("ok", "status", "error", "attempts", "ms", "at")}
+                        if line.get("skipped"):
+                            record["skipped"] = True
                         self.byId[line["dropId"]]["deliveries"][line["target"]] = record
             live = {e["dropId"] for e in self.recent}
             self.byId = {k: v for k, v in self.byId.items() if k in live}

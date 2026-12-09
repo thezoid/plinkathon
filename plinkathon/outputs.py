@@ -68,6 +68,8 @@ class OutputDispatcher:
     async def deliver(self, target: OutputTarget, values: dict, secret: str) -> dict:
         """Send with retries. Never raises; returns a delivery record."""
         started = time.time()
+        if target.skipZero and values.get("resultSeconds") == 0:
+            return skippedRecord()
         if not target.url.strip().startswith(("http://", "https://")):
             return {"ok": False, "status": None, "error": "URL must start with http:// or https://", "attempts": 0, "ms": 0}
         request = buildRequest(target, values, secret)
@@ -92,6 +94,11 @@ class OutputDispatcher:
             if attempt < target.retries:
                 await asyncio.sleep(0.5 * (3**attempt))
         return {"ok": False, "status": status, "error": error, "attempts": attempts, "ms": int((time.time() - started) * 1000)}
+
+
+def skippedRecord() -> dict:
+    """A result that was deliberately not sent. ok is True so it is never shown as failed or offered for resend."""
+    return {"ok": True, "skipped": True, "status": None, "error": None, "attempts": 0, "ms": 0}
 
 
 def describeHttpError(err: Exception) -> str:

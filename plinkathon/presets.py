@@ -43,6 +43,7 @@ outputPresets = [
         "target": {
             "name": "Subathon Manager", "method": "POST", "url": "http://127.0.0.1:14040/api/data/control",
             "headers": "", "sign": False, "fireOn": "land", "bodyTemplate": subathonManagerBody,
+            "skipZero": True,
         },
         "check": {
             "product": "Subathon Manager", "version": "v2.0.5", "how": "documentation and source",
@@ -61,6 +62,7 @@ outputPresets = [
         "target": {
             "name": "Mix It Up", "method": "POST", "url": "http://localhost:8911/api/v2/commands/PASTE_COMMAND_ID",
             "headers": "", "sign": False, "fireOn": "land", "bodyTemplate": mixItUpBody,
+            "skipZero": True,
         },
         "check": {
             "product": "Mix It Up", "version": "Developer API v2.0.0", "how": "documentation only",
@@ -77,7 +79,7 @@ outputPresets = [
         # A GET sends no body. Nothing about the viewer goes to Stagetimer's servers: only the room and the seconds.
         # The key sits in a header, because an export keeps URLs but strips header values.
         "target": {
-            "name": "Stagetimer", "method": "GET", "sign": False, "fireOn": "land",
+            "name": "Stagetimer", "method": "GET", "sign": False, "fireOn": "land", "skipZero": True,
             "url": "https://api.stagetimer.io/v1/add_time?room_id=PASTE_ROOM_ID&amount={resultSeconds}s",
             "headers": "Authorization: Bearer PASTE_API_KEY",
         },

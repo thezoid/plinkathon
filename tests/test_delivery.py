@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Delivery rules for timers: skipping 0 second results and not retrying after a timeout that may have been applied."""
+
+import asyncio
+import json
+import time
+
+import httpx
+import pytest
+
+from plinkathon.config import OutputTarget
+from plinkathon.engine import Engine
+from plinkathon.outputs import OutputDispatcher
+from plinkathon.presets import outputPresets
+from plinkathon.templates import buildPayload, templateValues
+
+notRetried = "no answer within 3000 ms. Not retried, because the first try may have added the time. Check your timer, then resend if it's missing."
+
+
+def sampleValues(**over):
+    entry = {
+        "dropId": "fixture01", "user": "fixture_viewer", "type": "sub", "tier": "1", "count": 1, "slotIndex": 3, "label": "1x",
+        "color": "#5BC0EB", "mode": "multiply", "slotValue": 1, "baseMs": 90_000, "resultMs": 90_000,
+        "jackpot": False, "instant": False, "source": "api", "eventId": None, "ts": 1_800_000_000_000,
+    }
+    entry.update(over)
+    return templateValues(buildPayload(entry))
+
+
+def targetWith(**over):
+    return OutputTarget(url="http://timer.local/add", method="GET", sign=False, **over)
+
+
+def deliverThrough(handler, target, values=None):
+    """Runs deliver on a MockTransport (no socket is opened) and returns the record."""
+
+    async def run():
+        dispatcher = OutputDispatcher(httpx.MockTransport(handler))
+        await dispatcher.start()
+        try:
+            return await dispatcher.deliver(target, values or sampleValues(), "secret")
+        finally:
+            await dispatcher.stop()
+
+    return asyncio.run(run())
+
+
+class Counter:
+    def __init__(self, raises=None, status=200):
+        self.calls = 0
+        self.raises = raises
+        self.status = status
+
+    def __call__(self, request):
+        self.calls += 1
+        if self.raises:
+            raise self.raises("slow", request=request)
+        return httpx.Response(self.status, text="x")
+
+
+def waitFor(predicate, timeout=6.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        if predicate():
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def setUp(client, value=0, **over):
+    """One output, and a board whose every slot multiplies by `value`. A full queue rolls at once, so no ball has to fall."""
+    target = {"name": "Timer", "url": "http://timer.local/add", "bodyTemplate": '{"seconds":{resultSeconds}}', **over}
+    slots = client.get("/api/settings/defaults").json()["board"]["slots"]
+    slots = [{**slot, "mode": "multiply", "value": value} for slot in slots]
+    body = {"outputs": {"targets": [target]}, "board": {"slots": slots, "maxQueuedBalls": 0}, "events": {"secondsPerSub": 90}}
+    assert client.put("/api/settings", headers=client.authHeaders, json=body).status_code == 200
+
+
+def results(client):
+    return client.get("/api/results", headers=client.authHeaders).json()
+
+
+def sendSub(client, user="a"):
+    client.post("/api/events", headers=client.authHeaders, json={"type": "sub", "user": user})
+
+
+# skipZero
+
+
+def testZeroSecondResultIsSkippedThroughTheApp(client, receiver, tmp_path):
+    setUp(client, skipZero=True)
+    with client.websocket_connect("/ws?role=dashboard") as ws:
+        assert ws.receive_json()["type"] == "hello"
+        sendSub(client)
+        message = ws.receive_json()
+        while message["type"] != "delivery":
+            message = ws.receive_json()
+    assert set(message) == {"type", "dropId", "target", "ok", "status", "skipped"}
+    assert message["skipped"] is True and message["ok"] is True and message["status"] is None
+    assert receiver.requests == []
+    record = results(client)[0]["deliveries"]["Timer"]
+    assert (record["ok"], record["skipped"], record["status"], record["error"], record["attempts"]) == (True, True, None, None, 0)
+    assert client.get("/api/public").json()["status"]["failingOutputs"] == []
+    dropId = results(client)[0]["dropId"]
+    assert client.post(f"/api/results/{dropId}/resend", headers=client.authHeaders).json() == {"resending": []}
+    assert Engine(tmp_path).byId[dropId]["deliveries"]["Timer"]["skipped"] is True  # survives a restart
+
+
+def testZeroSecondResultIsSentWhenSkipIsOff(client, receiver):
+    setUp(client)
+    sendSub(client)
+    assert waitFor(lambda: receiver.requests)
+    assert json.loads(receiver.requests[0].content)["seconds"] == 0
+    assert waitFor(lambda: results(client)[0]["deliveries"].get("Timer"))
+    assert not results(client)[0]["deliveries"]["Timer"].get("skipped")
+
+
+def testResultAboveZeroIsSentWhenSkipIsOn(client, receiver):
+    setUp(client, value=1, skipZero=True)
+    sendSub(client)
+    assert waitFor(lambda: receiver.requests)
+    assert json.loads(receiver.requests[0].content)["seconds"] == 90
+
+
+def testSendTestFollowsTheSkipRule(client, receiver):
+    client.put("/api/settings", headers=client.authHeaders, json={"events": {"secondsPerSub": 0}})
+    target = {"name": "Draft", "url": "http://draft.local/x", "skipZero": True}
+    record = client.post("/api/outputs/test", headers=client.authHeaders, json=target).json()
+    assert record["ok"] is True and record["skipped"] is True and receiver.requests == []
+    off = client.post("/api/outputs/test", headers=client.authHeaders, json={**target, "skipZero": False}).json()
+    assert off["ok"] is True and not off.get("skipped") and len(receiver.requests) == 1
+
+
+def testSkipComparesTheRenderedWholeSeconds():
+    handler = Counter()
+    record = deliverThrough(handler, targetWith(skipZero=True), sampleValues(resultMs=400))  # 400 ms renders as 0
+    assert handler.calls == 0
+    assert record == {"ok": True, "skipped": True, "status": None, "error": None, "attempts": 0, "ms": 0}
+
+
+def testTimerPresetsSkipZeroAndTheOthersSetNothing():
+    skipping = {preset["key"] for preset in outputPresets if preset["target"].get("skipZero") is True}
+    assert skipping == {"subathonManager", "mixItUp", "stagetimer"}
+    assert not any("skipZero" in preset["target"] for preset in outputPresets if preset["key"] not in skipping)
+
+
+def testSkipZeroSchemaTextAndPlace():
+    props = OutputTarget.model_json_schema()["properties"]
+    assert props["skipZero"]["title"] == "Skip results of 0 seconds"
+    assert props["skipZero"]["description"] == (
+        "A ball that lands on 0 seconds sends nothing to this output. Turn this on for timers that turn 0 into a default amount, like Subathon Manager."
+    )
+    assert props["skipZero"]["default"] is False
