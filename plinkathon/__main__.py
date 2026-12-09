@@ -15,12 +15,15 @@ import uvicorn
 
 
 def main() -> None:
+    from .app import app  # the object, not a "module:app" string, so a frozen build finds it
+
     host = os.environ.get("PLINKATHON_HOST", "127.0.0.1")
     port = int(os.environ.get("PLINKATHON_PORT", "8777"))
     print(f"[plinkathon] dashboard: http://127.0.0.1:{port}/dashboard   overlay: http://127.0.0.1:{port}/overlay")
     if os.environ.get("PLINKATHON_OPEN_BROWSER", "1") == "1" and host in ("127.0.0.1", "localhost"):
         threading.Timer(1.5, webbrowser.open, args=[f"http://127.0.0.1:{port}/dashboard"]).start()
-    uvicorn.run("plinkathon.app:app", host=host, port=port, log_level="warning")
+    # Proxy header handling stays off: request.client is always the TCP peer, whatever X-Forwarded-For or FORWARDED_ALLOW_IPS say.
+    uvicorn.run(app, host=host, port=port, log_level="warning", proxy_headers=False)
 
 
 if __name__ == "__main__":
