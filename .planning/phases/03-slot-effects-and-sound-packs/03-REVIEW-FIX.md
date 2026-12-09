@@ -1,0 +1,77 @@
+---
+phase: 03-slot-effects-and-sound-packs
+fixed_at: 2026-12-09T00:00:00Z
+review_path: .planning/phases/03-slot-effects-and-sound-packs/03-REVIEW.md
+iteration: 1
+findings_in_scope: 6
+fixed: 6
+skipped: 0
+status: all_fixed
+---
+
+# Phase 3: Code Review Fix Report
+
+**Fixed at:** 2026-12-09
+**Source review:** .planning/phases/03-slot-effects-and-sound-packs/03-REVIEW.md
+**Iteration:** 1
+
+**Summary:**
+- Findings in scope: 6 (fix scope: all severities)
+- Fixed: 6
+- Skipped: 0
+
+Ran in the main checkout on `gsd/phase-03-slot-effects-and-sound-packs` (no worktree, per the caller). Nothing pushed, no branch switch.
+
+## Fixed Issues
+
+### WR-01: Valid WAV files with more than about 4 KB of chunks before the data chunk are refused as notAudio
+
+**Files modified:** `plinkathon/sounds.py`, `tests/test_sounds.py`
+**Commit:** f665fbc
+**Applied fix:** `wavSeconds` now takes the open file and walks RIFF chunks with seek and read instead of scanning a 4096 byte head, capped at 64 chunks (`maxWavChunks`) so a hostile file of tiny chunks cannot make the walk long. `clipSeconds` hands the stream over for RIFF files and keeps the head and tail read for Ogg. New test `testWavWithLargeMetadataChunkBeforeDataIsOk` (6000 byte `LIST` chunk before `data`, plus a WAVE file with no data chunk staying `notAudio`) fails on the old code and passes now.
+
+### IN-02: A DirEntry stat or scandir failure in the listing becomes a 500
+
+**Files modified:** `plinkathon/sounds.py`, `tests/test_sounds.py`
+**Commit:** 981fcfd
+**Applied fix:** `soundEntries` catches `OSError` from `os.scandir` and returns `[]`. A new `isPlainFile` helper does the `is_file` and `stat` once per entry inside a `try`, so a file that vanished mid-scan is skipped, and the stat is cached on the entry for the later size reads. Test `testUnreadableFolderOrVanishedFileIsNotA500` uses a fake scandir for both failures (fails on the old code).
+
+### IN-01: findSound serves files the listing cuts off, so the 60 file limit is a display limit only
+
+**Files modified:** `plinkathon/sounds.py`, `tests/test_sounds.py`, `README.md`
+**Commit:** 59c8fc8 (the matching `docs/decisions.md` wording went in with the IN-05 commit, 16ffec9)
+**Applied fix:** Chose the review's second option, because the dashboard copy ("Only the first 60 files are listed. Remove some to see the rest.") and 03-CONTEXT.md ("60 files listed at most") already treat 60 as a cap. `findSound` now searches `soundEntries(folder)[:maxListed]`, the same entries `listSounds` shows. README and decision 17 say "only the first 60 files, sorted by name, are listed and played". Test `testFilesPastTheListingCutOffAreNotServed`. Logged as a Tier 2 decision: reverse it by dropping the slice in `findSound` and rewording the README line.
+
+### IN-03: Ogg files that are not Vorbis or Opus are reported as "Not a WAV or Ogg file"
+
+**Files modified:** `plinkathon/static/soundfield.js`, `tests/checkSoundsDashboard.py`, `README.md`, `docs/customizing.md`
+**Commit:** 57c79d4
+**Applied fix:** The `notAudio` copy now says "Not a WAV or Ogg Vorbis or Opus file", and the README and customizing doc say Ogg means Vorbis or Opus. The same string in `tests/checkSoundsDashboard.py` was updated. Copy only, so no pytest test; the Playwright script `checkSoundsDashboard.py` covers the string and passes.
+
+### IN-04: The dashboard's copy of the file name rule has no drift test
+
+**Files modified:** `tests/test_sounds.py`
+**Commit:** cddc611
+**Applied fix:** Added `testDashboardNameRuleMirrorsServer`, which compares `soundNameMax`, the name regex source and the device name set in `soundfield.js` with `maxNameLength`, `plainName.pattern` and `deviceNames`. Checked by changing `soundNameMax` to 63 (test failed), then restored.
+
+### IN-05: Theme names are now slightly stricter than before, and docs/architecture.md describes a volume slider that does not exist
+
+**Files modified:** `docs/decisions.md`, `docs/architecture.md`
+**Commit:** 16ffec9
+**Applied fix:** Decision 17 now notes the theme file name follows the shared rule (64 characters, no device names) and that a saved `themeFile` that breaks it is cleared on load. The soundfield.js row in the architecture table no longer claims a volume slider.
+
+## Skipped Issues
+
+None. No finding needed a Tier 3 owner decision.
+
+## Verification
+
+Run in the main checkout, not a worktree, so the numbers are reproducible from the tree.
+
+* `.venv/Scripts/python.exe -m pytest -q`: 185 passed, 2 skipped (was 181 passed, 2 skipped; four new tests).
+* `python tests/checkSounds.py`, `tests/checkSlotTable.py`, `tests/checkSoundsDashboard.py`: all checks passed. Run with the system Python 3.13 because Playwright is not installed in `.venv`; temp files went to the session scratchpad.
+* No em dashes in the changed docs. WR-01 and IN-02 are behaviour fixes with logic changes, so a human glance at `plinkathon/sounds.py` is worthwhile, though each has a test that fails without the fix.
+
+_Fixed: 2026-12-09_
+_Fixer: gsd-code-fixer_
+_Iteration: 1_
