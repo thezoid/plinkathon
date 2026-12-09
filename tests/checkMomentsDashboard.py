@@ -108,6 +108,17 @@ def checkLabelsFit(page, width):
     report(f"at {width} px no timeline label is clipped (labels that cannot fit are hidden: {tight})", clipped == [], f"clipped={clipped}")
 
 
+def checkSaveBarClearance(page, width):
+    """A field scrolled into view with unsaved changes pending stops above the fixed save bar, not under it."""
+    gap = page.evaluate("""(id) => {
+      const field = document.getElementById(id);
+      field.scrollIntoView({ block: 'end' });
+      const bar = document.getElementById('saveBar');
+      return bar.hidden ? null : bar.getBoundingClientRect().top - field.getBoundingClientRect().bottom;
+    }""", enterField)
+    report(f"at {width} px a field scrolled into view stays clear of the save bar", gap is not None and gap >= 0, f"gap={gap}")
+
+
 def takeShots(page, shotsDir):
     saved = []
     setField(page, "f-animation-bigEventAt", 10)
@@ -116,6 +127,7 @@ def takeShots(page, shotsDir):
     for width in (1280, 560):
         page.set_viewport_size({"width": width, "height": 900})
         checkLabelsFit(page, width)
+        checkSaveBarClearance(page, width)
         box = page.locator("#timelineRows").locator("xpath=ancestor::div[contains(@class, 'extraBox')]")
         saved.append(shoot(page, box, shotsDir / f"timelineTwoRows{width}.png"))
         saved.append(shoot(page, page.locator(f"#{enterField}").locator("xpath=ancestor::div[contains(@class, 'field')][1]"), shotsDir / f"keyframeMessage{width}.png"))

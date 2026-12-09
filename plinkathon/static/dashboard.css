@@ -19,6 +19,9 @@
 
 * { box-sizing: border-box; }
 
+/* The fixed save bar covers the bottom of the window, so a field scrolled or focused into view stops above it. */
+html { scroll-padding-bottom: 128px; }
+
 body { margin: 0; background: var(--plum); color: var(--cream); font: 16px/1.5 var(--body); padding-bottom: 110px; }
 
 h2 { font-size: 20px; line-height: 1.25; margin: 0 0 6px; }
