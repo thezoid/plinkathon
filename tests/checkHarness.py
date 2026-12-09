@@ -121,6 +121,15 @@ AudioBufferSourceNode.prototype.connect = function (destination, ...rest) {
 """
 
 
+# Counts the overlay's own frame callbacks (the function named frame), so a check can see whether the
+# render loop runs while nothing moves. Callbacks from anything else (Playwright's own polling) are not counted.
+frameCounterScript = """
+window.__frames = 0;
+const nativeRaf = window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame = (cb) => nativeRaf((t) => { if (cb.name === 'frame') window.__frames += 1; cb(t); });
+"""
+
+
 def launchBrowser(playwright):
     """Chromium that plays audio with no click, as OBS does."""
     return playwright.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])

@@ -22,7 +22,7 @@ from fastapi import WebSocket
 from . import paths
 from .config import OutputTarget, Settings, SettingsStore, atomicWriteJson
 from .events import EventIntake, InboundEvent, planDrops
-from .moments import firstBigDrop, isBigUnit, momentMessage, nextQueued
+from .moments import attractMessage, firstBigDrop, ghostDue, isBigUnit, momentMessage, nextQueued
 from .obs import ObsClient
 from .outputs import OutputDispatcher
 from .plinko import passThrough, rollDrop
@@ -56,6 +56,7 @@ class Engine:
         self.inFlight: dict[str, asyncio.Task] = {}
         self.airborne: dict[str, dict] = {}  # dropId -> result entry while the ball falls
         self.lastLaunchMs = 0
+        self.lastGhostLandsMs = 0  # when the latest ghost ball lands; ghosts touch nothing else
         self.recent: deque[dict] = deque(maxlen=200)
         self.byId: dict[str, dict] = {}
         self.stats = emptyStats()
@@ -289,6 +290,15 @@ class Engine:
             self.broadcast({"type": "drop", "drop": {**self.publicEntry(entry), "path": drop["path"], "slotCount": drop["slotCount"], "durationMs": board.dropDurationMs}})
             self.dispatch(entry, "drop")
 
+    def maybeGhost(self) -> None:
+        """Send a ghost ball's path to the overlays. Only a broadcast: no queue, result, output, OBS call or activity time."""
+        now = self.clock()
+        if not ghostDue(self, now):
+            return
+        board = self.settings.board
+        self.lastGhostLandsMs = now + board.dropDurationMs
+        self.broadcast(attractMessage(board.slots, board.dropDurationMs))
+
     async def fly(self, drop: dict, durationMs: int) -> None:
         try:
             await asyncio.sleep(durationMs / 1000)
@@ -399,6 +409,7 @@ class Engine:
         self.updatePresence()
         self.announceMoments()
         self.launchReady()
+        self.maybeGhost()
 
     async def tickLoop(self) -> None:
         tick = 0

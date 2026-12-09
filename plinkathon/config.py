@@ -388,6 +388,18 @@ class AnimationSettings(BaseModel):
     ballSquash: bool = Field(True, title="Balls squash on impact")
     ballTrail: bool = Field(True, title="Ball trail")
     bucketPulse: bool = Field(True, title="Slots pulse on landing")
+    ghostBalls: bool = Field(
+        False,
+        title="Ghost balls",
+        description="Faint balls roll now and then while the widget is on screen with nothing falling. They have no name, sound or result, and never keep the widget up. Off while Reduce motion is on. With auto-hide on, they need Stay on screen after the last landing to be longer than the time between ghost balls plus one fall.",
+    )
+    ghostEveryMs: int = Field(
+        8000,
+        ge=2000,
+        le=120000,
+        title="Time between ghost balls (ms)",
+        description="Counted from the last landing, launch or ghost ball.",
+    )
     floaterStyle: Literal["rise", "pop", "none"] = Field(
         "rise", title="How it pops out", json_schema_extra=labels(rise="Rise and fade", pop="Pop and hold", none="Don't show it")
     )

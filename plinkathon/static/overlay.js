@@ -46,6 +46,7 @@ const tuning = {
   maxFileVoices: 6, // sound files playing at once; past this a sound stays quiet
   boardCornerRadius: 28,
   incomingMinMs: 1200, // the incoming banner stays at least this long, even when the pause is shorter
+  ghostAlpha: 0.45, // how faint a ghost ball and its trail are
 };
 
 const state = {
@@ -307,7 +308,7 @@ function spawnBall(drop) {
     lastSegment: -1, segmentStart: performance.now(),
     trail: [], landedAt: null,
   });
-  keepAnimating(drop.durationMs + 2500);
+  keepAnimating(drop.durationMs + (drop.ghost ? tuning.settleMs + 100 : 2500));
   return true;
 }
 
@@ -328,7 +329,7 @@ function ballPosition(ball, now) {
     ball.segmentStart = now;
     if (a.peg) {
       state.pegs.set(a.peg, { at: now, dir: a.dir });
-      sound.tick(a.row);
+      if (!ball.drop.ghost) sound.tick(a.row);
     }
   }
   const fall = b.y - a.y;
@@ -354,6 +355,7 @@ function ballPosition(ball, now) {
 function landBall(ball, now) {
   const drop = ball.drop;
   ball.landedAt = now;
+  if (drop.ghost) return; // a ghost settles into its slot and fades: no pulse, floater, sound or result
   state.buckets.set(drop.slotIndex, now);
   landingEffects(drop, now, true);
   keepAnimating(2600);
@@ -527,6 +529,7 @@ function drawBoard(now) {
       if (pos.done) landBall(ball, now);
       pos.alpha = 1;
     }
+    if (ball.drop.ghost) pos.alpha *= tuning.ghostAlpha;
     const r = ball.radius * pos.scale;
     if (a.ballTrail && motionOk()) {
       ball.trail.push({ x: pos.x, y: pos.y });
@@ -788,10 +791,24 @@ function playPresence(entering, name = "normal") {
   parts().forEach((el, index) => playPart(el, index, entering, spec));
 }
 
+// A ghost ball in the air when the widget starts to leave is removed, so none is left floating over a closing board.
+function dropGhosts() {
+  state.balls = state.balls.filter((b) => !b.drop.ghost);
+  state.dirty = true;
+}
+
+// A ghost ball: the server sent its path, the overlay only draws it, and only while the widget is on screen.
+function attract(msg) {
+  const visible = state.presence === "shown" || state.presence === "entering";
+  if (document.hidden || els.boardBlock.hidden || !visible) return;
+  spawnBall({ ghost: true, path: msg.path, slotIndex: msg.slotIndex, slotCount: msg.slotCount, durationMs: msg.durationMs });
+}
+
 function setPresence(next, animate, name = "normal") {
   const visible = next === "shown" || next === "entering";
   const wasVisible = state.presence === "shown" || state.presence === "entering";
   state.presence = next;
+  if (next === "exiting") dropGhosts();
   if (!animate) return parts().forEach((el) => settle(el, visible));
   if (visible !== wasVisible || next === "entering") playPresence(visible, name);
 }
@@ -812,6 +829,8 @@ function handle(msg) {
     else if (msg.state === "shown" && state.presence !== "shown" && state.presence !== "entering") setPresence("shown", true);
   } else if (msg.type === "moment") {
     if (msg.kind === "incoming") showIncoming(msg.drop, msg.durationMs);
+  } else if (msg.type === "attract") {
+    attract(msg);
   } else if (msg.type === "drop") {
     spawnBall(msg.drop);
   } else if (msg.type === "landed") {
