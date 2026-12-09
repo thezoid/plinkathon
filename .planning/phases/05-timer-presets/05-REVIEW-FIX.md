@@ -125,3 +125,52 @@ Ran in the main checkout (the repo's `.venv` and the browser scripts need it), o
 _Fixed: 2026-12-09_
 _Fixer: gsd-code-fixer_
 _Iteration: 2_
+
+## Iteration 3
+
+**Fixed at:** 2026-12-09
+**Source review:** .planning/phases/05-timer-presets/05-REVIEW.md (iteration 3)
+**Iteration:** 3
+
+**Summary:**
+- Findings in scope: 3 (fix scope: all)
+- Fixed: 3
+- Skipped: 0
+- Status: all_fixed
+
+### Fixed Issues
+
+#### WR-01: A viewer name with a lone surrogate kills the dispatch task, so `deliver` still raises and the result shows "sending" forever
+
+**Files modified:** `plinkathon/outputs.py`, `plinkathon/events.py`, `tests/test_delivery.py`, `tests/test_api.py`, `docs/architecture.md`
+**Commits:** 8696b40 (`deliver`), 3138196 (intake)
+**Status:** fixed: requires human verification (error handling)
+**Applied fix:** Both changes the reviewer suggested, as two commits. `deliver` now builds the request inside a `try` and returns a failed record (`attempts` 0, `mayHaveApplied` false, "the request could not be built: ... Check the URL, Headers and Body.") on a `ValueError`, which covers `UnicodeEncodeError`. Intake now passes `user` through `encodable` in `events.py`, which drops characters UTF-8 cannot hold. The same helper is applied to `source`, because `source` is a caller-supplied string that reaches the same entry, `/api/results` and `/ws`. Tests: `testANameThatCannotBeEncodedIsARecordNotAnException` (a GET URL template and a text body, both fail without the change) and `testViewerNameWithALoneSurrogateIsCleanedAtIntake` (a raw JSON body with `\ud800`, checks the output receives `u=ab` and `GET /api/results` answers 200 with user `ab`; fails without the change). The architecture note lists the new "cannot be built" case.
+
+#### WR-02: Decision 20's "narrower option" for the timeout rule would now remove the catch-all and let `attempt` raise
+
+**Files modified:** `docs/decisions.md`
+**Commit:** 3a14d03
+**Applied fix:** Option 3 now says to make the `httpx.TimeoutException` and `httpx.HTTPError` clauses return `final` false (keeping `maybeApplied` true) and give the three timer presets `retries: 0`, and states that the clauses must stay because `except httpx.HTTPError` is the only catch for read, write, protocol and decoding errors.
+
+#### IN-01: Handoff status rows are pinned to a commit before the review fixes and one line still describes the old retry rule
+
+**Files modified:** `docs/handoff.md`
+**Commit:** 0bdfa30
+**Applied fix:** The `resendSafe` sentence now names a timeout waiting for an answer, a reset and a dropped connection. The Phase 5 tests and browser rows name the review fix commit `3a14d03` with the current counts (420 passed, 2 skipped; `checkResend.py` 23 ok, `checkPresets.py` 26 ok). The exe row now says it was last run at `50d27b8`, before the review fixes, and that `packaging\smokeTest.ps1 -Build` should be rerun before a release. The exe smoke test was not rerun here: it builds a zip and is a release step, so the row says so instead.
+
+### Skipped Issues
+
+None. No Tier 3 finding was in this review.
+
+### Verification
+
+Ran in the main checkout (the repo's `.venv` and the browser scripts need it), on branch `gsd/phase-05-timer-presets`, not an isolated worktree. No temp branch or recovery sentinel was created.
+
+* `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider`: 420 passed, 2 skipped (417 passed at the start of this iteration, plus 3 new test cases).
+* `python tests/checkResend.py` and `python tests/checkPresets.py` (system Python): all checks passed.
+* No em dashes in touched files. Scripts used scratch data folders and free ports; the owner's copy on port 8777 was not touched.
+
+_Fixed: 2026-12-09_
+_Fixer: gsd-code-fixer_
+_Iteration: 3_
