@@ -58,41 +58,42 @@ status: issues_found
 
 ## Summary
 
-Iteration 2 of the review of everything changed since the phase 3 branch point, outside `.planning`. I re-read the iteration 1 fixes against the source and re-ran the suite and the browser checks. `pytest` gives 351 passed and 2 skipped. `checkMoments`, `checkMomentsDashboard`, `checkZoom`, `checkGhosts` and `checkIdle` all pass on scratch servers (free ports, scratch data folders, stopped by handle). The tree stayed clean.
+Iteration 3 of the review of everything changed since the phase 3 branch point, outside `.planning`. I re-read the engine (presence, holds, launch loop, ghosts), the keyframe validator, the overlay, the dashboard keyframe field and timeline, the config validators, the new route and the docs against the source, and checked the two iteration 2 fixes (one whitespace class in every keyframe pattern, the zoom skip while a zoom runs). Both hold. I probed the validator for strings Chromium would refuse and found none that the current rules let through. `pytest` gives 356 passed and 2 skipped. `checkMoments.py` and `checkMomentsDashboard.py` pass on scratch servers (free ports, scratch data folders, stopped by handle). The tree stayed clean. No Critical findings and no structural findings were provided.
 
-The iteration 1 engine fixes hold: a big ball that is not first is held when it reaches the front (also at spacing 0), the big entrance is chosen only when the big ball falls next, `presenceSequence` is gone, the replay exit cancels the sample banner, and the dashboard messages are pinned to the server's by a test. No Critical findings. The one Warning is a leftover from the iteration 1 WR-03 fix: it said every pattern in the validator reads ASCII whitespace only, and three patterns still use `\s`, which in Python's ASCII mode includes the vertical tab that CSS does not treat as whitespace. The two Info items are visual edges that only show with the jackpot zoom or custom CSS. No structural findings were provided.
+The one Warning is a mismatch between the server's idea of "empty" keyframe text and the dashboard's: a box holding only whitespace gets a green "Looks good" line and then refuses to save. The two Info items are a stale entry in the handoff and a Discard path that leaves the keyframe preview gate on the wrong text for a moment.
 
 ## Warnings
 
-### WR-01: The keyframe validator still accepts a vertical tab as whitespace, so some text passes the check and does not play
+### WR-01: Whitespace-only keyframe text shows "Looks good" in the dashboard, then the save is refused
 
-**File:** `plinkathon/keyframes.py:72` (`callPattern`), `plinkathon/keyframes.py:74` (`cubicPattern`), `plinkathon/keyframes.py:75` (`stepsPattern`)
-**Issue:** The iteration 1 fix for WR-03 replaced every strip and split with `asciiSpace` (space, tab, CR, LF, FF) and added `re.ASCII`, but these three patterns still use `\s`. With `re.ASCII`, `\s` is `[ \t\n\r\f\v]`, so it also matches the vertical tab (U+000B), which the CSS tokenizer does not treat as whitespace. I reproduced both outcomes against the real validator and in Chromium (headless, `el.animate`):
-* `"easing": "cubic-bezier(0,0,1,\u000b1)"` and `"easing": "steps(\u000b3)"` pass `problem()` (returns `None`), and `el.animate` throws `TypeError` for both. The owner sees "Looks good" in the dashboard and gets the fade fallback plus a console warning, which is the exact gap WR-03 was meant to close. A plain space in the same place is accepted by both sides.
-* `"transform": "translateX(1px)\u000btranslateY(2px)"` passes `problem()` (the `\s*` in `callPattern` swallows the tab between calls). Chromium ignores the whole value without throwing: the animated transform ends at `matrix(1, 0, 0, 1, 0, 0)`, so the entrance silently does not move. The overlay's guard cannot catch this because no error is raised.
-The same strip/pattern mismatch means `splitCalls` (which rstrips `asciiSpace`) and `callPattern` disagree about what counts as space.
-**Fix:** Use the one whitespace definition everywhere. Replace `\s` in the three patterns with the same class the strips use, for example:
-```python
-ws = r"[ \t\r\n\f]"
-callPattern = re.compile(rf"{ws}*([A-Za-z][A-Za-z0-9-]*)\(([^()]*)\)", re.ASCII)
-cubicPattern = re.compile(rf"^cubic-bezier\({ws}*{numberText}{ws}*,{ws}*{numberText}{ws}*,{ws}*{numberText}{ws}*,{ws}*{numberText}{ws}*\)$", re.ASCII)
-stepsPattern = re.compile(rf"^steps\({ws}*(\d+){ws}*(?:,{ws}*(?:start|end){ws}*)?\)$", re.ASCII)
+**File:** `plinkathon/static/keyframefield.js:58`, `plinkathon/static/keyframefield.js:114`, `plinkathon/keyframes.py:285`, `plinkathon/config.py:63`
+**Issue:** The server treats blank text as empty everywhere. `problem()` returns `None` for it (`keyframes.py:285`, `if not text.strip()`), and `checkKeyframeText` turns it into `""` (`config.py:63`). The dashboard treats only the exact empty string as empty (`text === ""` in `keyframeLineState` and `scheduleKeyframeCheck`). So when Entrance (or Big entrance, or Exit) is Custom keyframes and the box holds a space or a trailing newline, for example after deleting a pasted list but leaving a line break:
+* `POST /api/keyframes/check` answers `ok: true`, the text becomes `check.passed`, and the line says "Looks good. Press Play entrance to see it." instead of the "add keyframes here or pick another entrance" problem line that an empty box gets.
+* Save then fails: the config model validator sees `""` with a custom effect and refuses with "Entrance is set to Custom keyframes, so add keyframes here or pick another entrance." I reproduced both ends against the real code: `keyframes.problem(" \n", "enter")` returns `None`, and `Settings.model_validate` with `enterEffect: "custom"` and `customEnterKeyframes: " \n"` raises that message.
+* The preview gate lets the whitespace through (it equals `passed`), `readCustom` sees a non-empty string, `JSON.parse` fails, and the overlay logs a console warning and plays a fade, so the preview contradicts the "Looks good" line too.
+The check line exists to say before saving what the save will say, and here it says the opposite.
+**Fix:** Make the dashboard use the same definition as the server. In `keyframefield.js`, compare `text.trim() === ""` in `keyframeLineState` and in the early return of `scheduleKeyframeCheck`, and have `keyframePreviewText` return `""` for blank text:
+```javascript
+const isBlank = (text) => text.trim() === "";
+// keyframeLineState:   if (isBlank(text)) { ...the empty-text branch... }
+// scheduleKeyframeCheck: if (isBlank(text) || text === check.passed || isKnown) return;
+// keyframePreviewText: return !isBlank(text) && text === keyframeChecks[field].passed ? text : "";
 ```
-Add rows to `tests/test_keyframes.py` for a `\u000b` inside an easing, between two transform calls and inside `steps(...)`, next to the existing no-break space rows.
+`String.prototype.trim` also strips no-break spaces that Python's `str.strip()` strips too, so the two agree. Add a row to `tests/checkMomentsDashboard.py` that types a single space into a custom entrance box and expects the problem line.
 
 ## Info
 
-### IN-01: Two jackpots between 0.4 s and 1.2 s apart make the zoom snap back to full size and restart
+### IN-01: The handoff still lists the "normal ball ahead of the first big ball" problem that iteration 1 fixed
 
-**File:** `plinkathon/static/overlay.js:407-416` (`zoomTo`), `plinkathon/static/overlay.js:422-424` (`celebrate` gap), `plinkathon/static/overlay.js:48-51` (`tuning`)
-**Issue:** `celebrate` lets one jackpot through every `jackpotGapMs` (400 ms), but a zoom lasts `zoomMs` (1200 ms). A second jackpot 400 to 1200 ms after the first starts a second `canvas.animate` while the first is still running. The newer animation wins the transform and begins at `scale(1)`, so the board jumps from about 1.25 back to 1 and zooms again, and `zoomTo` also rewrites `transform-origin` on the canvas, so the running first zoom jumps to the new slot's origin. `checkZoom.py` pins only that a flood inside one gap zooms once and that one after the gap zooms again, so the overlap is not covered. Visual only, and only with Zoom toward the slot on a jackpot turned on (off by default).
-**Fix:** Skip the zoom while one is running, or cancel it first. For example keep the animation on `state.zoom` and use `if (state.zoom && state.zoom.playState === "running") return;` before setting the origin, or `state.zoom?.cancel()` if the newest slot should win.
+**File:** `docs/handoff.md:82`
+**Issue:** The "From phase 4" list says that when a normal and a big event are queued together while the widget is hidden, "the big ball launches after the normal one with its hold already released, so the banner can show a ball earlier than the big ball", and offers a fix. That fix is in (`c7053e6` and `eb21645`): the big entrance is now chosen only when the big ball falls next, and a big ball that reaches the front is held individually (`engine.py:234-239`, `engine.py:280-285`), covered by `testBigGiftBehindANormalBallIsHeldWithNoSpacingBetweenBalls` and `testBigGiftBehindANormalBallKeepsTheNormalEntranceAndIsAnnouncedWhenItIsNext`. The test row at line 35 of the same file already lists the fix, so the document contradicts itself, and the next maintainer would plan work that is done.
+**Fix:** Delete the bullet, or reword it to what is still true (the banner for a big ball behind a normal one shows when the big ball reaches the front, which can be while the normal ball is still falling).
 
-### IN-02: The new `.boardView` wrapper clips a glow a theme or custom CSS puts on the canvas
+### IN-02: Discard leaves the keyframe preview gate on the last passed text, so saved custom keyframes preview as a fade until a new check returns
 
-**File:** `plinkathon/static/overlay.css:56`, `plinkathon/static/overlay.html:29`
-**Issue:** `.boardView { overflow: hidden }` is always on, not only when the zoom is on. A theme or custom CSS rule such as `.boardBlock canvas { filter: drop-shadow(...) }` paints outside the canvas box, and the wrapper now clips it to a rectangle. Before this phase the glow reached past the board. The bundled `neon.css` rule `.board canvas { ... }` (line 21) matches nothing, because no element has the class `board` (the canvas has id `board`), so the bundled themes are not affected today. `docs/customizing.md` says `.boardView` clips the zoom but not that it also clips glows on the canvas.
-**Fix:** Say so in the `.boardView` line of `docs/customizing.md` ("also clips anything painted outside the canvas, such as a drop-shadow on it; put the glow on `.boardView` instead"), and optionally fix the dead `neon.css` selector to `.boardView` so the intended glow works.
+**File:** `plinkathon/static/dashboard.js:898`, `plinkathon/static/keyframefield.js:35-42`
+**Issue:** `seedKeyframeChecks` sets each field's `passed` text to the saved text on load and on save, because the saved text was validated by the server. The Discard handler (`ui.draft = clone(ui.saved); renderSettings(); pushPreview();`) does not. If the owner types different valid keyframes (which become `passed`) and then discards, the draft returns to the saved text, `keyframePreviewText` now compares it with the other text and sends `""`, and the preview plays a fade for a saved custom effect. The check line stays hidden until a debounced request (400 ms) comes back and calls `pushPreview()`. It heals itself while the server answers, but if the check fails the preview stays a fade with a "couldn't check" line for text the server already accepted.
+**Fix:** Reseed in the handler: `$("discardBtn").addEventListener("click", () => { ui.draft = clone(ui.saved); seedKeyframeChecks(ui.saved); renderSettings(); pushPreview(); });`
 
 _Reviewed: 2026-12-09T00:00:00Z_
 _Reviewer: gsd-code-reviewer_
