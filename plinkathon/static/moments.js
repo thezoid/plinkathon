@@ -24,3 +24,33 @@ function fillIncoming(template, drop) {
   const values = { user: drop?.user || "someone", count: drop?.count ?? "", tier: drop?.tier ?? "" };
   return String(template ?? "").replace(/\{(user|count|tier)\}/g, (_, key) => String(values[key]));
 }
+
+// Custom keyframes. The server checks the text on save; this is the overlay's own guard, because the preview
+// sends settings the server never saw. Only these frame keys play, and a value that could load a resource
+// (url( or image-set, or a backslash that could spell them) is refused, so the overlay stays local.
+const customFrameKeys = ["opacity", "transform", "filter", "clipPath", "offset", "easing"];
+const customBlocked = /url\(|image-set|\\/i;
+const hasOwn = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+
+function customFrame(frame, easingTable) {
+  if (!frame || typeof frame !== "object" || Array.isArray(frame)) throw new Error("a frame is not an object");
+  const out = {};
+  for (const key of customFrameKeys.filter((k) => hasOwn(frame, k))) {
+    const value = frame[key];
+    if (customBlocked.test(JSON.stringify(value))) throw new Error("a value could load a resource");
+    out[key] = key === "easing" && hasOwn(easingTable, value) ? easingTable[value] : value;
+  }
+  return out;
+}
+
+// The frames to play, or an Error with a short reason. App easing names (bounce) become their CSS easing.
+function customKeyframes(text, easingTable) {
+  let list;
+  try {
+    list = JSON.parse(text);
+  } catch (err) {
+    throw new Error("not valid JSON");
+  }
+  if (!Array.isArray(list) || list.length < 2 || list.length > 12) throw new Error("needs a list of 2 to 12 frames");
+  return list.map((frame) => customFrame(frame, easingTable));
+}

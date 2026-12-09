@@ -8,7 +8,10 @@ Chromium installed in the Python that runs it. Playwright is not a project depen
 It starts its own server on a scratch data folder and a free port and always stops it.
 
 Checks: a big gift bomb plays the big entrance (its length and first frame), then the incoming
-banner during the pause, then the ball; a single sub plays the normal entrance and no banner.
+banner during the pause, then the ball; a single sub plays the normal entrance and no banner; custom
+entrance and exit keyframes play as written with app easing names mapped; keyframes that do not parse,
+make animate throw or hold url( play a fade with one console warning, never leave the board hidden and
+never make a request to another origin; Reduce motion ignores custom keyframes.
 Screenshots for the end-of-phase visual check go to the folder given with --shots (a new temporary
 folder by default); the script does not judge them.
 
@@ -73,10 +76,13 @@ def sendEvent(port, kind="sub", user=None, count=1):
 
 
 def openPage(browser, port, query, errors):
-    """A new overlay page with the recorders in place and its config loaded."""
+    """A new overlay page with the recorders in place and its config loaded. page.seen collects console warnings and foreign requests."""
     page = browser.new_page()
+    page.seen = {"warnings": [], "foreign": []}
     page.add_init_script(recorderScript)
     page.on("pageerror", lambda err: errors.append(str(err)))
+    page.on("console", lambda msg: msg.type == "warning" and page.seen["warnings"].append(msg.text))
+    page.on("request", lambda req: not req.url.startswith((f"http://127.0.0.1:{port}", "data:", "blob:")) and page.seen["foreign"].append(req.url))
     page.goto(f"http://127.0.0.1:{port}/overlay?{query}")
     waitFor(page, "state.config !== null")
     page.evaluate(hookScript)
@@ -121,6 +127,73 @@ def checkNormalEntrance(page, port):
     report("a single sub shows no incoming banner", not shows, f"shows: {shows}")
 
 
+def checkSavedCustom(page, port):
+    enter = '[{"opacity": 0, "transform": "translateY(-40px)", "easing": "bounce"}, {"opacity": 1, "transform": "translateY(0px)"}]'
+    leave = '[{"opacity": 1, "transform": "scale(1)"}, {"opacity": 0, "transform": "scale(0.4)"}]'
+    configure(port, {"enterEffect": "custom", "customEnterKeyframes": enter, "exitEffect": "custom", "customExitKeyframes": leave})
+    waitHidden(page)
+    sendEvent(port)
+    waitFor(page, "window.__animates.filter((a) => a.id === 'boardBlock').length >= 2")
+    entrance, exit = (boardAnimates(page) + [{}, {}])[:2]
+    frames = entrance.get("frames") or [{}, {}]
+    report("a saved custom entrance plays as written with the easing mapped", entrance.get("duration") == 300 and frames[0].get("transform") == "translateY(-40px)"
+           and frames[0].get("easing") == "cubic-bezier(.34, 1.56, .64, 1)" and frames[1].get("transform") == "translateY(0px)", f"entrance: {entrance}")
+    frames = exit.get("frames") or [{}, {}]
+    report("a saved custom exit plays as written", exit.get("duration") == 200 and [f.get("transform") for f in frames] == ["scale(1)", "scale(0.4)"], f"exit: {exit}")
+    report("saved custom keyframes log no warning", not page.seen["warnings"], f"warnings: {page.seen['warnings']}")
+
+
+def previewSettings(page, patch):
+    """Send the preview a config with these animation fields changed, as the dashboard does for unsaved edits."""
+    page.evaluate("(patch) => { const c = JSON.parse(JSON.stringify(state.config)); Object.assign(c.animation, patch); window.postMessage({ type: 'plinkathon:previewConfig', config: c }, location.origin); }", patch)
+
+
+def replay(page, **fields):
+    page.evaluate("(fields) => window.postMessage({ type: 'plinkathon:replayEntrance', ...fields }, location.origin)", fields)
+
+
+def checkGuard(page):
+    cases = (("keyframes that are not JSON", "not json"),
+             ("offsets that go backwards, which make animate throw", '[{"opacity": 0, "offset": 0.8}, {"opacity": 1, "offset": 0.2}]'),
+             ("a frame that holds url(", '[{"opacity": 0, "filter": "url(http://other-origin.invalid/x.svg#f)"}, {"opacity": 1}]'),
+             ("a frame that spells url( with an escape", '[{"opacity": 0, "filter": "u\\\\72l(x)"}, {"opacity": 1}]'))
+    for name, text in cases:
+        before = len(page.seen["warnings"])
+        previewSettings(page, {"enterEffect": "custom", "customEnterKeyframes": text})
+        replay(page)
+        time.sleep(0.9)
+        state = page.evaluate("({ offstage: els.boardBlock.classList.contains('offstage'), running: els.boardBlock.getAnimations().length })")
+        warned = len(page.seen["warnings"]) - before
+        report(f"{name} play a fade and the board ends on screen", not state["offstage"] and state["running"] == 0 and warned == 1, f"state {state}, new warnings {warned}")
+    report("bad keyframes make no request to another origin", not page.seen["foreign"], f"requests: {page.seen['foreign']}")
+    before = len(page.seen["warnings"])
+    previewSettings(page, {"enterEffect": "custom", "customEnterKeyframes": ""})
+    replay(page)
+    time.sleep(0.9)
+    report("a custom effect with empty text plays a fade with no warning", not page.evaluate("els.boardBlock.classList.contains('offstage')") and len(page.seen["warnings"]) == before, "")
+
+
+def checkRestartAndReduce(page):
+    first = '[{"opacity": 0, "transform": "translateY(-40px)"}, {"opacity": 1, "transform": "translateY(0px)"}]'
+    previewSettings(page, {"enterEffect": "custom", "customEnterKeyframes": first, "enterDurationMs": 500})
+    page.evaluate(resetScript)
+    replay(page)
+    time.sleep(0.15)
+    replay(page)
+    time.sleep(0.2)
+    runs = boardAnimates(page)
+    frames = (runs[-1].get("frames") or [{}]) if runs else [{}]
+    report("a second replay restarts a custom entrance from its first frame", len(runs) == 2 and frames[0].get("transform") == "translateY(-40px)" and frames[0].get("opacity") == 0, f"runs: {runs}")
+    time.sleep(0.8)
+    previewSettings(page, {"reduceMotion": True})
+    page.evaluate(resetScript)
+    replay(page)
+    time.sleep(0.2)
+    run = (boardAnimates(page) or [{}])[-1]
+    frames = run.get("frames") or []
+    report("Reduce motion plays a 300 ms fade instead of custom keyframes", run.get("duration") == 300 and [list(f) for f in frames] == [["opacity"], ["opacity"]], f"run: {run}")
+
+
 def runChecks(port, shots):
     from playwright.sync_api import sync_playwright
 
@@ -131,6 +204,11 @@ def runChecks(port, shots):
         page = openPage(browser, port, "bg", pageErrors)
         checkBigEntrance(page, port)
         checkNormalEntrance(page, port)
+        checkSavedCustom(page, port)
+        configure(port)
+        preview = openPage(browser, port, "preview&bg", pageErrors)
+        checkGuard(preview)
+        checkRestartAndReduce(preview)
         browser.close()
     report("no page errors", not pageErrors, "; ".join(pageErrors))
 

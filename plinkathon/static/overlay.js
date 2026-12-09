@@ -713,7 +713,8 @@ function settle(el, visible) {
   el.classList.toggle("ghost", !visible && isGhost);
 }
 
-// How one entrance or exit plays: the effect, length, easing and stagger. Reduce motion forces a short fade.
+// How one entrance or exit plays: the effect, length, easing and stagger. Reduce motion forces a short fade
+// and never reads custom keyframes. A custom effect with empty text plays a fade, with no warning.
 function presenceSpec(entering, name) {
   const a = anim();
   const reduce = !motionOk();
@@ -721,7 +722,50 @@ function presenceSpec(entering, name) {
   const effect = reduce ? "fade" : entering ? seq.effect : a.exitEffect;
   const length = entering ? seq.durationMs : a.exitDurationMs;
   const easing = easings[entering ? seq.easing : a.exitEasing] || easings.smooth;
-  return { effect, duration: Math.min(length, reduce ? 300 : 99999), easing, stagger: reduce ? 0 : a.staggerMs };
+  const spec = { effect, duration: Math.min(length, reduce ? 300 : 99999), easing, stagger: reduce ? 0 : a.staggerMs, customFrames: null, warned: false };
+  if (effect === "custom") readCustom(spec, (entering ? a.customEnterKeyframes : a.customExitKeyframes) || "");
+  return spec;
+}
+
+// Builds the authored frames once per play, so the board and the feed share one result and one warning.
+function readCustom(spec, text) {
+  if (!text) {
+    spec.effect = "fade";
+    return;
+  }
+  try {
+    spec.customFrames = customKeyframes(text, easings);
+  } catch (err) {
+    warnCustom(spec, err);
+    spec.effect = "fade";
+  }
+}
+
+function warnCustom(spec, err) {
+  if (spec.warned) return;
+  spec.warned = true;
+  console.warn(`plinkathon: custom keyframes could not play (${err.message}), playing a fade`);
+}
+
+function runKeyframes(el, keyframes, options, entering) {
+  el.animate(keyframes, options).onfinish = () => settle(el, entering);
+}
+
+// Custom keyframes play as written, with no blend from where the part is now, so an interrupted entrance
+// restarts from its first frame. Any failure plays a fade, and if that fails too the part settles at once:
+// every path ends in settle, so the board is never left offstage while the server counts it shown.
+function playCustom(el, entering, spec, options) {
+  try {
+    runKeyframes(el, spec.customFrames, options, entering);
+  } catch (err) {
+    warnCustom(spec, err);
+    const [hidden, shown] = frames("fade", el);
+    try {
+      runKeyframes(el, entering ? [hidden, shown] : [shown, hidden], options, entering);
+    } catch (fadeErr) {
+      settle(el, entering);
+    }
+  }
 }
 
 function playPart(el, index, entering, spec) {
@@ -730,11 +774,11 @@ function playPart(el, index, entering, spec) {
   const midway = el.getAnimations().some((x) => x.playState === "running");
   el.getAnimations().forEach((x) => x.cancel());
   el.classList.remove("offstage", "ghost");
-  const [hidden, shown] = frames(spec.effect, el);
-  const keyframes = entering ? [midway ? current : hidden, shown] : [current, hidden];
   if (spec.duration === 0 || spec.effect === "none") return settle(el, entering);
-  const run = el.animate(keyframes, { duration: spec.duration, delay: index * spec.stagger, easing: spec.easing, fill: "both" });
-  run.onfinish = () => settle(el, entering);
+  const options = { duration: spec.duration, delay: index * spec.stagger, easing: spec.easing, fill: "both" };
+  if (spec.effect === "custom") return playCustom(el, entering, spec, options);
+  const [hidden, shown] = frames(spec.effect, el);
+  runKeyframes(el, entering ? [midway ? current : hidden, shown] : [current, hidden], options, entering);
 }
 
 function playPresence(entering, name = "normal") {
