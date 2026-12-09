@@ -30,14 +30,14 @@
 
 ### Slot effects
 
-- [ ] **SLOT-01**: Streamer can pick a landing sound for each slot
-- [ ] **SLOT-02**: Streamer can turn confetti on or off for each slot
-- [ ] **SLOT-03**: Streamer can pick a floating number color for each slot
+- [x] **SLOT-01**: Streamer can pick a landing sound for each slot
+- [x] **SLOT-02**: Streamer can turn confetti on or off for each slot
+- [x] **SLOT-03**: Streamer can pick a floating number color for each slot
 
 ### Sound packs
 
 - [x] **SND-01**: Streamer can drop audio files into `data/sounds` and choose them for tick, land and jackpot in the dashboard
-- [ ] **SND-02**: Streamer can set the volume of each sound
+- [x] **SND-02**: Streamer can set the volume of each sound
 - [x] **SND-03**: A missing or unreadable sound file falls back to the synthesized sound
 
 ### Bigger moments
@@ -108,11 +108,11 @@ Each v1 requirement maps to exactly one phase.
 | REL-03 | Phase 8 | Pending |
 | REL-04 | Phase 1 | Complete |
 | REL-05 | Phase 8 | Pending |
-| SLOT-01 | Phase 3 | Pending |
-| SLOT-02 | Phase 3 | Pending |
-| SLOT-03 | Phase 3 | Pending |
+| SLOT-01 | Phase 3 | Complete |
+| SLOT-02 | Phase 3 | Complete |
+| SLOT-03 | Phase 3 | Complete |
 | SND-01 | Phase 3 | Complete |
-| SND-02 | Phase 3 | Pending |
+| SND-02 | Phase 3 | Complete |
 | SND-03 | Phase 3 | Complete |
 | MOM-01 | Phase 4 | Pending |
 | MOM-02 | Phase 4 | Pending |

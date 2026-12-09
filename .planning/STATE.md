@@ -4,15 +4,15 @@ milestone: v1.0
 current_phase: 01
 current_phase_name: Foundations and Windows download
 status: verifying
-stopped_at: Completed 03-01-PLAN.md
-last_updated: "2026-12-09T07:18:56.528Z"
+stopped_at: Completed 03-02-PLAN.md
+last_updated: "2026-12-09T07:26:25.243Z"
 last_activity: "2026-12-08: Phase 01 execution started"
-state_head: 19fcf43e19591a81ff41afaebb41b3a2197b4281
+state_head: 2b77261d3ce76a53d8387de938d27bae1569274d
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 12
-  completed_plans: 6
+  completed_plans: 7
 last_activity_desc: Phase 01 execution started
 ---
 
@@ -62,6 +62,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P04 | 28min | 3 tasks | 7 files |
 | Phase 01 P05 | 80min | 3 tasks | 9 files |
 | Phase 03 P01 | 35min | 3 tasks | 9 files |
+| Phase 03 P02 | 25min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -83,6 +84,7 @@ Recent decisions affecting current work:
 - [Phase 01]: [01-05] Docs name the tunnel that sends localhost as Host and adds no header as a gap the trust rule cannot see, and advise turning Trust this PC off before any tunnel or proxy
 - [Phase 01]: [01-05] The second-copy check covers one port; two copies on different ports must not share a data folder
 - [Phase 03]: findSound is the single place deciding what /sounds/{name} serves; scandir listing match, never a joined client path
+- [Phase 03]: Bad sound names, slot sounds, floaterColor and theme names are cleared on disk load (fromDisk context) and refused on every save path
 
 ### Pending Todos
 
@@ -123,6 +125,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T07:18:56.230Z
-Stopped at: Completed 03-01-PLAN.md
+Last session: 2026-12-09T07:26:24.932Z
+Stopped at: Completed 03-02-PLAN.md
 Resume file: None
