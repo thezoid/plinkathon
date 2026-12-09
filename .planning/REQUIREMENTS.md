@@ -52,7 +52,7 @@
 - [x] **TMR-01**: Streamer can add a Subathon Manager output from a preset that applies the exact seconds
 - [x] **TMR-02**: Streamer can add a Mix It Up output from a preset
 - [x] **TMR-03**: Streamer can add a Stagetimer output from a preset
-- [ ] **TMR-04**: Streamer is warned before resending to a target where a resend could add the time twice
+- [x] **TMR-04**: Streamer is warned before resending to a target where a resend could add the time twice
 
 ### Twitch
 
@@ -121,7 +121,7 @@ Each v1 requirement maps to exactly one phase.
 | TMR-01 | Phase 5 | Complete |
 | TMR-02 | Phase 5 | Complete |
 | TMR-03 | Phase 5 | Complete |
-| TMR-04 | Phase 5 | Pending |
+| TMR-04 | Phase 5 | Complete |
 | TWI-01 | Phase 6 | Pending |
 | TWI-02 | Phase 6 | Pending |
 | TWI-03 | Phase 6 | Pending |

@@ -4,15 +4,15 @@ milestone: v1.0
 current_phase: 01
 current_phase_name: Foundations and Windows download
 status: verifying
-stopped_at: Completed 05-01-PLAN.md
-last_updated: "2026-12-09T15:32:42.909Z"
+stopped_at: Completed 05-02-PLAN.md
+last_updated: "2026-12-09T15:47:30.937Z"
 last_activity: "2026-12-08: Phase 01 execution started"
-state_head: a85d8d9fe77539ebc28531dcbde78a23e3320541
+state_head: a3e97d89cb452a1a732b8ea75e73ec3d704766ed
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 24
-  completed_plans: 20
+  completed_plans: 21
 last_activity_desc: Phase 01 execution started
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 Phase: 01 (Foundations and Windows download): EXECUTING
 Plan: 5 of 5
-Status: Phase 04 complete, ready for verification
+Status: Phase complete — ready for verification
 Last activity: 2026-12-08: Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -76,6 +76,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 4 P06 | 25min | 2 tasks | 5 files |
 | Phase 04 P07 | 45min | 3 tasks | 6 files |
 | Phase 5 P01 | 40min | 2 tasks | 8 files |
+| Phase 5 P02 | 25min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -111,6 +112,7 @@ Recent decisions affecting current work:
 - [Phase 4]: Jackpot zoom animates the canvas inside the clipping .boardView, because a scale on an overflow:hidden element scales its clip box too
 - [Phase 04]: 04-07: frozen exe proven by the same keyframe message as the source; decisions 18 and 19 stay provisional with a narrower option each
 - [Phase 5]: Presets are server data in presets.py, handed to the dashboard through the targets schema hint; dropGuid is a uuid5 of the dropId
+- [Phase 5]: 05-02: only read and write timeouts stop the retry; skipZero and resendSafe default off
 
 ### Pending Todos
 
@@ -153,6 +155,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T15:32:41.751Z
-Stopped at: Completed 05-01-PLAN.md
+Last session: 2026-12-09T15:47:29.853Z
+Stopped at: Completed 05-02-PLAN.md
 Resume file: None
