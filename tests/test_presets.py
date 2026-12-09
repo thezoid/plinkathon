@@ -246,3 +246,19 @@ def testOnlyTimerPresetsCarryCheckInfoAndHelp():
 
 def testNoPresetTextHoldsAnEmDash():
     assert "\u2014" not in json.dumps(outputPresets, ensure_ascii=False)
+
+
+# README entries (success criterion 3)
+
+readmeText = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
+readmeHeadings = {"subathonManager": "#### Subathon Manager", "mixItUp": "#### Mix It Up", "stagetimer": "#### Stagetimer"}
+
+
+@pytest.mark.parametrize("key", timerKeys)
+def testReadmeEntryStatesTheSameVersionDateAndNoReplayAsThePreset(key):
+    check = presetByKey(key)["check"]
+    start = readmeText.index(readmeHeadings[key])
+    section = readmeText[start:readmeText.index("\n####", start + 5)]
+    assert check["version"].removeprefix("Developer API ").removeprefix("API ") in section
+    assert check["checkedOn"] in section
+    assert re.search(r"[Nn]ot (yet )?replayed", section), "README must say the preset was not replayed"
