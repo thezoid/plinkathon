@@ -21,7 +21,7 @@ const soundCopy = {
   emptyFolder: "No files in data/sounds yet. Copy .wav or .ogg files there, then click this field again to see them.",
   found: "Found in data/sounds",
   notFound: "Not found in data/sounds, the built-in sound plays",
-  notAudio: "Not a WAV or Ogg Vorbis or Opus file, so the built-in sound plays. Export it again as .wav or .ogg.",
+  notAudio: "Not a WAV or Ogg file, so the built-in sound plays. Export it again as .wav or .ogg.",
   badName: "Windows or Plinkathon can't use this file name, so the built-in sound plays. Rename the file, for example to tick.wav.",
   rule: "Use a plain file name ending in .wav or .ogg, like tick.wav",
   reserved: "Windows reserves that name, so rename the file, like tick.wav",
