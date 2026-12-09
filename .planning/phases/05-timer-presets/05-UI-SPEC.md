@@ -150,6 +150,8 @@ Empty list: the existing paragraph under an empty list gets presets-aware copy (
 
 Two new `OutputTarget` fields, rendered by the existing boolean branch as `.switchField` rows with label and description. Schema field order, which decides the card order (Provisional, owner to confirm, question 2): `name`, `enabled`, `fireOn`, `method`, `url`, `headers`, `bodyTemplate`, `sign`, `skipZero`, `timeoutMs`, `retries`, `resendSafe`. `resendSafe` sits right after `retries` because it changes what retries do.
 
+Card density (05-UI-REVIEW fix 3): the field order above stays, so the two switches are not moved into a shared row. Instead `.outputCard .fieldGrid` uses 220px minimum columns, so at 1280px Name, On, Send when and Method share a row, the four settings from Sign with HMAC to Retries share the next one, and only Safe to resend sits alone at the end. Other tabs keep the 280px grid.
+
 * `skipZero`: off by default, on in the three timer presets
 * `resendSafe`: off by default, off in all presets (CONTEXT)
 * `retries` gets a description for the first time, because its behavior now depends on `resendSafe` (copy below)

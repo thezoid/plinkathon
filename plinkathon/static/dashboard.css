@@ -219,6 +219,8 @@ div:has(> .slotTable) { container-type: inline-size; }
 
 .outputCard { border: 1px solid var(--line); border-radius: 14px; padding: 16px; background: rgba(30, 20, 51, 0.55); }
 .outputCard.off { opacity: 0.65; }
+/* Most output fields are short, so narrower columns put Name, On, Send when and Method on one row and the four settings above Safe to resend on another. */
+.outputCard .fieldGrid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .cardHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
 .cardHead h3 { margin-right: auto; font: 18px/1.2 var(--display); }
 .cardResult { font-size: 13px; padding: 4px 10px; border-radius: 99px; background: var(--raised); color: var(--muted); }
