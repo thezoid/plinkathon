@@ -2,6 +2,7 @@
 """Output presets: each timer preset's exact request is pinned to a recorded request in tests/fixtures/presets."""
 
 import json
+import re
 import time
 import uuid
 from pathlib import Path
@@ -9,12 +10,13 @@ from pathlib import Path
 import pytest
 
 from plinkathon.config import OutputTarget, Settings
-from plinkathon.outputs import buildRequest
+from plinkathon.outputs import buildRequest, parseHeaders
 from plinkathon.presets import outputPresets
 from plinkathon.templates import buildPayload, templateValues
 
 fixturesDir = Path(__file__).parent / "fixtures" / "presets"
-timerKeys = ["subathonManager"]
+timerKeys = ["subathonManager", "mixItUp", "stagetimer"]
+labels = ["Streamer.bot action", "Subathon Manager", "Mix It Up command", "Stagetimer (cloud, paid plan)", "Webhook (full JSON)", "Simple GET link", "Blank"]
 
 
 def presetByKey(key):
@@ -86,9 +88,27 @@ def assertMatchesFixture(method, url, headers, body, fixture, skipId=False):
 # catalogue
 
 
-def testPresetKeysLeadWithTheDashboardFour():
-    keys = [preset["key"] for preset in outputPresets]
-    assert keys == ["streamerbot", "subathonManager", "webhook", "getUrl", "blank"]
+def testPresetOrderAndLabels():
+    assert [preset["key"] for preset in outputPresets] == ["streamerbot", "subathonManager", "mixItUp", "stagetimer", "webhook", "getUrl", "blank"]
+    assert [preset["label"] for preset in outputPresets] == labels
+
+
+def testNoPresetIsEverADefaultOutput():
+    assert Settings().outputs.targets == []
+
+
+def testMovedPresetsAreAsBefore():
+    streamerBot = targetOf("streamerbot")
+    assert (streamerBot.method, streamerBot.url, streamerBot.sign, streamerBot.fireOn, streamerBot.name) == ("POST", "http://127.0.0.1:7474/DoAction", False, "land", "Streamer.bot")
+    body = json.loads(buildRequest(streamerBot, sampleValues(), "x")["body"])
+    assert body["action"]["name"] == "Plinko Result" and body["args"]["resultSeconds"] == 90
+    webhook = targetOf("webhook")
+    assert (webhook.method, webhook.url, webhook.bodyTemplate, webhook.sign) == ("POST", "http://127.0.0.1:9000/plinkathon", "{json}", True)
+    getLink = targetOf("getUrl")
+    assert (getLink.method, getLink.url, getLink.sign) == ("GET", "http://127.0.0.1:8080/add?seconds={resultSeconds}&user={user}", False)
+    assert presetByKey("blank")["target"] == {}
+    for key in ("webhook", "getUrl"):
+        assert "fireOn" not in presetByKey(key)["target"]
 
 
 def testSchemaHandsOutPresetsWithoutAToken(client):
@@ -139,7 +159,7 @@ def testPresetSendsItsRecordedRequestThroughTheApp(client, receiver, key):
     postSub(client)
     assert waitFor(lambda: receiver.requests)
     sent = receiver.requests[0]
-    assertMatchesFixture(sent.method, str(sent.url), dict(sent.headers), sent.content, loadFixture(key), skipId=True)
+    assertMatchesFixture(sent.method, str(sent.url), dict(sent.headers), sent.content, loadFixture(key), skipId=key == "subathonManager")
     if key == "subathonManager":
         assert json.loads(sent.content)["id"] == templateValues(buildPayload(sampleEntry(dropId=firstResult(client)["dropId"])))["dropGuid"]
 
@@ -171,3 +191,58 @@ def testResendCarriesTheSameGuidAndTwoTestsCarryTwo(client, receiver):
         assert client.post("/api/outputs/test", headers=client.authHeaders, json=presetByKey("subathonManager")["target"]).json()["ok"]
     first, second = (json.loads(request.content)["id"] for request in receiver.requests)
     assert first != second and uuid.UUID(first) and uuid.UUID(second)
+
+
+# Mix It Up and Stagetimer
+
+
+def testMixItUpBodyKeepsQuotesInANameParseable():
+    request = buildRequest(targetOf("mixItUp"), sampleValues(user='Ann "the" Bear'), "x")
+    body = json.loads(request["body"])
+    assert body["Arguments"] == '90 Ann "the" Bear' and body["IgnoreRequirements"] is False and body["Platform"] == "Twitch"
+
+
+def testStagetimerSendsNothingAboutTheViewer():
+    request = buildRequest(targetOf("stagetimer"), sampleValues(user="private_viewer_name"), "x")
+    assert request["url"].startswith("https://") and request["body"] == b""
+    assert "private_viewer_name" not in repr(request)
+
+
+def testStagetimerExportKeepsTheHeaderNameAndDropsTheKey(client):
+    draft = {"outputs": {"targets": [presetByKey("stagetimer")["target"]]}}
+    resp = client.post("/api/settings/export", headers=client.authHeaders, json=draft)
+    assert resp.status_code == 200
+    exported = resp.json()["outputs"]["targets"][0]
+    assert exported["headers"] == "Authorization:" and exported["url"] == presetByKey("stagetimer")["target"]["url"]
+    assert "PASTE_API_KEY" not in resp.text
+
+
+def testNoPresetCarriesASecret():
+    for preset in outputPresets:
+        target = preset["target"]
+        for value in parseHeaders(target.get("headers", "")).values():
+            assert re.fullmatch(r"(Bearer )?PASTE_[A-Z_]+", value), preset["key"]
+        assert "api_key" not in target.get("url", "")
+
+
+# check info
+
+
+@pytest.mark.parametrize("key", timerKeys)
+def testTimerPresetsCarryCheckInfoThatMatchesTheirFixture(key):
+    preset, fixture = presetByKey(key), loadFixture(key)
+    check = preset["check"]
+    assert set(check) == {"product", "version", "how", "checkedOn", "sourceUrl"}
+    assert check["how"] in ("documentation and source", "documentation only")
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", check["checkedOn"]) and check["sourceUrl"].startswith("https://")
+    assert (check["version"], check["how"], check["checkedOn"]) == (fixture["version"], fixture["how"], fixture["checkedOn"])
+    assert fixture["preset"] == key and len(preset["help"]) == 2 and all(line.strip() for line in preset["help"])
+
+
+def testOnlyTimerPresetsCarryCheckInfoAndHelp():
+    for preset in outputPresets:
+        assert ("check" in preset) == (preset["key"] in timerKeys) == ("help" in preset), preset["key"]
+
+
+def testNoPresetTextHoldsAnEmDash():
+    assert "\u2014" not in json.dumps(outputPresets, ensure_ascii=False)

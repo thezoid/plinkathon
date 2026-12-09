@@ -1,0 +1,12 @@
+{
+  "preset": "stagetimer",
+  "source": "https://stagetimer.io/docs/api/ (GET /v1/add_time, bearer authentication)",
+  "version": "API v1",
+  "checkedOn": "2026-12-09",
+  "how": "documentation only",
+  "request": {
+    "method": "GET",
+    "url": "https://api.stagetimer.io/v1/add_time?room_id=PASTE_ROOM_ID&amount=90s",
+    "headers": {"Authorization": "Bearer PASTE_API_KEY"}
+  }
+}
