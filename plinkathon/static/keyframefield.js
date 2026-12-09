@@ -31,6 +31,11 @@ const keyframeCopy = {
 // binding, area and line belong to the field now on the page.
 const keyframeChecks = Object.fromEntries(Object.keys(keyframeKinds).map((field) => [field, { passed: "", result: null, timer: null, counter: 0, binding: null, area: null, line: null }]));
 
+// Blank text is empty to the server (Python's str.strip), so it is empty here too: JavaScript's
+// whitespace set differs by a few characters, so the class names them (a byte order mark is not
+// blank to Python; the control characters 0x1C to 0x1F and 0x85 are).
+const isBlankKeyframeText = (text) => /^(?:(?!\uFEFF)[\s\x1c-\x1f\x85])*$/.test(text);
+
 // The server validated the saved text when it was saved, so it plays in the preview with no check.
 function seedKeyframeChecks(saved) {
   for (const field of Object.keys(keyframeKinds)) keyframeChecks[field].passed = saved.animation[field] || "";
@@ -38,7 +43,7 @@ function seedKeyframeChecks(saved) {
 
 // The only way keyframe text reaches the preview page: text a check passed, else nothing.
 function keyframePreviewText(field, text) {
-  return text === keyframeChecks[field].passed ? text : "";
+  return !isBlankKeyframeText(text) && text === keyframeChecks[field].passed ? text : "";
 }
 
 function keyframeCustomReader(field, animation) {
@@ -55,7 +60,7 @@ function keyframeUsedLine(field, animation) {
 // (the line then keeps its previous state, with no spinner).
 function keyframeLineState(field, text, animation) {
   const check = keyframeChecks[field];
-  if (text === "") {
+  if (isBlankKeyframeText(text)) {
     const reader = keyframeCustomReader(field, animation);
     return reader ? { tone: "problem", text: reader.empty, isInvalid: true } : { tone: "neutral", text: "", isInvalid: false };
   }
@@ -111,7 +116,7 @@ function scheduleKeyframeCheck(field) {
   check.counter += 1;
   const text = check.binding.get();
   const isKnown = check.result?.text === text && !check.result.isFailure;
-  if (text === "" || text === check.passed || isKnown) return;
+  if (isBlankKeyframeText(text) || text === check.passed || isKnown) return;
   check.timer = setTimeout(() => runKeyframeCheck(field, text), keyframeCheckDelayMs);
 }
 

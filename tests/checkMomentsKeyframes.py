@@ -147,6 +147,25 @@ def checkEmpty(page, requests):
     report("an empty field no effect reads shows no line", isHidden, f"line={lineOf(page, enterField)}")
 
 
+def checkBlank(page, requests):
+    """Text that is only whitespace is empty to the server, so the line says what an empty box says and no check is sent."""
+    setEffects(page, "custom", "fade", "fade")
+    results = []
+    for label, text in (("a space and a line break", " \n"), ("a control character Python strips", "\x1c")):
+        before = len(requests)
+        sentBefore = len(previewTexts(page))
+        page.fill(f"#{enterField}", text)
+        isEmpty = waitLine(page, enterField, copy["enterEmpty"], 500)
+        page.wait_for_timeout(700)
+        line = lineOf(page, enterField)
+        sent = previewTexts(page)[sentBefore:]
+        isClean = "problem" in line["dot"] and line["invalid"] == "true" and len(requests) == before and all(pair[0] == "" for pair in sent)
+        results.append((label, isEmpty and isClean, f"line={line} requests={len(requests) - before} sent={sent}"))
+    report("blank text with Entrance on Custom keyframes shows the empty copy, sends no check and gives the preview no text", all(ok for _, ok, _ in results), "; ".join(f"{label}: {detail}" for label, ok, detail in results if not ok))
+    page.fill(f"#{enterField}", "")
+    setEffects(page, "fade", "fade", "fade")
+
+
 def checkStale(page, requests):
     held = []
 
@@ -234,6 +253,7 @@ def runKeyframeChecks(page, port):
     checkPassedExample(page)
     checkUsedBy(page, requests)
     checkEmpty(page, requests)
+    checkBlank(page, requests)
     checkStale(page, requests)
     checkFailure(page)
     checkUnauthorised(page)
