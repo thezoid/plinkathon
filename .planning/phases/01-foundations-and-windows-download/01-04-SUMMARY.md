@@ -241,7 +241,7 @@ None. All 22 shipped packages carry a license text in their wheel (checked in th
 
 ## Found in the zip, to report
 
-- A scan of every file in the zip (binary files included) for this PC's user name, home folder, repo folder, scratch folder and AppData found no path from this PC. The only absolute paths are build-farm paths inside upstream wheels (`C:\Users\runneradmin\.cargo\...` in `_pydantic_core` and `_rust_notify`), which come from their authors' CI and are not ours. Other hits are substrings (the CSS class `brand`, OpenSSL's `set-brand`, `APPDATA` in python313.dll, `%LOCALAPPDATA%` in START-HERE.txt).
+- A scan of every file in the zip (binary files included) for this PC's user name, home folder, repo folder, scratch folder and AppData found no path from this PC. The only absolute paths are cargo build paths of the upstream authors' CI runners, inside `_pydantic_core` and `_rust_notify`, which are not ours. Other hits are substrings (the CSS class `brand`, OpenSSL's `set-brand`, `APPDATA` in python313.dll, `%LOCALAPPDATA%` in START-HERE.txt).
 - `START-HERE.txt` and the notices say the Microsoft Distributable Code terms are in Python's `LICENSE.txt`. Whether those terms fit an AGPL zip was not reviewed by a lawyer; the plan flagged it.
 
 ## Deferred
