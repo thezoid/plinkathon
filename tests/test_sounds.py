@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from plinkathon.engine import Engine
-from plinkathon.filenames import fileNameProblem
+from plinkathon.filenames import deviceNames, fileNameProblem, maxNameLength, plainName
 from plinkathon.sounds import maxClipSeconds, maxListed, maxSoundBytes, oggSeconds
 
 soundExtensions = (".wav", ".ogg")
@@ -428,3 +428,16 @@ def testOverlayClipLimitMatchesServer():
     found = re.search(r"maxClipSeconds:\s*(\d+)", script.read_text(encoding="utf-8"))
     assert found, "sound.js has no maxClipSeconds"
     assert int(found.group(1)) == maxClipSeconds
+
+
+def testDashboardNameRuleMirrorsServer():
+    """soundfield.js hand-copies the name rule, so a change to filenames.py must change it too."""
+    script = Path(__file__).resolve().parent.parent / "plinkathon" / "static" / "soundfield.js"
+    text = script.read_text(encoding="utf-8")
+    assert int(re.search(r"soundNameMax\s*=\s*(\d+)", text).group(1)) == maxNameLength
+    assert plainName.pattern in text
+    line = re.search(r"soundDeviceNames\s*=\s*new Set\((.*)\);", text).group(1)
+    names = set(re.findall(r'"([A-Z]+)"', line))
+    for count, prefix in re.findall(r"\{ length: (\d+) \}, \(_, i\) => `([A-Z]+)\$\{i \+ 1\}`", line):
+        names |= {f"{prefix}{i}" for i in range(1, int(count) + 1)}
+    assert names == deviceNames
