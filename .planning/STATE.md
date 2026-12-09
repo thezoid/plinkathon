@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 Phase: 01 (Foundations and Windows download): EXECUTING
 Plan: 5 of 5
-Status: Phase complete — ready for verification
+Status: Phase complete, ready for verification
 Last activity: 2026-12-08: Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
