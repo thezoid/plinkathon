@@ -11,6 +11,7 @@ Streamer.bot, SAMMI, Firebot, a script   ->   Plinkathon (board on stream)   -> 
 
 * OBS browser source with a high-fidelity board: peg wobble, name tags on balls, bigger balls for gift bombs, jackpot confetti and fanfare, per-slot landing sound, confetti and number color, and sound that is synthesized by default or your own WAV and Ogg files
 * The widget can hide when idle and animate in (pop, slide, drop, flip and more) before the first ball falls, then leave on its own
+* Bigger moments: a big gift gets its own entrance, a longer pause and an incoming banner, idle ghost balls keep the board alive, a jackpot can zoom toward its slot, and you can paste your own custom keyframes for the entrance and exit
 * Gift bombs drop **one** ball worth the whole batch (or split into several)
 * Results go out as templated HTTP requests, with presets for Streamer.bot and plain webhooks, signed with HMAC, retried and resendable
 * Everything is configurable from a dashboard with a live preview of unsaved changes
@@ -138,6 +139,33 @@ Twitch reports a gift bomb as one bomb event **and** one event per recipient. Pl
 
 Board details are switchable too: peg wobble, ball squash, trails, slot pulse, floating numbers, feed entry style, jackpot confetti, flash and shake, and a reduced motion mode.
 
+### Big moments
+
+Set **Subs for a big moment** to the size of event you want to make a fuss about, for example 10. An event with at least that many subs gets the **Big entrance** instead of the normal entrance, then a pause (**Pause before a big moment's ball**), then its ball. A gift batch counts every sub in it. Bits, tips and other custom events never count as big. 0 turns big moments off.
+
+* **Incoming banner.** During the pause a banner shows the text from **Incoming banner** on the **Text** tab. It understands `{user}`, `{count}` and `{tier}`, and an empty text means no banner.
+* **Widget already on screen.** The big ball and the balls behind it wait the pause, so the banner still comes first.
+* **Try it.** **Play big entrance** in the Animations box or the preview plays the big entrance, the pause and a sample banner. It works even while big moments are off.
+* The timeline in the Animations box shows a second row for big moments when the threshold is above 0.
+
+### Ghost balls
+
+Turn on **Ghost balls** and a faint ball rolls every so often (**Time between ghost balls**) while the widget is on screen with nothing falling, so it never looks frozen. A ghost has no name, sound, result or output, and it never keeps the widget on screen. The server picks its path with your slot weights. They are off while **Reduce motion** is on. With auto-hide on, a ghost only rolls if it can land before the widget leaves, so **Stay on screen after the last landing** has to be longer than the time between ghost balls plus one fall. With the widget always on screen there is no such limit.
+
+### Jackpot zoom
+
+Turn on **Zoom toward the slot on a jackpot** and a jackpot zooms into the winning slot and back in about a second. The banners and the feed stay where they are. It is off while **Reduce motion** is on.
+
+### Custom keyframes
+
+For your own entrance or exit, pick **Custom keyframes** for **Entrance**, **Big entrance** or **Exit**, then paste a list of frames into **Entrance keyframes** or **Exit keyframes**:
+
+```json
+[{"opacity": 0, "transform": "translateY(-300px) scale(0.8)"}, {"opacity": 1, "transform": "translateY(0) scale(1)"}]
+```
+
+The dashboard checks the text as you type, and the preview plays only text that passed the check. Length and easing come from the fields above the keyframes. A file that fails the check on load is cleared and plays a fade, so the board always appears, and **Reduce motion** skips custom keyframes. What you may use (a short list of properties and functions with size limits) is in [docs/customizing.md](docs/customizing.md#custom-keyframes).
+
 ## Sounds
 
 Out of the box the tick, landing and jackpot sounds are synthesized. To use your own, copy `.wav` or `.ogg` files (Ogg Vorbis or Opus) into `data/sounds` (inside the data folder from [Your data](#your-data)), then pick them on the **Look** tab. The file list updates when you click into a sound field, so you don't need to reload. Press **Play sound** to hear a file at the volumes you have typed, before you save.
@@ -207,6 +235,7 @@ Interactive docs at <http://127.0.0.1:8777/docs>.
 | GET | `/api/results` | yes | Recent results with delivery status |
 | POST | `/api/results/{dropId}/resend` | yes | Resend failed deliveries |
 | POST | `/api/outputs/test` | yes | Send a sample result to an output |
+| POST | `/api/keyframes/check` | yes | Check custom keyframes without saving |
 | POST | `/api/widget/peek?seconds=10` | yes | Bring the widget on screen |
 | GET, PUT | `/api/settings` | yes | Read or partially update settings |
 | POST | `/api/settings/export` | yes | The settings you send, without secrets and output header values. Nothing is saved |
@@ -230,7 +259,7 @@ powershell -File packaging\smokeTest.ps1 -Build
 powershell -File packaging\checkRunScripts.ps1
 ```
 
-* `smokeTest.ps1 -Build` builds the Windows zip, unpacks it, starts the exe with Python off `PATH` and checks pages, a sound file served from the data folder, data folder, second copy, token rule, license and notices
+* `smokeTest.ps1 -Build` builds the Windows zip, unpacks it, starts the exe with Python off `PATH` and checks pages, a sound file served from the data folder, the new scripts and the keyframe check, data folder, second copy, token rule, license and notices
 * `checkRunScripts.ps1` clones HEAD twice and starts `run.ps1` and `run.bat` from another folder. Run it in `powershell` and in `pwsh`, it checks the shell it runs in
 
 Architecture, decisions and the roadmap are in [docs/](docs/). Contributions welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).

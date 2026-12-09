@@ -1,12 +1,14 @@
 # Handoff
 
-Status as of 2026-12-09, version 0.2.0 (phase 3 changes are the v0.3 work and the version number has not been bumped). Phase 1 of the roadmap in `.planning/` (foundations and the Windows download) is done and checked on the test PC. Phase 3 (slot effects and sound packs) is done in code and checked in headless Chromium and the frozen exe, not in real OBS. Everything else is as "Not verified yet" lists. Built in a Claude chat session, staged into a local folder for Claude Code to take over, then extended phase by phase.
+Status as of 2026-12-09, version 0.2.0 (phase 3 and phase 4 changes are the v0.3 work and the version number has not been bumped). Phase 1 of the roadmap in `.planning/` (foundations and the Windows download) is done and checked on the test PC. Phases 3 (slot effects and sound packs) and 4 (bigger moments) are done in code and checked in headless Chromium and the frozen exe, not in real OBS. Everything else is as "Not verified yet" lists. Built in a Claude chat session, staged into a local folder for Claude Code to take over, then extended phase by phase.
 
 ## What exists
 
 A working plinko widget: event intake with gift grouping, server-rolled results, crash-safe queue, high-fidelity canvas overlay with configurable entrance and exit animations, synthesized sound, jackpot effects, templated HTTP outputs with retries, signing, delivery tracking and resend, obs-websocket v5 integration, a schema-driven dashboard with live preview of unsaved settings, themes, import and export, AGPL licensing and public-repo files.
 
 Phase 3 added sound files and per-slot effects. The streamer's own WAV and Ogg files in `data/sounds` replace the synthesized tick, landing and jackpot sounds, each with its own volume, picked on the Look tab with a Play sound button (`plinkathon/sounds.py`, `filenames.py`, `static/sound.js`, `static/soundfield.js`). Each slot can have its own landing sound, a confetti choice (Auto, Always, Never) and a number color, set in the slot table's Show effects row and looked up when the ball lands (`static/landing.js`, `static/slotdetail.js`). The scripted browser checks are `tests/checkSounds.py`, `checkSlotEffects.py`, `checkSoundsDashboard.py` and `checkSlotTable.py`, built on `tests/checkHarness.py`. Decision 17 in `docs/decisions.md` records the `/sounds/{name}` route and its provisional public access.
+
+Phase 4 added bigger moments. An event with at least `bigEventAt` subs (a gift batch counts every sub, custom events never count) gets a big entrance, a longer pause and an incoming banner, chosen by the server through one resolver (`AnimationSettings.sequence`, `plinkathon/moments.py`, `static/moments.js`). Ghost balls are server-sent faint balls while the widget is up and idle (`attract` message). A jackpot can zoom toward its slot inside a clipping `.boardView`. Streamers can paste custom entrance and exit keyframes, validated by `plinkathon/keyframes.py` on every path, with a check line in the dashboard (`static/keyframefield.js`, `POST /api/keyframes/check`) and a second timeline row and Play big entrance (`static/timeline.js`). The overlay's render loop now stops when nothing moves. The scripted browser checks are `tests/checkMoments.py`, `checkGhosts.py`, `checkMomentsDashboard.py` (with `checkMomentsKeyframes.py`), `checkZoom.py` and `checkIdle.py`. Decisions 18 and 19 in `docs/decisions.md` record the server-chosen ghost paths and the keyframe check route, both provisional.
 
 ## Verified
 
@@ -36,14 +38,15 @@ Results that name a commit were run on the test PC at that commit. After `b8d68c
 
 These need a real Windows streaming PC. Do them first.
 
-1. **OBS itself.** Browser source in OBS 30 and 31: Web Animations, canvas, Web Audio autoplay with "Control audio via OBS", transparent background. Check the overlay costs near zero CPU when idle (the render loop skips idle frames).
+1. **OBS itself.** Browser source in OBS 30 and 31: Web Animations, canvas, Web Audio autoplay with "Control audio via OBS", transparent background. Check the overlay's idle cost: the render loop now stops when nothing moves, and with ghost balls off it measured 0.09 ms/s of renderer CPU and 0 frames in 20 s in headless Chromium 159 at `b55e1cb` (`python tests/checkIdle.py`, reusable against OBS with `measureWindow`). That is Chromium, not OBS: OBS 30's browser source is Chromium 103 and its own compositor was not measured. With ghost balls on the same run cost 136.83 ms/s, so check that on the stream PC too.
 2. **obs-websocket against real OBS:** password auth, `SetInputSettings` on GDI+ and FreeType text, `TriggerMediaInputAction`, `BroadcastCustomEvent`.
 3. **Streamer.bot.** Inbound: confirm the trigger variable names in the README (`%user%`, `%tier%`, `%gifts%`, `%fromGiftBomb%`). Outbound: confirm the HTTP server's DoAction endpoint, port and body shape used by the Streamer.bot preset (`POST http://127.0.0.1:7474/DoAction`, `{"action":{"name":...},"args":{...}}`).
 4. **A clean Windows 11 PC** with Smart App Control or Defender on (both are off on the test PC): what the exe and the zip do when Windows checks them.
 5. **Opening the browser from the exe.** The smoke test turns it off (`PLINKATHON_OPEN_BROWSER=0`), and a double-click in Explorer was not tried.
 6. **A PC with the `py` launcher but no Python.** It could not be set up here, so `run.bat` and `run.ps1` were not tried in that case.
 7. **Sound files in OBS.** File playback, per-sound volume and per-slot landing sounds in an OBS 30 browser source with "Control audio via OBS", and a raid of instant jackpots on the stream PC (confetti cap, sound gaps). Phase 2 has not run, so phase 3 claims headless Chromium (a fake audio device, so what was checked is which audio buffers start and at what gain, not what is heard) and the frozen exe only.
-8. **A PC whose execution policy blocks scripts** (for example Restricted). The test PC allows local scripts (RemoteSigned), so `run.ps1` was not tried under a stricter policy. `run.bat` does not depend on it.
+8. **Bigger moments in OBS.** The big entrance, the incoming banner, ghost balls, the jackpot zoom and custom keyframes in an OBS 30 browser source (Chromium 103, so the keyframe allowlist is the thing to try), and the idle cost with ghost balls off and on in OBS, which phase 2 owns. Phase 4 claims headless Chromium and the frozen exe only. The owner also has a UAT list of looks and feel (banner, ghost faintness, zoom, copy) in the phase 4 summary.
+9. **A PC whose execution policy blocks scripts** (for example Restricted). The test PC allows local scripts (RemoteSigned), so `run.ps1` was not tried under a stricter policy. `run.bat` does not depend on it.
 
 ## First steps for Claude Code
 
@@ -61,20 +64,27 @@ Ordered. Each item lists what done looks like.
 * **Screenshots and a short clip for the README.** Done: `docs/media/` has an overlay GIF (entrance, drops, jackpot, exit) and a dashboard screenshot, linked from the README.
 * **Release workflow.** Done: tagging `v*` builds the wheel and the Windows zip in CI, checks that the built exe starts, and attaches both to a GitHub release with notes and checksums. Reuse `packaging\build.ps1` and `packaging\smokeTest.ps1`, refuse a modified tree for a release (`SOURCE.txt` already says "modified"), and read `THIRD_PARTY_NOTICES.txt` and `packaging/nativeNotices.txt` once before the first release. Optional: an exe icon and a version resource.
 
-### P1, animation depth
-
-Zoid asked for high-fidelity, fully configurable animations. The entrance and exit system, board effects and timeline are in. Next:
-
-* **Per-event entrances.** Bigger events get bigger moments: e.g. gift bombs over N use a different entrance, a longer pause and a "incoming" banner. Done: settings for an alternate sequence with a threshold, tests for which sequence the server picks, timeline shows both.
-* **Attract mode.** While shown but idle (during the hold), an occasional ghost ball rolls so the widget never looks frozen. Done: toggle plus interval, no effect on results or outputs.
-* **Custom keyframes.** Advanced users paste Web Animations keyframes (JSON) as a custom entrance or exit. Done: validated server side, preview replays it, invalid JSON is refused with a clear message.
-* **Camera moments.** On a jackpot, a short zoom toward the winning slot. Done: toggle, respects reduced motion.
-
 ### P1, integrations
 
 * **Output presets for popular timers** that have a local or web API. Research which do, add presets with verified request shapes. Done: each preset tested against the real product or its documented API.
 * **Native Twitch EventSub intake** (optional) so a bot isn't required for subs. Keep it a plain input source: it creates `InboundEvent`s and nothing else. Done: OAuth device flow, token stored in settings as a secret, reconnects, tests with recorded payloads.
 * **YouTube memberships and Kick subs** through the same input-source shape.
+
+### From phase 4
+
+Things the phase left. None changes results.
+
+* **Ghost balls cost more than idle.** With ghost balls on the overlay drew about 45 frames per second and used 136.83 ms/s of renderer CPU in headless Chromium (research expected about a third of `?demo`). Options: cap the ghost frame rate, shorten the settle tail, or raise the default interval.
+* **A first ghost can roll as soon as it is due after start.** `lastActivityMs` starts at 0, so with auto-hide off the first ghost can come within a tick of the widget being shown. Seeding `lastActivityMs` at start would change that, and is a result-adjacent edit, so it was left.
+* **A normal ball ahead of the first big ball.** If a normal and a big event are queued together while the widget is hidden, the big entrance and banner play on schedule but the big ball launches after the normal one with its hold already released, so the banner can show a ball earlier than the big ball. A fix holds the first big ball individually (`announceMoments`, `launchReady`).
+* **The `{big}` template variable** was not added. Outputs cannot tell a big moment from a normal drop.
+* **A long name can drop the count from the incoming banner** at 360 px (two line clamp). Shortening `{user}` in the banner, like `nameTagMaxChars` does, is the option.
+* **The clip is a rectangle.** Mid-zoom the board's rounded corners read slightly squarer. Rounding `.boardView` is a one-line option.
+* **The timeline ignores Reduce motion** for both rows.
+* **`plinkathon/themes/neon.css` has a `.board canvas` selector that matches nothing.** The canvas has the id `board` and sits in `.boardView`.
+* **Test files over 300 lines.** `tests/test_moments.py` is about 490 lines (split the ghost cases into `tests/test_ghosts.py` and the helpers into `conftest.py`), and `overlay.js`, `config.py`, `engine.py` and `dashboard.js` were already past it.
+* **An overlay page opened before the upgrade** ignores `sequence`, `moment` and `attract` like any unknown message and plays the normal entrance, and a custom effect falls to its default frames. Not browser-tested, since it needs the old file. Reloading the browser source fixes it.
+* **No Python linter.** `ruff` is still not in the dev extras, so no lint step ran in phase 4 either. Adding it is a new dependency, so the owner decides.
 
 ### From phase 3
 

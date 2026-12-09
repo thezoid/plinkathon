@@ -38,7 +38,23 @@ stateDiagram-v2
   exiting --> hidden: exitTotalMs elapsed
 ```
 
+The entering transition picks the sequence once, `normal` or `big`, with one resolver, `AnimationSettings.sequence(name)`. It is `big` when the first queued drop is marked big (see Big moments below). `widget enter` carries the choice and the overlay plays the matching effect, so the server's wait and the overlay's animation read the same numbers. An exit interrupted by a big event re-enters as `big`.
+
 `launchReady()` does nothing unless presence is `shown`. With `autoHide` off, presence is always `shown`. The overlay receives `widget` messages (`enter`, `exit`, `shown`) and plays the configured effect with the Web Animations API, continuing from mid-animation if interrupted.
+
+A big ball that reaches the head of the queue while the widget is already on screen gets a hold of `bigBeatMs` first, kept in `engine.holds` (memory only, rebuilt after a restart), and the balls behind it wait too. After a big entrance the pause is inside `entranceTotalMs("big")`, so it is not added twice. Ghost balls (below) never feed `wantsVisible`: they set no activity time and never keep the widget up.
+
+## Big moments and ghost balls
+
+The server decides every part. A unit (one event, or one gift batch) is marked big once, at enqueue, on its first queued ball (`big` and `unitCount` in `queue.json`), when it has at least `bigEventAt` subs. Custom events never count (`isBigUnit` in `moments.py`). The mark is kept out of `makeEntry`, so results, outputs and the `drop` and `landed` messages are unchanged, and a restart replays the same big moment. A `moment` message (`kind` `incoming`) is sent once per big drop, with the public fields nested under `drop`.
+
+Ghost balls are an `attract` message: `maybeGhost` runs last in each tick, and when `ghostDue` says so it broadcasts a path picked with the slot weights and sets one timestamp (`lastGhostLandsMs`). It touches no queue, result, output, OBS state, activity or presence, so invariant 1 (the server decides every result) keeps its wording: the overlay still only animates what the server tells it. With auto-hide on, a ghost is sent only if it lands before the widget wants to hide (`ghostFitsBeforeHide`).
+
+The overlay's render loop runs on demand: `redraw()` for a one-off change, `keepAnimating()` for lasting motion, both through `requestDraw()`, and `frame` reschedules itself only while something moves. Idle with ghost balls off costs no frames. The measured figures are in `docs/handoff.md` and are from headless Chromium, not OBS.
+
+## Custom keyframes
+
+`plinkathon/keyframes.py` is the one validator (`problem(text, kind)`, pure). `config.py` runs it on save, import and start-up, so every path agrees: a refusal on save or import, a cleared field and a fade fallback on start-up. The overlay re-checks the keys and wraps `animate` in a guard as a backstop, and the dashboard asks the authenticated `POST /api/keyframes/check` as you type and only sends the preview text a check passed. See decision 19.
 
 ## Modules
 
@@ -58,11 +74,16 @@ stateDiagram-v2
 | `plinkathon/obs.py` | Minimal obs-websocket v5 client (auth, requests, reconnect) |
 | `plinkathon/security.py` | Origin check, local trust, API token |
 | `plinkathon/app.py` | HTTP routes and `/ws` |
+| `plinkathon/keyframes.py` | The one pure validator for custom entrance and exit keyframes: allowlist, caps, plain messages. Called by `config.py` on every load path and by `POST /api/keyframes/check` |
+| `plinkathon/moments.py` | Pure helpers for big moments and ghost balls: `isBigUnit`, `firstBigDrop`, `nextQueued`, `momentMessage`, `attractMessage`, `ghostDue`, `ghostFitsBeforeHide`. Engine state and calls stay in `engine.py` |
 | `plinkathon/static/overlay.*` | Canvas board, effects, sound, presence animations, live preview hook |
 | `plinkathon/static/dashboard.*` | Schema-driven settings, outputs editor, results with delivery status, preview |
 | `plinkathon/static/sound.js` | `soundFiles`: fetch, check, decode, cache and play sound files from `/sounds/{name}`, and the page's one `AudioContext`. Shared by the overlay and the dashboard's Play sound. Applies the 15 second limit again after decoding |
 | `plinkathon/static/landing.js` | Pure functions that turn the current config and a landing slot into choices: the slot, the sound choices in fallback order, whether to throw confetti, the number color |
 | `plinkathon/static/soundfield.js` | The dashboard's sound file field: file list from `/api/sounds`, status line, Play sound (it reads the volume fields, it does not draw them) |
+| `plinkathon/static/moments.js` | Overlay helpers: `sequenceOf`, `entranceMs` (mirrors the server's `entranceTotalMs`), `fillIncoming`, `customKeyframes` (allowlist and easing mapping), `sampleIncomingDrop` |
+| `plinkathon/static/keyframefield.js` | The dashboard's keyframe box: the debounced check line, the used-by and empty rules, and `keyframePreviewText`, the one gate to the preview |
+| `plinkathon/static/timeline.js` | The Animations timeline (normal and big rows) and Play big entrance |
 | `plinkathon/static/slotdetail.js` | The Board tab's Show effects row under each slot: landing sound, confetti, number color |
 | `plinkathon/themes/` | Example theme files, copied to `data/themes` on first run |
 | `packaging/` | Windows zip: `build.ps1` (PyInstaller, one folder, console, no UPX), `smokeTest.ps1` (proves the zip), `checkRunScripts.ps1` (proves `run.ps1` and `run.bat` from a fresh clone), the lock file, notices. Build tools only, never an app dependency |
@@ -75,7 +96,9 @@ All JSON with a `type`. Public: no secrets, no URLs, no delivery error text.
 | :-- | :-- | :-- |
 | `hello` | on connect | `config` (public view), `recent`, `status`, `stats`, `presence` |
 | `config` | settings saved | `config` |
-| `widget` | presence changes | `state`: `enter`, `exit`, `shown` |
+| `widget` | presence changes | `state`: `enter`, `exit`, `shown`. On `enter`, `sequence`: `normal` or `big` |
+| `moment` | a big ball is about to launch | `kind` `incoming`, `durationMs`, `drop`: `dropId`, `user`, `type`, `tier`, `count` (the whole batch) |
+| `attract` | a ghost ball is due | `path`, `slotIndex`, `slotCount`, `durationMs`. No name, result or drop id |
 | `drop` | a ball launches | `drop`: result fields plus `path`, `slotCount`, `durationMs` |
 | `landed` | a result settles | `entry`, `stats` |
 | `delivery` | an output answered | `dropId`, `target`, `ok`, `status` |
@@ -111,5 +134,9 @@ The folder is chosen once by `paths.py` when the app starts, and printed. Order:
 Each slot carries an optional landing sound, confetti choice and number color. The overlay reads them from its current config by `slotIndex` at the moment the ball lands, in `landingEffects` (animated landings and instant results alike). They never enter the roll, the `drop` message or `queue.json`, so a change saved while balls wait applies to those balls, and a result is the same with or without effects. A `slotIndex` that is null or past the end of the board gets an empty slot, so defaults apply.
 
 ## Timing model
+
+`entranceTotalMs(name)` is the entrance length for `normal` or `big`, with the pause inside the big one and Reduce motion shortening both the same way. The server waits that long before the first ball, and the overlay's `entranceMs` mirrors it.
+
+Ghost balls count their interval from the latest of the last landing, launch or ghost landing, so ghosts never overlap. With auto-hide on, a ghost needs `now + dropDurationMs + 700 ms` to be no later than the time the widget would hide.
 
 Fall time is fixed per ball (`dropDurationMs`). The overlay animates the path over that time; the server sleeps the same time and then lands it. Overlays that connect mid-fall skip that ball's animation but still get the `landed` message and feed entry.
