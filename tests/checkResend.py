@@ -13,7 +13,7 @@ follows the saved settings and not unsaved edits, and an output marked Safe to r
 A 0 second result shows a neutral skipped badge (never a Resend failed button or a failure toast) and a
 skipped Send test says why. The dialog names one, two or many outputs, only the unsafe ones in its text,
 and wraps 40 character names and long errors at 560 px.
-A failure the timer may have acted on (a 500) asks first; a refused connection resends at once.
+Every failure of an output that is not Safe to resend asks first, a 500 and a refused connection alike.
 Every output URL points at a closed local port or at this script's own error servers, so nothing
 is ever sent to a real timer.
 Screenshots for the owner's visual check go in the shots folder.
@@ -115,15 +115,20 @@ def checkRemoveDialog(page):
 
 
 def checkRefusedConnection(page, port, resends, refusedUrl):
-    """A refused connection sent nothing, so Resend failed goes straight out with no warning."""
+    """A refused connection asks too: the warning covers every failure of an output that is not Safe to resend."""
     setUp(port, [target("Refused timer", refusedUrl)])
     reloadAndSend(page, port, "refuseduser", "#activity li:has-text('refuseduser') .badge.failed")
     before = len(resends)
     rowFor(page, "refuseduser").locator("button:has-text('Resend failed')").click()
-    page.wait_for_timeout(500)
-    isOpen = page.evaluate("document.getElementById('confirmDialog').open")
-    sent = waitUntil(page, lambda: len(resends) == before + 1)
-    report("a failure that could not have reached the timer (connection refused) resends at once with no warning", not isOpen and sent, f"open={isOpen} sent={sent}")
+    page.wait_for_selector("#confirmDialog[open]")
+    state = dialogState(page)
+    report("a refused connection on an output that is not Safe to resend opens the warning, as the spec says for every reason", state["title"] == "Resend to Refused timer?" and "Refused timer, last try:" in state["text"], f"state={state}")
+    page.click("#confirmCancel")
+    checkNothingSent(page, resends, before, "Don't resend on the refused-connection warning sends nothing")
+    rowFor(page, "refuseduser").locator("button:has-text('Resend failed')").click()
+    page.wait_for_selector("#confirmDialog[open]")
+    page.click("#confirmOk")
+    report("Resend result on the refused-connection warning sends one request", waitUntil(page, lambda: len(resends) == before + 1), f"requests={len(resends)}")
     page.wait_for_timeout(1000)
 
 

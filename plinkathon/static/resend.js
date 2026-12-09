@@ -10,12 +10,12 @@ function isFailedRecord(record) {
 }
 
 // Mirrors Engine.resend with no target name: every saved target (on or off) whose record failed.
-// "caution" is those where Safe to resend is off and the failed try may have reached the timer (a timeout waiting
-// for an answer, a dropped connection, a 5xx), so a resend could add the time twice. A refused connection or a 4xx
-// cannot have, so it resends without asking. A record saved before mayHaveApplied existed is treated as maybe.
+// "caution" is those where Safe to resend is off, whatever the reason the try failed (05-UI-SPEC, Recent results).
+// A record's mayHaveApplied flag is not read here: it comes from the saved log, and a warning that a stale or
+// edited record could switch off is not worth the one confirmation it saves after a refused connection.
 function resendTargets(entry, savedTargets) {
   const targets = savedTargets.filter((target) => isFailedRecord(entry.deliveries[target.name]));
-  const caution = targets.filter((target) => !target.resendSafe && entry.deliveries[target.name].mayHaveApplied !== false);
+  const caution = targets.filter((target) => !target.resendSafe);
   return { targets, caution };
 }
 
