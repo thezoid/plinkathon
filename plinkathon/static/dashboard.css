@@ -159,8 +159,8 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
 .inline { display: flex; gap: 8px; align-items: center; }
 .inline input[type="color"] { width: 46px; height: 40px; padding: 3px; flex: none; cursor: pointer; }
 
-.soundStatus { display: flex; gap: 8px; margin-top: 4px; font-size: 13px; line-height: 1.4; color: var(--muted); }
-.soundStatus .statusDot { flex: none; width: 8px; height: 8px; margin-top: 4px; border-radius: 50%; background: var(--lilac); }
+.soundStatus, .keyframeStatus { display: flex; gap: 8px; margin-top: 4px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.soundStatus .statusDot, .keyframeStatus .statusDot { flex: none; width: 8px; height: 8px; margin-top: 4px; border-radius: 50%; background: var(--lilac); }
 .soundControl button { flex: none; white-space: nowrap; }
 .statusDot.ok { background: var(--mint); }
 .statusDot.problem { background: var(--candy); }

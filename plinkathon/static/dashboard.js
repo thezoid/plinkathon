@@ -313,7 +313,12 @@ function connect() {
 
 function previewView(settings) {
   return {
-    overlay: settings.overlay, animation: settings.animation, text: settings.text,
+    overlay: settings.overlay, text: settings.text,
+    animation: {
+      ...settings.animation,
+      customEnterKeyframes: keyframePreviewText("customEnterKeyframes", settings.animation.customEnterKeyframes),
+      customExitKeyframes: keyframePreviewText("customExitKeyframes", settings.animation.customExitKeyframes),
+    },
     slots: settings.board.slots, dropDurationMs: settings.board.dropDurationMs, jackpotAt: settings.board.jackpotAt,
   };
 }
@@ -494,8 +499,10 @@ function renderField(prop, binding, { id, path }) {
     return fieldShell(id, prop, el("div", { class: "field" }, [area, chips]), "wide");
   }
 
+  if (widget === "textarea" && prop.check === "keyframes") return renderKeyframeField(prop, binding, { id, path });
+
   if (widget === "textarea") {
-    const area = el("textarea", { id, spellcheck: "false", rows: prop.rows || 5 });
+    const area = el("textarea", { id, spellcheck: "false", rows: prop.rows || 5, placeholder: prop.placeholder });
     area.value = value;
     area.addEventListener("input", () => binding.set(area.value));
     return fieldShell(id, prop, area, prop.rows && prop.rows < 4 ? "" : "wide");
@@ -795,6 +802,7 @@ async function save() {
   $("saveBtn").disabled = true;
   try {
     ui.saved = await apiFetch("/api/settings", { method: "PUT", body: JSON.stringify(ui.draft) });
+    seedKeyframeChecks(ui.saved);
     if (storageGet("plinkathonToken") && ui.saved.access.apiToken !== storageGet("plinkathonToken")) storageSet("plinkathonToken", ui.saved.access.apiToken);
     ui.draft = clone(ui.saved);
     renderSettings();
@@ -931,6 +939,7 @@ async function init() {
       apiFetch("/api/settings/schema"), apiFetch("/api/settings"), apiFetch("/api/templates/variables"), apiFetch("/api/themes"), apiFetch("/api/health"),
     ]);
     Object.assign(ui, { schema, saved, variables, themes: themes.files, themesFolder: themes.folder, draft: clone(saved) });
+    seedKeyframeChecks(saved);
     $("themeFiles").replaceChildren(...themes.files.map((f) => el("option", { value: f })));
     $("version").textContent = `v${health.version}`;
     $("sourceLink").href = health.source;
