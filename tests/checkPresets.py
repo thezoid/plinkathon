@@ -7,8 +7,10 @@ It is not a pytest file (the name keeps pytest from collecting it). It needs Pla
 Chromium installed in the Python that runs it. Playwright is not a project dependency.
 It starts its own server on a scratch data folder and a free port and always stops it.
 
-Checks: the select lists the server's presets in order, the note under it for each timer preset
-(check sentence, help lines, docs link), what Add output puts in the draft and the saved settings.
+Checks: the empty output list, the select lists the server's presets in order, the note under it
+for each preset (check sentence, help lines, docs link, hidden when there is nothing to say), what
+Add output puts in the draft and the saved settings, the toast after adding, and that preset text
+never becomes markup or a non-https link.
 This script never presses Send test and posts no event, and every output URL it saves points at a
 closed local port, so nothing is ever sent to a real timer.
 Screenshots for the owner's visual check go in the shots folder.
@@ -117,12 +119,74 @@ def checkAddCard(page, preset):
     return index
 
 
-def saveWithClosedPort(page, port, index, closedPort):
+def pointAtClosedPort(page, index, closedPort):
     fieldBox(page, index, "url").fill(f"http://127.0.0.1:{closedPort}/")
+
+
+def saveAndCheck(page, port, count):
     page.click("#saveBtn")
     page.wait_for_function("() => document.getElementById('toast').textContent.includes('Settings saved')", timeout=10000)
     saved = call(port, "GET", "/api/settings")["outputs"]["targets"]
-    report("the saved target has no check or help keys", "check" not in saved[index] and "help" not in saved[index], json.dumps(sorted(saved[index])))
+    isClean = len(saved) == count and all("check" not in t and "help" not in t for t in saved)
+    report("the saved targets have no check or help keys", isClean, json.dumps([sorted(t) for t in saved]))
+
+
+def checkEmptyList(page):
+    text = page.inner_text("#panel-outputs .cardList .empty")
+    report("with no outputs the list shows the presets-aware line", text == "No outputs yet. Pick your timer or bot below, then press Add output.", text)
+
+
+def checkNoNote(page, presets):
+    for preset in presets:
+        choose(page, preset["key"])
+        report(f"{preset['label']}: no note under the select", noteState(page)["hidden"])
+
+
+def checkPresetScripts(page):
+    """The note builder takes text only: markup stays text and a non-https source draws no link."""
+    state = page.evaluate("""() => {
+      const note = document.createElement('p');
+      fillPresetNote(note, { key: 'x', label: 'X', help: ['<b>x</b>'], check: { product: 'P', version: 'v1', how: 'documentation only', checkedOn: '2026-01-02', sourceUrl: 'http://example.test/docs' } });
+      return { bold: note.querySelectorAll('b').length, links: note.querySelectorAll('a').length, texts: Array.from(note.querySelectorAll('span')).map((n) => n.textContent) };
+    }""")
+    report("markup in a help line stays text and an http source draws no link", state["bold"] == 0 and state["links"] == 0 and state["texts"][1] == "<b>x</b>", f"state={state}")
+    replayed = {"product": "P", "version": "v1", "how": "replayed on this PC", "checkedOn": "2026-01-02"}
+    got = page.evaluate("(c) => presetCheckSentence(c)", replayed)
+    report("a replayed check reads as the replayed sentence", got == checkSentence(replayed) == "Replayed against P v1 on this PC on 2026-01-02.", got)
+
+
+def addPreset(page, preset, closedPort):
+    """Press Add output for a preset, point the new card at a closed port, return its index."""
+    before = page.locator(cardTitles).count()
+    choose(page, preset["key"])
+    page.click(addButton)
+    pointAtClosedPort(page, before, closedPort)
+    return before
+
+
+def checkToast(page, preset):
+    """After Add output the toast repeats the check record and the select keeps its preset."""
+    text = page.text_content("#toast")
+    want = f"{preset['check']['product']} added, {shortCheck(preset['check'])}. Send test adds real time to your timer."
+    report(f"{preset['label']}: the toast repeats the check record", text == want, f"toast={text}")
+    kept = page.eval_on_selector(selectBox, "(s) => s.value")
+    report(f"{preset['label']}: the select keeps the preset after Add output", kept == preset["key"], f"value={kept}")
+
+
+def shoot(locator, path):
+    locator.scroll_into_view_if_needed()
+    locator.screenshot(path=str(path))
+    return path
+
+
+def takeNoteShots(page, byKey, shotsDir):
+    saved = []
+    wrap = page.locator("#panel-outputs .cardList").locator("xpath=..")
+    for width in (1280, 560):
+        page.set_viewport_size({"width": width, "height": 900})
+        for key in ("mixItUp", "stagetimer"):
+            choose(page, key)
+            saved.append(shoot(wrap, shotsDir / f"{key}Note{width}.png"))
     return saved
 
 
@@ -138,10 +202,28 @@ def runChecks(port, shotsDir):
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.on("pageerror", lambda err: pageErrors.append(str(err)))
         openOutputs(page, port)
+        checkEmptyList(page)
         checkSelect(page, presets)
-        checkTimerNote(page, byKey["subathonManager"])
+        for key in ("subathonManager", "mixItUp", "stagetimer"):
+            checkTimerNote(page, byKey[key])
+        checkNoNote(page, [byKey[k] for k in ("webhook", "getUrl", "blank")])
+        checkPresetScripts(page)
+        shots = takeNoteShots(page, byKey, shotsDir)
+        page.set_viewport_size({"width": 1280, "height": 900})
         index = checkAddCard(page, byKey["subathonManager"])
-        saveWithClosedPort(page, port, index, closedPort)
+        pointAtClosedPort(page, index, closedPort)
+        addPreset(page, byKey["mixItUp"], closedPort)
+        checkToast(page, byKey["mixItUp"])
+        page.set_viewport_size({"width": 560, "height": 900})
+        addPreset(page, byKey["stagetimer"], closedPort)
+        checkToast(page, byKey["stagetimer"])
+        page.wait_for_selector("#toast.show")
+        shots.append(shoot(page.locator("#toast"), shotsDir / "stagetimerToast560.png"))
+        toastBefore = page.text_content("#toast")
+        addPreset(page, byKey["streamerbot"], closedPort)
+        report("adding Streamer.bot changes no toast text", page.text_content("#toast") == toastBefore)
+        saveAndCheck(page, port, 4)
+        report("screenshots of the notes at 1280 and 560 px and the toast saved for the owner", all(p.exists() and p.stat().st_size > 0 for p in shots), "; ".join(p.name for p in shots))
         browser.close()
     report("no page errors", not pageErrors, "; ".join(pageErrors))
 

@@ -682,7 +682,7 @@ function renderObjectList(prop, binding, path) {
       card.append(head, grid);
       return card;
     }));
-    if (!items.length) list.append(el("p", { class: "empty", text: "No outputs yet. Add one below to send results to your timer or bot." }));
+    if (!items.length) list.append(el("p", { class: "empty", text: "No outputs yet. Pick your timer or bot below, then press Add output." }));
   };
 
   const presets = prop.presets || [];
@@ -692,9 +692,12 @@ function renderObjectList(prop, binding, path) {
   const add = el("button", { type: "button", class: "primary small", text: "Add output", onclick: () => {
     const items = binding.get();
     if (items.length >= (prop.maxItems || 20)) return toast("That's the most outputs allowed", true);
-    items.push({ ...itemDefaults(def), ...clone(chosenPreset().target) });
+    const preset = chosenPreset();
+    items.push({ ...itemDefaults(def), ...clone(preset.target) });
     markDirty();
     redraw();
+    const added = presetAddedToast(preset);
+    if (added) toast(added, false, 7000);
   } });
 
   redraw();
