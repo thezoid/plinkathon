@@ -62,7 +62,7 @@ stateDiagram-v2
 | `plinkathon/static/dashboard.*` | Schema-driven settings, outputs editor, results with delivery status, preview |
 | `plinkathon/static/sound.js` | `soundFiles`: fetch, check, decode, cache and play sound files from `/sounds/{name}`, and the page's one `AudioContext`. Shared by the overlay and the dashboard's Play sound. Applies the 15 second limit again after decoding |
 | `plinkathon/static/landing.js` | Pure functions that turn the current config and a landing slot into choices: the slot, the sound choices in fallback order, whether to throw confetti, the number color |
-| `plinkathon/static/soundfield.js` | The dashboard's sound file field: file list from `/api/sounds`, status line, Play sound, volume slider |
+| `plinkathon/static/soundfield.js` | The dashboard's sound file field: file list from `/api/sounds`, status line, Play sound (it reads the volume fields, it does not draw them) |
 | `plinkathon/static/slotdetail.js` | The Board tab's Show effects row under each slot: landing sound, confetti, number color |
 | `plinkathon/themes/` | Example theme files, copied to `data/themes` on first run |
 | `packaging/` | Windows zip: `build.ps1` (PyInstaller, one folder, console, no UPX), `smokeTest.ps1` (proves the zip), `checkRunScripts.ps1` (proves `run.ps1` and `run.bat` from a fresh clone), the lock file, notices. Build tools only, never an app dependency |
