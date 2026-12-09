@@ -122,3 +122,21 @@ def testPartialDraftsExportUnchanged(client, draft):
 
 def testExportNeedsAccess(client):
     assert client.post("/api/settings/export", json={}).status_code == 401
+
+
+def testExportedFileImportsAndSavesWithoutTouchingSecrets(client, receiver):
+    target = {"name": "Timer", "url": "http://timer.local/add?k=fake1", "headers": "Authorization: Bearer fake2", "bodyTemplate": "{json}"}
+    saved = client.put("/api/settings", headers=client.authHeaders, json={"obs": {"password": "fake-obs-pass"}, "outputs": {"targets": [target]}}).json()
+    exported = exportOf(client, saved)
+    assert exported["outputs"]["targets"][0]["headers"] == "Authorization:"
+
+    resp = client.put("/api/settings", headers=client.authHeaders, json=exported)
+    assert resp.status_code == 200, resp.text
+    after = client.get("/api/settings", headers=client.authHeaders).json()
+    assert after["outputs"]["targets"][0]["headers"] == "Authorization:"
+    for section, key in (("access", "apiToken"), ("outputs", "signingSecret"), ("obs", "password")):
+        assert after[section][key] == saved[section][key]
+
+    record = client.post("/api/outputs/test", headers=client.authHeaders, json=after["outputs"]["targets"][0]).json()
+    assert record["ok"] is True
+    assert receiver.requests[-1].headers.get("authorization") == ""

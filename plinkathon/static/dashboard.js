@@ -811,14 +811,35 @@ async function exportSettings() {
   toast("Exported without your secrets or output header values. Output URLs and bodies are included and may hold keys, so check them before you share the file.", false, 9000);
 }
 
+// Fills what an exported file leaves out (header values, or a whole headers key) with the output defaults.
+// Nothing comes from the current draft: the file decides where an output sends its requests.
+function completeTargets(targets) {
+  const def = resolveDef(resolveDef(ui.schema.properties.outputs).properties.targets);
+  const defaults = itemDefaults(def);
+  return targets.filter((t) => t && typeof t === "object").map((t) => {
+    const item = { ...t };
+    for (const [key, value] of Object.entries(defaults)) if (typeof item[key] !== typeof value) item[key] = clone(value);
+    return item;
+  });
+}
+
+const hasEmptyHeaderValue = (targets) => targets.some((t) => t.headers.split("\n").some((line) => /^[^:]+:$/.test(line.trim())));
+
 async function importSettings(file) {
   try {
     const data = JSON.parse(await file.text());
     const known = sectionOrder.filter((s) => data[s] && typeof data[s] === "object");
     if (!known.length) return toast("That file doesn't look like Plinkathon settings", true);
+    let needsHeaders = false;
+    if (known.includes("outputs") && "targets" in data.outputs) {
+      data.outputs = { ...data.outputs, targets: completeTargets(Array.isArray(data.outputs.targets) ? data.outputs.targets : []) };
+      needsHeaders = hasEmptyHeaderValue(data.outputs.targets);
+    }
     for (const section of known) ui.draft[section] = { ...ui.draft[section], ...data[section] };
     renderSettings();
-    toast(`Imported ${known.length} section${known.length > 1 ? "s" : ""}. Check them, then save.`);
+    const count = `Imported ${known.length} section${known.length > 1 ? "s" : ""}.`;
+    if (needsHeaders) toast(`${count} Fill in the header values under Send results, then save.`, false, 9000);
+    else toast(`${count} Check them, then save.`);
   } catch {
     toast("Couldn't read that file as JSON", true);
   }
