@@ -260,6 +260,41 @@ def testSoundDefaultsAndVolumeBounds():
         assert getattr(LookSettings(**{field: 0}), field) == 0
 
 
+def testSlotEffectDefaults():
+    slot = PlinkoSlot()
+    assert (slot.landSound, slot.confetti, slot.floaterColor) == ("", "auto", "")
+    assert all(s.landSound == "" and s.confetti == "auto" and s.floaterColor == "" for s in defaultSlots())
+    assert len(defaultSlots()) == 9 and defaultSlots()[0].label == "5x"
+
+
+def testSlotConfettiChoicesAndLabels():
+    for choice in ("auto", "on", "off"):
+        assert PlinkoSlot(confetti=choice).confetti == choice
+    with pytest.raises(ValidationError):
+        PlinkoSlot(confetti="maybe")
+    props = Settings.model_json_schema()["$defs"]["PlinkoSlot"]["properties"]
+    assert props["confetti"]["enumLabels"] == {"auto": "Auto (jackpots only)", "on": "Always", "off": "Never"}
+    assert props["landSound"]["widget"] == "soundFile"
+    assert props["floaterColor"]["widget"] == "color"
+
+
+@pytest.mark.parametrize("good", ["", "#FFF", "#abcd", "#ff5d8f", "#FF5D8F80", "red", "rebeccapurple", "  red  "])
+def testFloaterColorAcceptsHexAndWords(good):
+    assert PlinkoSlot(floaterColor=good).floaterColor == good.strip()
+
+
+@pytest.mark.parametrize("bad", ["url(x)", "#12", "#12345", "rgb(1,2,3)", "red;x", "a" * 21, "#gggggg", "re d"])
+def testFloaterColorRefusesEverythingElse(bad):
+    with pytest.raises(ValidationError) as caught:
+        PlinkoSlot(floaterColor=bad)
+    assert caught.value.errors()[0]["msg"] == "use a color like #FF5D8F or a color name, or leave it empty"
+
+
+def testConfettiToggleNotesTheSlotOverride():
+    props = Settings.model_json_schema()["$defs"]["AnimationSettings"]["properties"]
+    assert props["confetti"]["description"] == "Slots set to Always or Never in the slot table override this."
+
+
 def testProblemMessageNamesWhatToChange():
     assert problemMessage("plain", ".css", "neon.css") == "use a plain file name ending in .css, like neon.css"
     assert problemMessage("reserved", ".css", "neon.css") == "Windows reserves that name, so rename the file, like neon.css"

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 from pathlib import Path
 from typing import Literal
@@ -66,6 +67,22 @@ def checkFileName(value: str, info: ValidationInfo, extensions: tuple[str, ...],
     return clearOrRefuse(value, info, "fileName", problemMessage(problem, endings, example))
 
 
+def checkSoundName(value: str, info: ValidationInfo) -> str:
+    return checkFileName(value, info, tuple(soundTypes), ".wav or .ogg", "tick.wav")
+
+
+hexColor = re.compile(r"^#(?:[0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$")
+colorWord = re.compile(r"^[A-Za-z]{3,20}$")
+
+
+def checkColor(value: str, info: ValidationInfo) -> str:
+    """Empty, a hex color or a plain color word. The overlay checks that a word really is a color."""
+    value = value.strip()
+    if not value or hexColor.match(value) or colorWord.match(value):
+        return value
+    return clearOrRefuse(value, info, "color", "use a color like #FF5D8F or a color name, or leave it empty")
+
+
 effectLabels = labels(
     fade="Fade", pop="Pop up", zoom="Zoom in", slideLeft="Slide, left side", slideRight="Slide, right side",
     slideUp="Slide, bottom edge", slideDown="Slide, top edge", drop="Drop", flip="Flip", none="None (instant)",
@@ -82,6 +99,21 @@ class PlinkoSlot(BaseModel):
     value: float = Field(1.0, ge=-86400, le=86400, title="Value")
     weight: float = Field(1.0, ge=0, title="Weight")
     color: str = Field("#5BC0EB", title="Color")
+    landSound: str = Field("", title="Landing sound", json_schema_extra=widget("soundFile"))
+    confetti: Literal["auto", "on", "off"] = Field(
+        "auto", title="Confetti", json_schema_extra=labels(auto="Auto (jackpots only)", on="Always", off="Never")
+    )
+    floaterColor: str = Field("", title="Number color", json_schema_extra=widget("color"))
+
+    @field_validator("landSound")
+    @classmethod
+    def soundFileName(cls, value: str, info: ValidationInfo) -> str:
+        return checkSoundName(value, info)
+
+    @field_validator("floaterColor")
+    @classmethod
+    def colorValue(cls, value: str, info: ValidationInfo) -> str:
+        return checkColor(value, info)
 
 
 def defaultSlots() -> list[PlinkoSlot]:
@@ -250,7 +282,7 @@ class LookSettings(BaseModel):
     @field_validator("tickSound", "landSound", "jackpotSound")
     @classmethod
     def soundFileName(cls, value: str, info: ValidationInfo) -> str:
-        return checkFileName(value, info, tuple(soundTypes), ".wav or .ogg", "tick.wav")
+        return checkSoundName(value, info)
 
     @field_validator("themeFile")
     @classmethod
@@ -302,7 +334,9 @@ class AnimationSettings(BaseModel):
     feedAnimation: Literal["slide", "fade", "pop", "none"] = Field(
         "slide", title="New entries in recent drops", json_schema_extra=labels(slide="Slide in", fade="Fade in", pop="Pop in", none="Appear")
     )
-    confetti: bool = Field(True, title="Confetti on a jackpot")
+    confetti: bool = Field(
+        True, title="Confetti on a jackpot", description="Slots set to Always or Never in the slot table override this."
+    )
     confettiAmount: int = Field(110, ge=0, le=400, title="Confetti pieces")
     jackpotFlash: bool = Field(True, title="Flash the board on a jackpot")
     jackpotShake: bool = Field(True, title="Shake the board on a jackpot")

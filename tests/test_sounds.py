@@ -255,3 +255,24 @@ def testBadSoundNameIsRefusedWithAPlainSentence(client, name, message):
     assert response.status_code == 422
     assert messageOf(response) == message
     assert not messageOf(response).startswith("Value error")
+
+
+def putSlots(client, slotPatch):
+    slots = client.get("/api/settings", headers=client.authHeaders).json()["board"]["slots"]
+    slots[0].update(slotPatch)
+    return client.put("/api/settings", json={"board": {"slots": slots}}, headers=client.authHeaders)
+
+
+def testSlotEffectsAreSavedAndSentToOverlays(client):
+    response = putSlots(client, {"landSound": "boom.wav", "confetti": "on", "floaterColor": "#FF5D8F"})
+    assert response.status_code == 200
+    first = client.get("/api/public").json()["config"]["slots"][0]
+    assert (first["landSound"], first["confetti"], first["floaterColor"]) == ("boom.wav", "on", "#FF5D8F")
+
+
+def testSlotLandSoundIsRefusedWithPathToTheField(client):
+    response = putSlots(client, {"landSound": "a/b.wav"})
+    assert response.status_code == 422
+    detail = response.json()["detail"][0]
+    assert detail["loc"][:4] == ["board", "slots", 0, "landSound"]
+    assert detail["msg"] == "use a plain file name ending in .wav or .ogg, like tick.wav"
