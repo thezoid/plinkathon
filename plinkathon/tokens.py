@@ -66,12 +66,14 @@ class TokenStore:
         try:
             tokens = TokenSet.fromJson(json.loads(self.path.read_text(encoding="utf-8")))
         except (OSError, ValueError, KeyError, TypeError):
+            print("[plinkathon] tokens.json was unreadable and was removed. Connect Twitch again.")
             return self.discard()
         if tokens.clientId != clientId:
             return self.discard()
         return tokens
 
     def discard(self) -> None:
+        """Delete a file that cannot be used. No backup: a backup would be a second copy of a secret."""
         self.discarded = True
         self.clear()
         return None

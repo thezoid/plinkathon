@@ -585,6 +585,12 @@ class ObsSettings(BaseModel):
 # twitch
 
 
+# Design choices with no source (research A2): how long a later event from the same viewer counts as the same sub,
+# and how long a bot's report of a Twitch event counts as the one Twitch already sent. The owner may edit them.
+sameUserWindowSeconds = 600
+crossSourceWindowSeconds = 60
+
+
 class TwitchSettings(BaseModel):
     """Connect your Twitch account so subs, resubs and gifts drop balls without a bot."""
 
@@ -597,6 +603,25 @@ class TwitchSettings(BaseModel):
         description="The Client ID of your own Public Twitch app. The Twitch setup guide shows how to register one. It is not a secret. Changing it signs Twitch out, and you connect again.",
         json_schema_extra={"placeholder": "Paste your Twitch app's Client ID"},
     )
+    extraBallOnTierUpgrade: bool = Field(
+        False,
+        title="Extra ball for a tier upgrade",
+        description=f"A viewer who moves to a higher tier within {sameUserWindowSeconds // 60} minutes of subscribing gets another ball. Off: the upgrade counts as the sub they already got.",
+    )
+    extraBallOnPaidSwitch: bool = Field(
+        False,
+        title="Extra ball when a gifted or Prime sub turns paid",
+        description=f"A viewer whose gifted or Prime sub becomes a paid sub within {sameUserWindowSeconds // 60} minutes gets another ball. Twitch doesn't say which kind the earlier sub was, so this one switch covers both. Off: it counts as the sub they already got.",
+    )
+
+    @field_validator("clientId", mode="before")
+    @classmethod
+    def checkClientId(cls, value, info: ValidationInfo):
+        """Surrounding spaces are trimmed (a paste often brings them). Only letters and digits, 64 at most, are kept."""
+        text = value.strip() if isinstance(value, str) else value
+        if isinstance(text, str) and len(text) <= 64 and re.fullmatch(r"[A-Za-z0-9]*", text):
+            return text
+        return clearOrRefuse(str(value), info, "clientId", "Use the Client ID from your Twitch app: letters and digits only")
 
 
 # access
