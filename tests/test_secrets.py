@@ -6,7 +6,7 @@ import threading
 from pathlib import Path
 
 import pytest
-from faketwitch import connected, connectPath, disconnectPath, saveClientId, statusOf, statusPath, waitUntil
+from faketwitch import connected, connectPath, saveClientId, statusOf, statusPath, waitUntil
 from pydantic import BaseModel, Field
 from test_eventsub import subscribeEvent
 
@@ -270,7 +270,7 @@ def testTwitchSecretsStayOutOfExportsAndResults(twitchClientFactory, capfd):
         assert waitUntil(lambda: client.eventSub.fake.connections == 2 and "gap" in statusOf(client))
         assert set(statusOf(client)["gap"]) == {"start", "end"}
         sweep.assertClean()
-        assert client.post(disconnectPath, headers=client.authHeaders).status_code == 200
+        assert client.post("/api/sources/twitch/disconnect", headers=client.authHeaders).status_code == 200
         assert waitUntil(lambda: statusOf(client)["status"] == "off" and "off" in tap.twitchWords()[-1:])
         sweep.assertClean()
     assert not (client.dataDir / "tokens.json").exists()
