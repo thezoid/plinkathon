@@ -4,8 +4,12 @@
 import json
 from pathlib import Path
 
+import pytest
+
+from plinkathon.config import EventSettings, Settings, TwitchSettings
 from plinkathon.engine import Engine
-from plinkathon.twitchmap import TwitchMapper, mapNotification
+from plinkathon.events import EventIntake
+from plinkathon.twitchmap import SubMemory, TwitchMapper, mapNotification
 
 fixtures = Path(__file__).parent / "fixtures" / "twitch"
 
@@ -115,3 +119,105 @@ def testReturningSubscriberStillCountsOnceWhenResubsDropNoBall(tmp_path):
     feedFixture(engine, mapper, "resub", "m1")
     feedFixture(engine, mapper, "subscribe", "m2", now=1500)
     assert len(engine.queue) == 1
+
+
+# the decision table: upgrades and paid switches follow the opt-in switches, inside the window only
+
+secondsMs = 1000
+upgradeOn = TwitchSettings(extraBallOnTierUpgrade=True)
+paidOn = TwitchSettings(extraBallOnPaidSwitch=True)
+bothOff = TwitchSettings()
+
+
+def admitAll(steps: list[tuple[str, str, int]], switches: TwitchSettings, countsMessages: bool = True) -> list[bool]:
+    """Runs (kind, tier, seconds) steps for one viewer and returns what each one decided."""
+    memory = SubMemory()
+    return [memory.admit(kind, "4242", tier, secs * secondsMs, switches, countsMessages) for kind, tier, secs in steps]
+
+
+@pytest.mark.parametrize(
+    ("switches", "second"),
+    [(bothOff, False), (paidOn, False), (upgradeOn, True)],
+)
+def testTierUpgradeNeedsItsSwitch(switches, second):
+    assert admitAll([("paid", "1", 0), ("paid", "2", 30)], switches) == [True, second]
+
+
+@pytest.mark.parametrize(("switches", "second"), [(bothOff, False), (upgradeOn, False), (paidOn, True)])
+def testPaidThenPaidAtTheSameTierNeedsThePaidSwitch(switches, second):
+    assert admitAll([("paid", "1", 0), ("paid", "1", 30)], switches) == [True, second]
+
+
+@pytest.mark.parametrize(("switches", "second"), [(bothOff, False), (upgradeOn, False), (paidOn, True)])
+def testGiftedSubTurningPaidNeedsThePaidSwitch(switches, second):
+    assert admitAll([("giftRecipient", "1", 0), ("paid", "1", 30)], switches) == [False, second]
+
+
+@pytest.mark.parametrize(("switches", "second"), [(bothOff, False), (upgradeOn, True), (paidOn, True)])
+def testGiftedSubUpgradingAtTheSameTimeNeedsEitherSwitch(switches, second):
+    assert admitAll([("giftRecipient", "1", 0), ("paid", "2", 30)], switches) == [False, second]
+
+
+@pytest.mark.parametrize("switches", [bothOff, upgradeOn, paidOn, TwitchSettings(extraBallOnTierUpgrade=True, extraBallOnPaidSwitch=True)])
+def testLowerTierAfterAHigherOneNeverDropsABall(switches):
+    assert admitAll([("paid", "2", 0), ("paid", "1", 30)], switches) == [True, False]
+
+
+def testMessageThenSubscribeAtAHigherTierFollowsTheUpgradeRule():
+    steps = [("message", "1", 0), ("paid", "2", 5)]
+    assert admitAll(steps, bothOff) == [True, False]
+    assert admitAll(steps, upgradeOn) == [True, True]
+
+
+def testAMessageNeverAddsABallInsideTheWindow():
+    on = TwitchSettings(extraBallOnTierUpgrade=True, extraBallOnPaidSwitch=True)
+    assert admitAll([("paid", "1", 0), ("message", "1", 5)], on) == [True, False]
+    assert admitAll([("giftRecipient", "1", 0), ("message", "1", 5)], on) == [False, False]
+
+
+def testSubscribeHalfCountsOnceWhenResubsDropNoBall():
+    assert admitAll([("message", "1", 0), ("paid", "1", 5)], bothOff, countsMessages=False) == [False, True]
+
+
+def testOutsideTheWindowItCountsAsANewSub():
+    assert admitAll([("paid", "1", 0), ("paid", "1", 601)], bothOff) == [True, True]
+    assert admitAll([("paid", "1", 0), ("paid", "2", 601)], bothOff) == [True, True]
+
+
+def testRecordKeepsTheHighestTier():
+    on = TwitchSettings(extraBallOnTierUpgrade=True)
+    assert admitAll([("paid", "2", 0), ("paid", "1", 10), ("paid", "2", 20)], on) == [True, False, False]
+
+
+def testMemoryIsBoundedByAgeAndSize():
+    memory = SubMemory()
+    for i in range(6000):
+        memory.admit("paid", f"user{i}", "1", i, bothOff, True)
+    assert len(memory.records) == 5000
+    memory.admit("paid", "late", "1", 10_000_000, bothOff, True)
+    assert list(memory.records) == ["late"]
+
+
+# layer 1 and gifts through the intake
+
+
+def testRepeatedMessageIdIsADuplicate():
+    intake, cfg = EventIntake(), EventSettings()
+    mapper = TwitchMapper(lambda: Settings())
+    event = loadFixture("subscribe")["payload"]["event"]
+    mapped = mapper.interpret("channel.subscribe", event, "same-id", 0)
+    assert intake.receive(mapped, cfg, 0)[0] == "accepted"
+    again = mapNotification("channel.subscribe", event, "same-id")
+    assert intake.receive(again, cfg, 5000)[0] == "duplicate"
+
+
+def testGiftPlusItsRecipientEventsIsOneUnit():
+    intake, cfg = EventIntake(), EventSettings()
+    mapper = TwitchMapper(lambda: Settings())
+    gift = loadFixture("gift")["payload"]["event"]
+    recipient = loadFixture("subscribeRecipient")["payload"]["event"]
+    units = intake.receive(mapper.interpret("channel.subscription.gift", {**gift, "total": 3}, "g1", 0), cfg, 0)[1]
+    for i in range(3):
+        event = {**recipient, "user_id": f"r{i}", "user_name": f"Recipient{i}"}
+        assert mapper.interpret("channel.subscribe", event, f"s{i}", 10 + i) is None
+    assert [u["count"] for u in units] == [3]
