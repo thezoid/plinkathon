@@ -581,26 +581,31 @@ The fake also owns the Helix handler for `httpx.MockTransport` (so a created sub
 | A12 | Trimming surrounding whitespace from a pasted Client ID before validating is friendlier than refusing it | `clientId` validation | UI-SPEC says spaces fail validation; trimming the ends and refusing interior spaces keeps that intent |
 | A13 | A best-effort `POST https://id.twitch.tv/oauth2/revoke` (`client_id`, `token`, no secret, 200 empty on success, 400 "Invalid token") on Disconnect is welcome and harmless | Pattern 5 | If it fails nothing changes locally; it must never block deleting the file [CITED for the endpoint: revoke-tokens.md] |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Does a Public client's refresh work today?**
    - What we know: a January 2025 forum report says it returned 400 for a valid token; no resolution found.
    - What's unclear: whether Twitch fixed it.
    - Recommendation: build to the documented behavior; make "stay connected past 4 hours, confirm one refresh" a named owner UAT step in `docs/handoff.md`. If it fails, the fallback is a loud, one-click re-login (already in the UI) and a note in the guide.
+   - RESOLVED: owner UAT step in `docs/handoff.md` (plan 06-07); build follows the documented refresh behavior with a one-click re-login fallback.
 
 2. **Window lengths (A2) and whether the two switches are worth their complexity.**
    - What we know: switches act only inside the window; outside it Twitch's payload is indistinguishable from a new sub.
    - Recommendation: keep UI-SPEC's two switches and 600 s; owner confirms or edits the two constants.
+   - RESOLVED: two switches, `sameUserWindowSeconds` 600 and `crossSourceWindowSeconds` 60 as `config.py` constants (plans 06-01, 06-02); Provisional, owner to confirm.
 
 3. **Gap note thresholds.**
    - What we know: every fresh connect loses an unknown amount; hand-offs lose none.
    - Recommendation: no minimum, the gap object is cheap and only shown in the card; reconsider if a flaky network makes it noisy.
+   - RESOLVED: no minimum (plans 06-04, 06-05).
 
 4. **`needsLogin` versus `off` after the first Client ID paste.**
    - Recommendation: `off` when no tokens existed (log as Tier 2), `needsLogin` when a login existed.
+   - RESOLVED: `off` with no prior tokens, `needsLogin` when a login existed (plan 06-01).
 
 5. **Alias matching across sources.**
    - Recommendation: ship lowercased display name matching; document the localized-name limit; add the login alias later if the owner sees double counts.
+   - RESOLVED: lowercased display name matching, limit documented in the README (plans 06-02, 06-07); login alias deferred.
 
 ## Environment Availability
 
