@@ -32,8 +32,11 @@ def fixtureEvent(name: str) -> tuple[str, dict]:
 
 
 @asynccontextmanager
-async def twitchEngine(tmp_path, clientId="fixtureclientid", withTokens=True):
-    """A started Engine on a fake EventSub server, yielded as (engine, fake, api). Stopped afterwards."""
+async def twitchEngine(tmp_path, clientId="fixtureclientid", withTokens=True, tokensFor=None):
+    """A started Engine on a fake EventSub server, yielded as (engine, fake, api). Stopped afterwards.
+
+    `tokensFor` names the Client ID the saved tokens were issued to (default: the saved one).
+    """
     fake, api = FakeEventSub(), FakeTwitchApi()
     await fake.start()
     engine = Engine(tmp_path, twitchEndpoints=api.endpoints(fake.url, backoffBaseS=0.01))
@@ -41,7 +44,7 @@ async def twitchEngine(tmp_path, clientId="fixtureclientid", withTokens=True):
     settings.twitch.clientId = clientId
     engine.store.save(settings)
     if withTokens:
-        TokenStore(tmp_path / "tokens.json").save(sampleTokens(clientId))
+        TokenStore(tmp_path / "tokens.json").save(sampleTokens(tokensFor or clientId))
     await engine.start()
     try:
         yield engine, fake, api
@@ -107,5 +110,48 @@ def testRecipientSubscribeAddsNothing(tmp_path):
             await fake.notify("channel.subscribe", subscribeEvent)  # arrives after, so the first was handled by then
             assert await waitFor(lambda: dropsFor(engine, "Fixture_Viewer"))
             assert len(engine.queue) + len(engine.recent) == 1
+
+    asyncio.run(scenario())
+
+
+def testTokensFromAnotherClientIdAreDiscardedAtStart(tmp_path):
+    async def scenario():
+        for saved, word in (("fixtureclientid", "needsLogin"), ("", "off")):
+            sub = tmp_path / word
+            sub.mkdir()
+            async with twitchEngine(sub, clientId=saved, tokensFor="anotherclientid") as (engine, fake, api):
+                assert await waitFor(lambda: engine.twitch.status == word)
+                await asyncio.sleep(0.05)
+                assert engine.twitch.status == word
+                assert not (sub / "tokens.json").exists()
+                assert api.requests == [] and fake.sessionIds == []
+
+    asyncio.run(scenario())
+
+
+def testNewClientIdSignsTwitchOut(tmp_path):
+    async def scenario():
+        async with twitchEngine(tmp_path) as (engine, fake, api):
+            assert await waitFor(lambda: engine.twitch.status == "connected")
+            changed = engine.settings.model_copy(deep=True)
+            changed.twitch.clientId = "anotherclientid"
+            engine.updateSettings(changed)
+            assert engine.twitch.status == "needsLogin" and engine.statusView()["twitch"] == "needsLogin"
+            assert not (tmp_path / "tokens.json").exists()
+            await asyncio.sleep(0.1)
+            assert engine.twitch.status == "needsLogin" and len(fake.sessionIds) == 1
+
+    asyncio.run(scenario())
+
+
+def testFirstClientIdPasteStaysOff(tmp_path):
+    async def scenario():
+        async with twitchEngine(tmp_path, clientId="", withTokens=False) as (engine, fake, api):
+            pasted = engine.settings.model_copy(deep=True)
+            pasted.twitch.clientId = "firstpaste"
+            engine.updateSettings(pasted)
+            await asyncio.sleep(0.05)
+            assert engine.twitch.status == "off" and engine.twitch.configured
+            assert api.requests == []
 
     asyncio.run(scenario())
