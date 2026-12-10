@@ -19,7 +19,7 @@ from .config import Settings
 from .events import InboundEvent
 from .eventsub import EventSubSession, createSubscription, subscriptionTypes
 from .tokens import TokenSet, TokenStore
-from .twitchauth import TwitchEndpoints, finishLogin, makeClient, startDevice
+from .twitchauth import TwitchEndpoints, finishLogin, makeClient, revokeToken, startDevice
 from .twitchmap import TwitchMapper
 
 statusWords = ("off", "connecting", "connected", "needsLogin", "error")
@@ -131,6 +131,25 @@ class TwitchSource:
         elif self.tokens is None:
             self.setStatus("needsLogin" if self.loginLost and clientId else "off")  # off: the card says "Login not finished"
 
+    async def disconnect(self) -> None:
+        """Cancel login or sign out. Safe to repeat. The file goes first, so a failed revoke leaves nothing behind."""
+        task = self.stopLogin()
+        if task is not None:
+            await asyncio.gather(task, return_exceptions=True)
+        dropped, self.tokens = self.tokens, None
+        self.store.clear()
+        self.loginLost = False
+        self.setStatus("off")
+        self.wake.set()  # the run loop ends its session at once
+        if dropped is not None:
+            await self.revokeQuietly(dropped)
+
+    async def revokeQuietly(self, dropped: TokenSet) -> None:
+        try:
+            await revokeToken(self.http(), self.endpoints, dropped.clientId, dropped.accessToken)
+        except Exception:
+            return
+
     async def runForever(self) -> None:
         while True:
             self.wake.clear()
@@ -177,7 +196,7 @@ class TwitchSource:
             return "ok"
 
         session = EventSubSession(
-            self.endpoints, subscribe, lambda: self.setStatus("connected"), self.onNotification, self.clock
+            self.endpoints, subscribe, self.markConnected, self.onNotification, self.clock
         )
         sessionTask = asyncio.create_task(session.run())
         wakeTask = asyncio.create_task(self.wake.wait())
@@ -188,6 +207,10 @@ class TwitchSource:
             wakeTask.cancel()
             await asyncio.gather(sessionTask, wakeTask, return_exceptions=True)
         return sessionTask.result() if sessionTask.done() and not sessionTask.cancelled() else None
+
+    def markConnected(self) -> None:
+        if self.tokens is not None:  # a Disconnect that landed during the handshake must stay off
+            self.setStatus("connected")
 
     def onNotification(self, subscriptionType: str, event: dict, messageId: str) -> None:
         mapped = self.mapper.interpret(subscriptionType, event, messageId, self.clock())

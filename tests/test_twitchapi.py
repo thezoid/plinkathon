@@ -193,3 +193,16 @@ def testSavingANewClientIdCancelsAWaitingLogin(twitchClient):
     assert waitUntil(lambda: statusOf(twitchClient)["status"] == "off")
     time.sleep(0.05)
     assert len(twitchClient.api.requestsTo("token")) <= seen + 1
+
+
+def testNoCodeOrTokenLeavesTheApiOrTheLog(twitchClient, capsys):
+    connected(twitchClient)
+    sentinels = ("fake-device-sentinel", "fake-access-sentinel", "fake-refresh-sentinel", "FAKECODE")
+    twitchClient.post(disconnectPath, headers=twitchClient.authHeaders)
+    connected(twitchClient)
+    headers = twitchClient.authHeaders
+    seen = [twitchClient.get(path, headers=headers).text for path in (statusPath, "/api/settings", "/api/public")]
+    seen.append(twitchClient.post("/api/settings/export", headers=headers, json=twitchClient.engine.settings.model_dump()).text)
+    seen.append(capsys.readouterr().out)
+    for text in seen:
+        assert not any(sentinel in text for sentinel in sentinels)

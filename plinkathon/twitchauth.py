@@ -151,6 +151,14 @@ async def validateToken(http: httpx.AsyncClient, endpoints: TwitchEndpoints, acc
     return "ok", answerOf(response)
 
 
+async def revokeToken(http: httpx.AsyncClient, endpoints: TwitchEndpoints, clientId: str, accessToken: str) -> None:
+    """Tells Twitch the token is no longer wanted. Best effort: every failure and every status is ignored."""
+    try:
+        await http.post(endpoints.revokeUrl, data={"client_id": clientId, "token": accessToken})
+    except Exception:  # noqa: BLE001  Disconnect must never fail because of this call
+        return
+
+
 def belongsToLogin(info: dict, clientId: str) -> bool:
     """The answer names the saved Client ID, a real user and the one scope, or the login is not kept."""
     granted = info.get("scopes")

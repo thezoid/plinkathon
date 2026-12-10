@@ -42,6 +42,8 @@ class FakeEventSub:
                 self.received.append(raw)
                 await ws.close(4001, "Client sent inbound traffic")
                 return
+        except websockets.ConnectionClosed:
+            pass  # the client went away, with or without a close frame
         finally:
             self.closedCount += 1
 

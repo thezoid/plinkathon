@@ -34,6 +34,14 @@ async def connectTwitch(request: Request):
         raise HTTPException(statusFor.get(err.code, 502), detail={"code": err.code})
 
 
+@router.post("/disconnect")
+async def disconnectTwitch(request: Request):
+    """Stop a waiting login or sign out: tokens deleted, socket closed, status off. Safe to call twice."""
+    twitch = twitchOf(request)
+    await twitch.disconnect()
+    return twitch.statusView()
+
+
 @router.get("/status")
 async def twitchStatus(request: Request):
     return twitchOf(request).statusView()
