@@ -19,7 +19,7 @@ from .config import Settings
 from .events import InboundEvent
 from .eventsub import EventSubSession, createSubscription, subscriptionTypes
 from .tokens import TokenSet, TokenStore
-from .twitchauth import TwitchEndpoints, makeClient
+from .twitchauth import TwitchEndpoints, finishLogin, makeClient, startDevice
 from .twitchmap import TwitchMapper
 
 statusWords = ("off", "connecting", "connected", "needsLogin", "error")
@@ -27,6 +27,14 @@ statusWords = ("off", "connecting", "connected", "needsLogin", "error")
 
 def nowMs() -> int:
     return int(time.time() * 1000)
+
+
+class TwitchLoginError(Exception):
+    """A Connect that could not start. `code` is one of notConfigured, clientRejected, unreachable."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
 
 
 class TwitchSource:
@@ -51,6 +59,7 @@ class TwitchSource:
         self.mapper = TwitchMapper(getSettings)
         self.wake = asyncio.Event()
         self.httpClient: httpx.AsyncClient | None = None
+        self.loginTask: asyncio.Task | None = None  # the device login that is waiting for the user
 
     @property
     def configured(self) -> bool:
@@ -77,11 +86,50 @@ class TwitchSource:
     def clientIdChanged(self, newId: str) -> None:
         """Tokens belong to the Client ID that issued them: a different one signs Twitch out."""
         hadLogin = self.tokens is not None or self.store.path.exists()
+        self.stopLogin()
         self.store.clear()
         self.tokens = None
         self.loginLost = hadLogin
         self.setStatus("needsLogin" if hadLogin and newId else "off")
         self.wake.set()
+
+    def stopLogin(self) -> asyncio.Task | None:
+        """Cancels a waiting login and returns its task so a caller can wait for it to end."""
+        task, self.loginTask = self.loginTask, None
+        if task is None or task.done():
+            return None
+        task.cancel()
+        return task
+
+    async def startLogin(self) -> dict:
+        """Starts a device login. Only the user code, link and lifetime leave; the device code stays here."""
+        clientId = self.getSettings().twitch.clientId
+        if not clientId:
+            raise TwitchLoginError("notConfigured")
+        code, device = await startDevice(self.http(), self.endpoints, clientId)
+        if device is None:
+            raise TwitchLoginError(code)
+        self.stopLogin()  # a new Connect replaces a login that is still waiting
+        if self.tokens is None:
+            self.setStatus("connecting")
+        self.loginTask = asyncio.create_task(self.completeLogin(device, clientId))
+        return {"userCode": device.userCode, "verificationUri": device.verificationUri, "expiresIn": device.expiresIn}
+
+    async def completeLogin(self, device, clientId: str) -> None:
+        """Waits for the approval, then saves the login and wakes the run loop. Never raises into the loop."""
+        try:
+            result = await finishLogin(self.http(), self.endpoints, clientId, device, clock=self.clock)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            result = "ended"
+        if isinstance(result, TokenSet):
+            self.store.save(result)
+            self.tokens = result
+            self.loginLost = False
+            self.wake.set()
+        elif self.tokens is None:
+            self.setStatus("needsLogin" if self.loginLost and clientId else "off")  # off: the card says "Login not finished"
 
     async def runForever(self) -> None:
         while True:

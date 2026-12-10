@@ -23,6 +23,7 @@ from .redact import withoutSecrets
 from .security import requireAuth, requireToken
 from .sounds import findSound, listSounds, soundHeaders, soundTypes
 from .templates import templateVariables
+from .twitchapi import router as twitchRouter
 
 staticDir = Path(__file__).parent / "static"
 
@@ -44,6 +45,7 @@ app = FastAPI(
     description="A plinko board for subathons. Send sub events in, get modified time out.",
 )
 app.mount("/static", StaticFiles(directory=staticDir), name="static")
+app.include_router(twitchRouter)
 
 
 def getEngine(request: Request) -> Engine:

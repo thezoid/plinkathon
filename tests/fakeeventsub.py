@@ -5,7 +5,9 @@ It sends a session_welcome to each new connection, sends notifications when the 
 closes with 4001 if the client ever sends a frame (Twitch does the same), which proves the client is silent.
 """
 
+import asyncio
 import json
+import threading
 import uuid
 from datetime import datetime, timezone
 
@@ -22,6 +24,7 @@ class FakeEventSub:
         self.sessionIds: list[str] = []
         self.connections: list = []
         self.received: list = []
+        self.closedCount = 0  # connections that have ended
         self.server = None
         self.url = ""
 
@@ -33,11 +36,14 @@ class FakeEventSub:
         sessionId = uuid.uuid4().hex
         self.sessionIds.append(sessionId)
         self.connections.append(ws)
-        await ws.send(json.dumps(self.welcome(sessionId)))
-        async for raw in ws:
-            self.received.append(raw)
-            await ws.close(4001, "Client sent inbound traffic")
-            return
+        try:
+            await ws.send(json.dumps(self.welcome(sessionId)))
+            async for raw in ws:
+                self.received.append(raw)
+                await ws.close(4001, "Client sent inbound traffic")
+                return
+        finally:
+            self.closedCount += 1
 
     def welcome(self, sessionId: str) -> dict:
         metadata = {"message_id": uuid.uuid4().hex, "message_type": "session_welcome", "message_timestamp": now()}
@@ -73,3 +79,39 @@ class FakeEventSub:
     async def stop(self) -> None:
         self.server.close()
         await self.server.wait_closed()
+
+
+class ThreadedEventSub:
+    """A FakeEventSub on its own event loop in a daemon thread.
+
+    TestClient runs the app on a loop in another thread, so a server started on the test's loop
+    could not be reached from it. This one can. Read its lists freely; call notify and stop from the test.
+    """
+
+    def __init__(self):
+        self.fake = FakeEventSub()
+        self.loop = asyncio.new_event_loop()
+        self.thread = threading.Thread(target=self.loop.run_forever, daemon=True)
+
+    @property
+    def url(self) -> str:
+        return self.fake.url
+
+    def call(self, coroutine, seconds: float = 5.0):
+        return asyncio.run_coroutine_threadsafe(coroutine, self.loop).result(seconds)
+
+    def notify(self, subscriptionType: str, event: dict, messageId: str | None = None) -> str:
+        return self.call(self.fake.notify(subscriptionType, event, messageId))
+
+    def stop(self) -> None:
+        self.call(self.fake.stop())
+        self.loop.call_soon_threadsafe(self.loop.stop)
+        self.thread.join(5.0)
+        self.loop.close()
+
+
+def runInThread() -> ThreadedEventSub:
+    threaded = ThreadedEventSub()
+    threaded.thread.start()
+    threaded.call(threaded.fake.start())
+    return threaded
