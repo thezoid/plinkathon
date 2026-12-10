@@ -27,6 +27,8 @@ from .obs import ObsClient
 from .outputs import OutputDispatcher
 from .plinko import passThrough, rollDrop
 from .templates import buildPayload, render, templateValues
+from .twitch import TwitchSource
+from .twitchauth import TwitchEndpoints
 
 packagedThemes = Path(__file__).parent / "themes"
 
@@ -40,7 +42,13 @@ def emptyStats() -> dict:
 
 
 class Engine:
-    def __init__(self, root: Path | None = None, transport: httpx.AsyncBaseTransport | None = None, clock=nowMs):
+    def __init__(
+        self,
+        root: Path | None = None,
+        transport: httpx.AsyncBaseTransport | None = None,
+        clock=nowMs,
+        twitchEndpoints: TwitchEndpoints | None = None,
+    ):
         self.clock = clock
         self.root = root or paths.dataDir()
         self.store = SettingsStore(self.root / "settings.json")
@@ -51,6 +59,7 @@ class Engine:
         self.intake = EventIntake()
         self.outputs = OutputDispatcher(transport)
         self.obs = ObsClient(lambda: self.settings.obs, self.onObsStatus)
+        self.twitch = TwitchSource(self.root, lambda: self.settings, self.handleEvent, self.onTwitchStatus, twitchEndpoints, clock)
         self.clients: dict[WebSocket, str] = {}
         self.queue: list[dict] = []
         self.inFlight: dict[str, asyncio.Task] = {}
@@ -81,7 +90,11 @@ class Engine:
 
     async def start(self) -> None:
         await self.outputs.start()
-        self.tasks = [asyncio.create_task(self.tickLoop()), asyncio.create_task(self.obs.runForever())]
+        self.tasks = [
+            asyncio.create_task(self.tickLoop()),
+            asyncio.create_task(self.obs.runForever()),
+            asyncio.create_task(self.twitch.runForever()),
+        ]
 
     async def stop(self) -> None:
         for task in self.tasks + list(self.inFlight.values()):
@@ -90,6 +103,7 @@ class Engine:
         for unit in self.intake.flushDue(self.clock(), force=True):
             self.enqueueUnit(unit)  # keep any half-open gift batch
         self.saveQueue()
+        await self.twitch.close()
         await self.outputs.stop()
 
     # live clients
@@ -121,6 +135,7 @@ class Engine:
         return {
             "obs": self.obs.status,
             "obsVersion": self.obs.obsVersion,
+            "twitch": self.twitch.status,
             "overlays": roles.count("overlay"),
             "dashboards": roles.count("dashboard"),
             "queued": sum(1 for d in self.queue if d["state"] == "queued"),
@@ -147,6 +162,10 @@ class Engine:
         print(f"[plinkathon] OBS: {status}")
         self.broadcastStatus()
 
+    def onTwitchStatus(self, word: str) -> None:
+        print(f"[plinkathon] Twitch: {word}")
+        self.broadcastStatus()
+
     @staticmethod
     def publicEntry(entry: dict) -> dict:
         """Result without delivery details (those need the API token)."""
@@ -156,9 +175,12 @@ class Engine:
 
     def updateSettings(self, newSettings: Settings) -> None:
         obsChanged = newSettings.obs != self.settings.obs
+        clientChanged = newSettings.twitch.clientId != self.settings.twitch.clientId
         self.store.save(newSettings)
         if obsChanged:
             self.obs.reconnect()
+        if clientChanged:
+            self.twitch.clientIdChanged(newSettings.twitch.clientId)
         names = {t.name for t in newSettings.outputs.targets}
         self.targetHealth = {k: v for k, v in self.targetHealth.items() if k in names}
         self.broadcast({"type": "config", "config": newSettings.publicView()})

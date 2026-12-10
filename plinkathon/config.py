@@ -582,6 +582,23 @@ class ObsSettings(BaseModel):
     jackpotMediaSource: str = Field("", title="Media source to play on a jackpot", description="Optional.")
 
 
+# twitch
+
+
+class TwitchSettings(BaseModel):
+    """Connect your Twitch account so subs, resubs and gifts drop balls without a bot."""
+
+    model_config = {"title": "Twitch"}
+
+    clientId: str = Field(
+        "",
+        max_length=64,
+        title="Client ID",
+        description="The Client ID of your own Public Twitch app. The Twitch setup guide shows how to register one. It is not a secret. Changing it signs Twitch out, and you connect again.",
+        json_schema_extra={"placeholder": "Paste your Twitch app's Client ID"},
+    )
+
+
 # access
 
 
@@ -603,6 +620,7 @@ class AccessSettings(BaseModel):
 class Settings(BaseModel):
     board: BoardSettings = Field(default_factory=BoardSettings)
     events: EventSettings = Field(default_factory=EventSettings)
+    twitch: TwitchSettings = Field(default_factory=TwitchSettings)
     overlay: LookSettings = Field(default_factory=LookSettings)
     animation: AnimationSettings = Field(default_factory=AnimationSettings)
     text: TextSettings = Field(default_factory=TextSettings)
