@@ -168,7 +168,25 @@ Plans:
   4. After a dropped socket, a keepalive timeout, a reconnect request or an expired access token, the connection recovers by itself with one refresh attempt, and the dashboard shows "needs login" only when that refresh fails, plus a possible-gap note for missed events (fake server tests)
   5. A sentinel token never appears in settings exports, API responses, `/ws` or logs, and Disconnect removes the stored tokens and returns the status to off; the token file lands in the data folder of the frozen exe
   6. Plinkathon ships no Twitch app or Client ID: the streamer registers their own Public Twitch app and pastes its Client ID into the dashboard, guided by `docs/guide/twitch.md`, which the dashboard's not-set-up state links to
-**Plans**: TBD
+**Plans:** 7 plans
+
+Plans:
+**Wave 1**
+- [ ] 06-01-PLAN.md: A Twitch sub on a fake EventSub server drops a ball, with token store, mapping and settings (wave 1)
+
+**Wave 2**
+- [ ] 06-02-PLAN.md: One sub counts once: same-viewer memory, opt-in switches, cross-source ledger (wave 2)
+- [ ] 06-03-PLAN.md: Connect and Disconnect routes with the device code login (wave 2)
+
+**Wave 3**
+- [ ] 06-04-PLAN.md: The connection survives drops, reconnects, revocations and token expiry, and reports gaps (wave 3)
+- [ ] 06-05-PLAN.md: Dashboard Twitch tab, connection card and pill (wave 3)
+
+**Wave 4**
+- [ ] 06-06-PLAN.md: Sentinel sweep for token leaks and the frozen exe token file check (wave 4)
+
+**Wave 5**
+- [ ] 06-07-PLAN.md: Twitch setup guide, README, decisions, handoff, and the phase gate (wave 5)
 **UI hint**: yes
 
 ### Phase 7: Kick through Streamer.bot

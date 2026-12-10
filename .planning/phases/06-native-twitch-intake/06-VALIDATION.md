@@ -2,7 +2,7 @@
 phase: "06"
 slug: "native-twitch-intake"
 status: draft
-nyquist_compliant: false
+nyquist_compliant: true
 wave_0_complete: false
 created: "2026-12-09"
 ---
@@ -32,17 +32,37 @@ Note: use the project `.venv`. On this PC `rtk pytest` collects nothing and the 
 
 ## Per-Task Verification Map
 
-Filled by the planner from the requirement map in `06-RESEARCH.md` (TWI-01 to TWI-06 plus UI and the guide page). Every task carries an `<automated>` verify.
+Filled by the planner from the requirement map in `06-RESEARCH.md` (TWI-01 to TWI-06 plus UI and the guide page). Every task carries an `<automated>` verify with a `<fails_when>` signal. `tests/test_secrets.py` and `packaging/smokeTest.ps1` exist today, so their rows read "yes".
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 06-xx-xx | xx | x | TWI-xx | T-06-xx | see plan | see plan | see plan | W0 | pending |
+| 06-01-01 | 01 | 1 | TWI-02, TWI-05 | T-06-01, T-06-03, T-06-04 | a sub from the fake EventSub becomes a ball; no token in repr or logs; only the five status words | tracer, async e2e | `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_twitch.py` | W0 | pending |
+| 06-01-02 | 01 | 1 | TWI-02 | T-06-04 | every documented payload maps; unknown or malformed payloads give None, never raise | unit (tdd) | `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_twitchmap.py tests/test_twitch.py` | W0 | pending |
+| 06-01-03 | 01 | 1 | TWI-05 | T-06-02, T-06-03, T-06-05 | tokens.json atomic with fsync, foreign or corrupt file deleted, Client ID letters and digits only | unit (tdd) | `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_tokens.py tests/test_twitch.py` | W0 | pending |
+| 06-02-01 | 02 | 2 | TWI-03 | T-06-06 | subscribe plus message of one returning subscriber, and a bot report, count once | tracer, unit | `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_twitchmap.py tests/test_ledger.py tests/test_core.py` | W0 | pending |
+| 06-02-02 | 02 | 2 | TWI-03 | T-06-06, T-06-07 | opt-in switches act only in the window; memory capped at 5000 | unit (tdd) | `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_twitchmap.py` | W0 | pending |
+| 06-02-03 | 02 | 2 | TWI-03 | T-06-06, T-06-08 | gifts from bot and Twitch count once; anonymous gifts never merge; non-Twitch counting unchanged | unit (tdd) | `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_ledger.py tests/test_core.py` | W0 | pending |
+| 06-03-01 | 03 | 2 | TWI-01 | T-06-09, T-06-10 | connect returns only code, link and expiry; approved login validated and saved | tracer, API e2e | `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_twitchapi.py` | W0 | pending |
+| 06-03-02 | 03 | 2 | TWI-01 | T-06-11 | one poll at a time; login kept only for the saved Client ID, a user id and the one scope; no client secret | unit (tdd) | `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_twitchauth.py` | W0 | pending |
+| 06-03-03 | 03 | 2 | TWI-01, TWI-06 | T-06-09, T-06-12 | routes need auth, refuse cross-site Origins, never answer 401 for Twitch; Disconnect deletes tokens.json | API (tdd) | `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_twitchapi.py tests/test_twitch.py` | W0 | pending |
+| 06-04-01 | 04 | 3 | TWI-04 | T-06-16 | silent socket reconnects and the status route shows the gap | tracer, async e2e | `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_eventsub.py tests/test_twitchapi.py` | W0 | pending |
+| 06-04-02 | 04 | 3 | TWI-04 | T-06-13, T-06-14, T-06-16, T-06-17 | hand-off, closes, revocation, 403 and 429 end in the right status; client never sends; TLS left on | async (tdd) | `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_eventsub.py` | W0 | pending |
+| 06-04-03 | 04 | 3 | TWI-04 | T-06-15 | one refresh behind a lock, saved before use; dead login vs network blip; hourly validate | async (tdd) | `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_refresh.py tests/test_eventsub.py` | W0 | pending |
+| 06-05-01 | 05 | 3 | TWI-01, TWI-06 | T-06-19 | Twitch tab reads the real status route; guide link only for https | tracer, browser | `python tests/checkTwitchCard.py --shots <scratch>` | W0 | pending |
+| 06-05-02 | 05 | 3 | TWI-01 | T-06-18, T-06-19 | code kept in page memory only, set as text; every connect failure has fixed copy | browser | `python tests/checkTwitchCard.py --shots <scratch>` | W0 | pending |
+| 06-05-03 | 05 | 3 | TWI-04, TWI-06 | T-06-20 | needs login, unreachable, gap note, Disconnect confirmation, pill, screenshots | browser | `python tests/checkTwitchCard.py --shots <scratch>` | W0 | pending |
+| 06-06-01 | 06 | 4 | TWI-05 | T-06-21 | issued sentinels in no API answer, /ws frame or console output | tracer, API e2e | `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_secrets.py tests/test_twitchapi.py` | yes | pending |
+| 06-06-02 | 06 | 4 | TWI-05, TWI-06 | T-06-21 | refresh, gap and Disconnect leak nothing; Disconnect removes tokens.json; reprs clean | API (tdd) | `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_secrets.py` | yes | pending |
+| 06-06-03 | 06 | 4 | TWI-05 | T-06-22 | frozen exe discards a foreign tokens.json in its data folder; zip never ships one | smoke (exe) | `powershell -NoProfile -File packaging/smokeTest.ps1 -Build` and `pwsh -NoProfile -File packaging/smokeTest.ps1` | yes | pending |
+| 06-07-01 | 07 | 5 | TWI-01 | T-06-23 | guide warns to approve only Plinkathon's code; dashboard link target exists | docs check | `test -f docs/guide/twitch.md` and the em dash grep | W0 | pending |
+| 06-07-02 | 07 | 5 | TWI-01 to TWI-06 | T-06-24, T-06-25 | docs claim no live check that did not run; no home paths | docs check | decision count grep, em dash grep, home path grep | yes | pending |
+| 06-07-03 | 07 | 5 | TWI-01 to TWI-06 | T-06-24, T-06-25 | phase gate at one commit | full gate | `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider`, every standalone `tests/check*.py`, smoke in 5.1 and 7, em dash grep, `git status --short` | yes | pending |
 
 ## Wave 0 Requirements
 
 - [ ] `tests/faketwitch.py`: fake token, validate, revoke and Helix endpoints (MockTransport) and a fake EventSub server (`websockets.serve`)
 - [ ] `tests/fixtures/twitch/*.json` from Twitch's reference pages, with the record in `tests/fixtures/README.md` saying they are documentation shapes, not live captures
-- [ ] `tests/test_tokens.py`, `tests/test_twitchauth.py`, `tests/test_twitchmap.py`, `tests/test_eventsub.py`, `tests/test_twitch.py`
+- [ ] `tests/test_tokens.py`, `tests/test_twitchauth.py`, `tests/test_twitchmap.py`, `tests/test_eventsub.py`, `tests/test_twitch.py`, `tests/test_ledger.py`, `tests/test_refresh.py`, `tests/test_twitchapi.py`, `tests/checkTwitchCard.py` (each created by the plan whose task first needs it; "W0" in the map means the file does not exist yet)
 - [ ] Injectable endpoints and timings dataclass so tests run in milliseconds
 - [ ] Framework install: none
 
@@ -57,11 +77,11 @@ Filled by the planner from the requirement map in `06-RESEARCH.md` (TWI-01 to TW
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
 - [ ] Wave 0 covers all missing references
-- [ ] No watch-mode flags
+- [x] No watch-mode flags
 - [ ] Feedback latency under 40 s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] `nyquist_compliant: true` set in frontmatter
 
 **Approval:** pending
