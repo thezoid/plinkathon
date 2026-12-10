@@ -120,18 +120,20 @@ Recent decisions affecting current work:
 - [Phase 05]: Resend warning decided from saved settings; confirmAction clears returnValue before showModal
 - [Phase 05]: Decision 20: timer presets are schema data with skipZero and resendSafe switches and a dashboard-only resend warning (provisional, five owner questions)
 
+- [Phase 07.1 inserted 2026-12-09]: Setup guide in `docs/guide/`, owner request; a GitHub Wiki was not used because it is not versioned with the code or reviewed through PRs (reverse: mirror `docs/guide/` to the wiki in Phase 8)
+
 ### Pending Todos
 
 Owner actions. None of these block the autonomous run; each phase notes when it needs one.
 - Done 2026-12-09: OBS 30.2.3 portable at `local/obs30` (gitignored, portable_mode.txt set, SHA-256 matches the release notes). Launch with `local\obs30\bin\64bit\obs64.exe`. OBS 33.0.3 (installed and portable), Streamer.bot 1.0.7 and PowerShell 7 are ready on the test PC
-- Register a Public Twitch application (redirect placeholder `http://localhost:3000`) and give the client id. Only the Phase 6 live check needs it, and registration has lead time, so do it early
+- Changed 2026-12-09: Plinkathon ships no Twitch app or Client ID; each streamer registers their own. For the Phase 6 live check, the owner registers a personal test app by following `docs/guide/twitch.md` once it exists. Nothing to send to the agent
 - Provide `plinkathon-github-files.zip` for the repo root in Phase 8. It is not to be recreated from memory
 - Give an explicit yes to each merge to main and to the first release. The public repo exists since 2026-12-08, with a ruleset on main; add required CI checks to it once the `.github` bundle is in
 
 Owner decisions. The run proceeds with the default shown; each is reversible:
 - Local trust (Phase 1): decided on 2026-12-08, see 01-CONTEXT.md
-- Twitch tokens in a separate `tokens.json` written only by the Twitch source, not in Settings (Phase 6). Departs from `docs/handoff.md`, so it needs a `docs/decisions.md` entry. Default: separate file
-- Twitch tier upgrades and gift-to-paid switches (Phase 6): should they drop a ball? Default: count the sub or resub once and add no second ball for an upgrade or switch inside the same-user window
+- Twitch tokens in a separate `tokens.json`, plain JSON (Phase 6): decided by the owner on 2026-12-09, see 06-CONTEXT.md
+- Twitch tier upgrades and gift or Prime to paid switches (Phase 6): decided by the owner on 2026-12-09, opt-in extra-ball switches, default off
 - Signing after v1: apply to SignPath Foundation (free for open source, publisher shows as SignPath Foundation), pay for Artifact Signing (about $9.99 per month, individuals in the USA and Canada), or stay unsigned. v1 ships unsigned in every case (REL-06 is v2)
 - Research listed two smaller items as owner calls: a licensing check on the Subathon Manager preset beside AGPL (Phase 5), and wording of invariant 1 for ghost balls (Phase 4 defaults to server-driven ghost balls, so the wording stays as is)
 

@@ -19,6 +19,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 5: Timer presets** - Subathon Manager, Mix It Up and Stagetimer presets, with a warning before a resend can double time
 - [ ] **Phase 6: Native Twitch intake** - Connect Twitch from the dashboard and get subs, resubs and gifts as balls without a bot
 - [ ] **Phase 7: Kick through Streamer.bot** - README recipe and base time so Kick subs, resubs and gifts reach the board
+- [ ] **Phase 07.1: Setup guide** - A step-by-step guide in `docs/guide/` that a streamer can follow from download to first ball, for every feature
 - [ ] **Phase 8: Public repo and release** - Public repo with CI, README media and a tag-triggered release
 
 ## Phase Details
@@ -159,13 +160,14 @@ Plans:
 **Goal**: A streamer can connect their Twitch account from the dashboard and have subs, resubs and gifts become balls without a bot, each counted once, surviving drops and token expiry, with no tokens exposed anywhere
 **Depends on**: Phase 1 (schema-derived secret hygiene, the data folder resolver and hardened write endpoints)
 **Requirements**: TWI-01, TWI-02, TWI-03, TWI-04, TWI-05, TWI-06
-**Owner input**: register a Public Twitch application (redirect placeholder `http://localhost:3000`) and supply its client id. Everything up to the live check is built against a fake EventSub server and a fake token endpoint, so registration blocks only the live check, and it is worth starting early.
+**Owner input**: none to build. Everything is built against a fake EventSub server and a fake token endpoint. The live check on the owner's channel uses the owner's own test app, registered by following `docs/guide/twitch.md` (owner decision 2026-12-09: Plinkathon ships no Client ID).
 **Success Criteria** (what must be TRUE):
   1. From the dashboard a streamer starts a Twitch login, gets a code and a link, approves it on Twitch and sees the connection go live, with no bot and no client secret (covered against the fake Twitch servers; the live login on the owner's channel is recorded as owner UAT and marked done or still pending in `docs/handoff.md`)
   2. A Twitch sub, a shared resub and a gift of N subs reach the board at the right size (a gift of 5 is one batch worth 5 subs, which drops one ball or splits according to the existing gift setting, and recipient subscribe events add nothing); mapping is tested with payload shapes from Twitch's documentation and with any real captured payloads, and the record says which were used
   3. One real sub, resub or gift bomb counts once: a repeated message id, a gift event plus its per-recipient subscribe events, a returning subscriber who triggers both a subscribe and a resub message, and a bot reporting the same sub are each counted once, while two separate anonymous gifts of the same tier and size both count
   4. After a dropped socket, a keepalive timeout, a reconnect request or an expired access token, the connection recovers by itself with one refresh attempt, and the dashboard shows "needs login" only when that refresh fails, plus a possible-gap note for missed events (fake server tests)
   5. A sentinel token never appears in settings exports, API responses, `/ws` or logs, and Disconnect removes the stored tokens and returns the status to off; the token file lands in the data folder of the frozen exe
+  6. Plinkathon ships no Twitch app or Client ID: the streamer registers their own Public Twitch app and pastes its Client ID into the dashboard, guided by `docs/guide/twitch.md`, which the dashboard's not-set-up state links to
 **Plans**: TBD
 **UI hint**: yes
 
@@ -179,6 +181,18 @@ Plans:
   3. A Kick mass gift of N counts once, as one batch worth N subs and not 2N when per-recipient triggers also fire (test with a mass gift plus recipient events); a live Kick gift is not claimed unless it was actually run
   4. The README states the known Kick limits plainly: no native receiver in v1, and a gift whose card payment failed may still add balls and time, so the streamer can correct the timer by hand
 **Plans**: TBD
+
+### Phase 07.1: Setup guide (INSERTED)
+**Goal**: A streamer who has never seen Plinkathon can follow a written guide from download to the first ball on stream, and set up every v1 feature, without reading code or asking anyone
+**Depends on**: Phase 6 and Phase 7 (the guide documents the finished features; Phase 6 writes its own Twitch page, which this phase links in)
+**Requirements**: DOC-01, DOC-02, DOC-03
+**Success Criteria** (what must be TRUE):
+  1. `docs/guide/` holds a numbered set of pages linked from the README and from a guide index: install (Windows zip, Python, Docker), first run and the data folder, adding the overlay to OBS, sending subs in (Streamer.bot, native Twitch, Kick, the HTTP API), outputs and timer presets, customizing the board (slots, sounds, effects, bigger moments, themes), OBS websocket, backup and moving to a new PC, upgrading, and troubleshooting
+  2. Every page is a numbered list of steps with the exact button, field or menu names the app and the third-party products show, and each step says what the streamer should see when it worked; dashboard names are checked against the running app (a test fails if a page names a settings title that the schema no longer has)
+  3. The Twitch page walks through registering the streamer's own Public Twitch app (Plinkathon ships no Client ID): console address, each form field, Client Type Public, copying the Client ID into the dashboard, and the first Connect; third-party steps record the product version or the date they were checked against
+  4. Screenshots of the dashboard steps come from the finished build and are kept local to the repo (no hotlinks); pages follow the project copy rules (sentence case, plain verbs, no em dashes, no horizontal rules)
+**Plans**: TBD
+**UI hint**: no
 
 ### Phase 8: Public repo and release
 **Goal**: The project is public at `thezoid/plinkathon` with passing CI, a tag-triggered release that ships the wheel and the Windows zip, and a README that shows what the finished product looks like

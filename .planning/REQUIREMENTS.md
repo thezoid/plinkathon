@@ -28,6 +28,12 @@
 - [x] **REL-04**: The Windows zip carries the license, a link to its exact source and third-party notices
 - [ ] **REL-05**: The README shows an overlay GIF and a dashboard screenshot, and explains the SmartScreen warning
 
+### Setup guide
+
+- [ ] **DOC-01**: A streamer can follow a step-by-step guide in `docs/guide/` from download to the first ball on stream
+- [ ] **DOC-02**: Every v1 feature has a guide page with numbered steps, exact UI names and what success looks like
+- [ ] **DOC-03**: The guide shows how to register your own Twitch app and connect it, because Plinkathon ships no Client ID
+
 ### Slot effects
 
 - [x] **SLOT-01**: Streamer can pick a landing sound for each slot
@@ -108,6 +114,9 @@ Each v1 requirement maps to exactly one phase.
 | REL-03 | Phase 8 | Pending |
 | REL-04 | Phase 1 | Complete |
 | REL-05 | Phase 8 | Pending |
+| DOC-01 | Phase 07.1 | Pending |
+| DOC-02 | Phase 07.1 | Pending |
+| DOC-03 | Phase 07.1 | Pending |
 | SLOT-01 | Phase 3 | Complete |
 | SLOT-02 | Phase 3 | Complete |
 | SLOT-03 | Phase 3 | Complete |
@@ -133,7 +142,7 @@ Each v1 requirement maps to exactly one phase.
 | KICK-03 | Phase 7 | Pending |
 
 **Coverage:**
-- v1 requirements: 37 total
+- v1 requirements: 40 total
 - Mapped to phases: 37
 - Unmapped: 0
 
