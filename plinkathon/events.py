@@ -191,44 +191,60 @@ class EventIntake:
             "source": encodable(event.source),
         }
         key = (unit["user"].lower(), unit["tier"])
+        if event.type == "gift":
+            self.recordBombBudget(unit, key, cfg, now)
 
-        if event.type != "gift":
-            status = self.countOnce(unit, now)
-            return status, [unit] if status == "accepted" else []
+        ledgerKey, side = self.ledger.keyFor(unit), self.ledger.sideOf(unit)
+        if ledgerKey is not None:
+            unit["count"] = self.ledger.consume(ledgerKey, side, unit["count"], now)
+            if unit["count"] == 0:
+                return "duplicate", []
+        counted = unit["count"]
+        status, ready = self.route(unit, event.count > 1, key, cfg, now)
+        if ledgerKey is not None and status in ("accepted", "batched"):
+            self.ledger.credit(ledgerKey, side, counted, now)
+        return status, ready
 
-        if event.count > 1:
-            # A bomb or community gift. Later per-recipient events from this gifter get eaten.
-            if cfg.suppressBombChildren:
-                budget = self.bombBudget.get(key)
-                remaining = (budget["remaining"] if budget and budget["expiresAt"] > now else 0) + event.count
-                self.bombBudget[key] = {"remaining": remaining, "expiresAt": now + cfg.bombSuppressSeconds * 1000}
+    def recordBombBudget(self, unit: dict, key: tuple[str, str], cfg: EventSettings, now: int) -> None:
+        """A bomb or community gift from a bot or script: its later per-recipient events get eaten.
+
+        Native Twitch sends no per-recipient gift events, so only other sources add budget. It is
+        recorded in full even when Twitch already reported the bomb, because the bot's own
+        per-recipient events still follow.
+        """
+        if unit["count"] <= 1 or not cfg.suppressBombChildren or unit["source"] == "twitch":
+            return
+        budget = self.bombBudget.get(key)
+        remaining = (budget["remaining"] if budget and budget["expiresAt"] > now else 0) + unit["count"]
+        self.bombBudget[key] = {"remaining": remaining, "expiresAt": now + cfg.bombSuppressSeconds * 1000}
+
+    def route(self, unit: dict, isBomb: bool, key: tuple[str, str], cfg: EventSettings, now: int) -> tuple[str, list[dict]]:
+        """Decides what happens to a counted unit: straight through, eaten by a bomb, or batched."""
+        if unit["type"] != "gift" or isBomb:
             return "accepted", [unit]
-
-        if cfg.suppressBombChildren:
-            budget = self.bombBudget.get(key)
-            if budget and budget["expiresAt"] > now and budget["remaining"] > 0:
-                budget["remaining"] -= 1
-                return "suppressed", []
-
+        if self.eatenByBomb(unit, key, cfg, now):
+            return "suppressed", []
         if cfg.giftBatchWindowMs <= 0:
             return "accepted", [unit]
+        self.addToBatch(unit, key, cfg, now)
+        return "batched", []
 
+    def eatenByBomb(self, unit: dict, key: tuple[str, str], cfg: EventSettings, now: int) -> bool:
+        if not cfg.suppressBombChildren or unit["source"] == "twitch":
+            return False
+        budget = self.bombBudget.get(key)
+        if not (budget and budget["expiresAt"] > now and budget["remaining"] > 0):
+            return False
+        budget["remaining"] -= 1
+        return True
+
+    def addToBatch(self, unit: dict, key: tuple[str, str], cfg: EventSettings, now: int) -> None:
         batch = self.openBatches.get(key)
         if batch:
             batch["unit"]["count"] += 1
             batch["flushAt"] = now + cfg.giftBatchWindowMs
         else:
             self.openBatches[key] = {"unit": unit, "flushAt": now + cfg.giftBatchWindowMs}
-        return "batched", []
-
-    def countOnce(self, unit: dict, now: int) -> str:
-        """Paid subs: accepted unless the other side already reported this one."""
-        ledgerKey, side = self.ledger.keyFor(unit), self.ledger.sideOf(unit)
-        if ledgerKey is not None and self.ledger.consume(ledgerKey, side, 1, now) == 0:
-            return "duplicate"
-        if ledgerKey is not None:
-            self.ledger.credit(ledgerKey, side, 1, now)
-        return "accepted"
 
     def flushDue(self, now: int, force: bool = False) -> list[dict]:
         ready = []
