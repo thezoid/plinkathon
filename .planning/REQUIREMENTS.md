@@ -62,12 +62,12 @@
 
 ### Twitch
 
-- [ ] **TWI-01**: Streamer can connect a Twitch account from the dashboard with a device code, without a bot or a client secret
+- [x] **TWI-01**: Streamer can connect a Twitch account from the dashboard with a device code, without a bot or a client secret
 - [x] **TWI-02**: Twitch subs, shared resubs and gift subs drop balls without a bot
 - [x] **TWI-03**: One real sub, resub or gift bomb counts once, even when Twitch sends several events or a bot reports it too
 - [ ] **TWI-04**: The connection recovers from drops and token expiry by itself, and the dashboard says when a new login is needed
 - [x] **TWI-05**: Twitch tokens never appear in settings exports, API responses, `/ws` or logs
-- [ ] **TWI-06**: Streamer can disconnect Twitch, which removes the stored tokens
+- [x] **TWI-06**: Streamer can disconnect Twitch, which removes the stored tokens
 
 ### Kick
 
@@ -131,12 +131,12 @@ Each v1 requirement maps to exactly one phase.
 | TMR-02 | Phase 5 | Complete |
 | TMR-03 | Phase 5 | Complete |
 | TMR-04 | Phase 5 | Complete |
-| TWI-01 | Phase 6 | Pending |
+| TWI-01 | Phase 6 | Complete |
 | TWI-02 | Phase 6 | Complete |
 | TWI-03 | Phase 6 | Complete |
 | TWI-04 | Phase 6 | Pending |
 | TWI-05 | Phase 6 | Complete |
-| TWI-06 | Phase 6 | Pending |
+| TWI-06 | Phase 6 | Complete |
 | KICK-01 | Phase 7 | Pending |
 | KICK-02 | Phase 7 | Pending |
 | KICK-03 | Phase 7 | Pending |

@@ -4,15 +4,15 @@ milestone: v1.0
 current_phase: 6
 current_phase_name: Native Twitch intake
 status: executing
-stopped_at: Completed 06-02-PLAN.md
-last_updated: "2026-12-10T05:41:03.254Z"
+stopped_at: Completed 06-03-PLAN.md
+last_updated: "2026-12-10T05:57:37.176Z"
 last_activity: "2026-12-10: Phase 6 execution started"
-state_head: ad89088e1e9d0bd2c149ee283f13e5b77a10b831
+state_head: 5a56b08eaa9269d601f9a0ccb72b84ebdf313dd4
 progress:
   total_phases: 9
   completed_phases: 0
   total_plans: 31
-  completed_plans: 26
+  completed_plans: 27
 last_activity_desc: Phase 6 execution started
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 6 (Native Twitch intake): EXECUTING
-Plan: 3 of 7
+Plan: 4 of 7
 Status: Ready to execute
 Last activity: 2026-12-10: Phase 6 execution started
 
@@ -82,6 +82,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 05 P05 | 55min | 3 tasks | 7 files |
 | Phase 6 P01 | 12min | 3 tasks | 21 files |
 | Phase 6 P02 | 14min | 3 tasks | 5 files |
+| Phase 6 P03 | 25min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -128,6 +129,9 @@ Recent decisions affecting current work:
 - [Phase 6]: 06-01: first Client ID paste with no tokens reads off; needsLogin only when a login existed (Tier 2)
 - [Phase 6]: 06-02: bomb versus single is decided on the original gift count; native Twitch gifts add no bombBudget and are never suppressed by it
 - [Phase 6]: 06-02: the cross-source ledger matches native Twitch against any other source only, never two non-Twitch sources
+- [Phase 6]: 06-03: a login is kept only when validate names the saved Client ID, a user id and channel:read:subscriptions
+- [Phase 6]: 06-03: Disconnect deletes tokens.json and sets off before the best-effort revoke; Cancel login reuses it
+- [Phase 6]: 06-03: Twitch failures map to 409, 400 and 502 only, never our 401
 
 ### Pending Todos
 
@@ -171,6 +175,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T05:41:01.952Z
-Stopped at: Completed 06-02-PLAN.md
+Last session: 2026-12-10T05:57:35.720Z
+Stopped at: Completed 06-03-PLAN.md
 Resume file: None

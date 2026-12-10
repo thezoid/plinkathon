@@ -168,7 +168,7 @@ Plans:
   4. After a dropped socket, a keepalive timeout, a reconnect request or an expired access token, the connection recovers by itself with one refresh attempt, and the dashboard shows "needs login" only when that refresh fails, plus a possible-gap note for missed events (fake server tests)
   5. A sentinel token never appears in settings exports, API responses, `/ws` or logs, and Disconnect removes the stored tokens and returns the status to off; the token file lands in the data folder of the frozen exe
   6. Plinkathon ships no Twitch app or Client ID: the streamer registers their own Public Twitch app and pastes its Client ID into the dashboard, guided by `docs/guide/twitch.md`, which the dashboard's not-set-up state links to
-**Plans:** 2/7 plans executed
+**Plans:** 3/7 plans executed
 
 Plans:
 **Wave 1**
@@ -176,7 +176,7 @@ Plans:
 
 **Wave 2**
 - [x] 06-02-PLAN.md: One sub counts once: same-viewer memory, opt-in switches, cross-source ledger (wave 2)
-- [ ] 06-03-PLAN.md: Connect and Disconnect routes with the device code login (wave 2)
+- [x] 06-03-PLAN.md: Connect and Disconnect routes with the device code login (wave 2)
 
 **Wave 3**
 - [ ] 06-04-PLAN.md: The connection survives drops, reconnects, revocations and token expiry, and reports gaps (wave 3)
@@ -238,6 +238,6 @@ Phase 2 needs the owner to have installed OBS and Streamer.bot, and no later pha
 | 3. Slot effects and sound packs | 7/7 | In Progress | - |
 | 4. Bigger moments | 7/7 | In Progress | - |
 | 5. Timer presets | 5/5 | In Progress | - |
-| 6. Native Twitch intake | 2/7 | In Progress | - |
+| 6. Native Twitch intake | 3/7 | In Progress | - |
 | 7. Kick through Streamer.bot | 0/0 | Not started | - |
 | 8. Public repo and release | 0/0 | Not started | - |
