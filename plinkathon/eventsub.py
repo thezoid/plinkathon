@@ -10,8 +10,10 @@ from __future__ import annotations
 import asyncio
 import json
 import random
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from typing import Awaitable, Callable
+from urllib.parse import urlsplit
 
 import httpx
 import websockets
@@ -53,6 +55,11 @@ def backoffDelay(attempt: int, timings: TwitchTimings, rand: Callable[[], float]
     return ceiling * (0.5 + 0.5 * rand())
 
 
+def payloadOf(frame: dict) -> dict:
+    payload = frame.get("payload")
+    return payload if isinstance(payload, dict) else {}
+
+
 @dataclass
 class SessionEnd:
     reason: str
@@ -75,19 +82,22 @@ class EventSubSession:
         self.clock = clock
         self.lastMessageAt: int | None = None
 
+    def open(self, url: str):
+        """Library defaults for TLS. No library ping: Twitch closes the socket on any frame but a Pong."""
+        return websockets.connect(url, open_timeout=self.endpoints.timings.welcomeTimeoutS, ping_interval=None, max_size=2**20)
+
     async def run(self) -> SessionEnd:
-        timings = self.endpoints.timings
+        """One fresh connection to the base URL and everything that follows, including hand-offs. Never raises."""
         try:
-            async with websockets.connect(
-                self.endpoints.eventSubUrl, open_timeout=timings.welcomeTimeoutS, ping_interval=None, max_size=2**20
-            ) as ws:
-                return await self.converse(ws)
+            async with AsyncExitStack() as stack:
+                ws = await stack.enter_async_context(self.open(self.endpoints.eventSubUrl))
+                return await self.converse(ws, stack)
         except asyncio.CancelledError:
             raise
         except Exception:
             return SessionEnd("lost", self.lastMessageAt)
 
-    async def converse(self, ws) -> SessionEnd:
+    async def converse(self, ws, stack: AsyncExitStack) -> SessionEnd:
         timings = self.endpoints.timings
         welcome = await asyncio.wait_for(self.receive(ws), timings.welcomeTimeoutS)
         if welcome["metadata"].get("message_type") != "session_welcome":
@@ -98,13 +108,79 @@ class EventSubSession:
             return SessionEnd(code, self.lastMessageAt)
         self.onLive()
         watchdog = timings.watchdogS or (session.get("keepalive_timeout_seconds") or 10) + timings.keepaliveGraceS
+        return await self.readLoop(ws, stack, watchdog)
+
+    async def readLoop(self, ws, stack: AsyncExitStack, watchdog: float) -> SessionEnd:
+        """Until the socket is lost: a silent socket, a close of any code, a revocation or a failed hand-off ends it."""
         while True:
             try:
                 frame = await asyncio.wait_for(self.receive(ws), watchdog)
             except (asyncio.TimeoutError, websockets.exceptions.ConnectionClosed):
                 return SessionEnd("lost", self.lastMessageAt)
-            if frame["metadata"].get("message_type") == "notification":
+            kind = frame["metadata"].get("message_type")
+            if kind == "notification":
                 self.deliver(frame)
+            elif kind == "revocation" and (end := self.revocationEnd(frame)) is not None:
+                return end
+            elif kind == "session_reconnect":
+                ws = await self.followReconnect(ws, frame, stack)
+                if ws is None:
+                    return SessionEnd("lost", self.lastMessageAt)
+
+    def revocationEnd(self, frame: dict) -> SessionEnd | None:
+        """authorization_revoked and user_removed kill the login; version_removed is Twitch's problem, not the login's."""
+        subscription = payloadOf(frame).get("subscription")
+        status = subscription.get("status") if isinstance(subscription, dict) else None
+        if status in ("authorization_revoked", "user_removed"):
+            return SessionEnd("revoked", self.lastMessageAt)
+        return SessionEnd("versionRemoved", self.lastMessageAt) if status == "version_removed" else None
+
+    async def followReconnect(self, oldSocket, frame: dict, stack: AsyncExitStack):
+        """The new socket, or None when the URL is not one to follow (T-06-14: the scheme must match the base URL's)."""
+        session = payloadOf(frame).get("session")
+        url = session.get("reconnect_url") if isinstance(session, dict) else None
+        if not isinstance(url, str) or urlsplit(url).scheme != urlsplit(self.endpoints.eventSubUrl).scheme:
+            return None
+        return await self.handOff(oldSocket, url, stack)
+
+    async def handOff(self, oldSocket, url: str, stack: AsyncExitStack):
+        """Open the new socket and keep the old one reading until the new welcome. No subscriptions: they carry over."""
+        newSocket = await stack.enter_async_context(self.open(url))
+        welcome = asyncio.ensure_future(self.receive(newSocket))
+        try:
+            await self.passOn(welcome, oldSocket)
+            frame = welcome.result() if welcome.done() else None
+        finally:
+            welcome.cancel()
+        if frame is None or frame["metadata"].get("message_type") != "session_welcome":
+            return None
+        await oldSocket.close()
+        return newSocket
+
+    async def passOn(self, welcome: asyncio.Future, oldSocket) -> None:
+        """Deliver what the old socket still sends until the new socket's welcome is in or welcomeTimeoutS has passed."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.endpoints.timings.welcomeTimeoutS
+        old, oldOpen = None, True
+        try:
+            while not welcome.done() and (left := deadline - loop.time()) > 0:
+                if old is None and oldOpen:
+                    old = asyncio.ensure_future(self.receive(oldSocket))
+                await asyncio.wait({welcome, old} if old else {welcome}, timeout=left, return_when=asyncio.FIRST_COMPLETED)
+                if old is not None and old.done():
+                    oldOpen, old = self.deliverFromOld(old), None
+        finally:
+            if old is not None:
+                old.cancel()
+
+    def deliverFromOld(self, read: asyncio.Future) -> bool:
+        """Hands on a notification the old socket sent during a hand-off. False once that socket is closed."""
+        if read.exception() is not None:
+            return False
+        frame = read.result()
+        if frame["metadata"].get("message_type") == "notification":
+            self.deliver(frame)
+        return True
 
     async def receive(self, ws) -> dict:
         """The next frame that is JSON with a metadata object, stamped with the time it arrived."""
@@ -120,8 +196,7 @@ class EventSubSession:
 
     def deliver(self, frame: dict) -> None:
         metadata = frame["metadata"]
-        payload = frame.get("payload")
-        event = payload.get("event") if isinstance(payload, dict) else None
+        event = payloadOf(frame).get("event")
         subscriptionType, messageId = metadata.get("subscription_type"), metadata.get("message_id")
         if not (isinstance(event, dict) and isinstance(subscriptionType, str) and isinstance(messageId, str)):
             return

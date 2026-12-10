@@ -24,6 +24,7 @@ from .twitchauth import TwitchEndpoints, finishLogin, makeClient, revokeToken, s
 from .twitchmap import TwitchMapper
 
 statusWords = ("off", "connecting", "connected", "needsLogin", "error")
+deadLogin = ("revoked", "forbidden")  # session ends that mean the saved login is no longer good
 
 
 def nowMs() -> int:
@@ -196,7 +197,18 @@ class TwitchSource:
             return
         if wasLive and self.gapStart is None:
             self.gapStart = end.lastMessageAt
-        self.setStatus("connecting" if wasLive else "error")
+        if end.reason in deadLogin:
+            self.endLogin()
+        else:
+            self.setStatus("connecting" if wasLive and end.reason == "lost" else "error")
+
+    def endLogin(self) -> None:
+        """The login is dead: delete it and ask for a new one. The run loop then waits for a login, not a retry."""
+        self.store.clear()
+        self.tokens = None
+        self.loginLost = True
+        self.setStatus("needsLogin")
+        self.wake.set()
 
     async def backoff(self) -> None:
         delay = backoffDelay(self.attempt, self.endpoints.timings)
