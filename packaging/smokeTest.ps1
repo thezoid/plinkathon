@@ -203,14 +203,14 @@ function checkZipEntries {
   $slashes = @($names | Where-Object { $_.Contains("\") })
   check "no backslash in zip entry names" ($slashes.Count -eq 0) "for example $($slashes | Select-Object -First 1)"
   $badFolders = @(".venv", ".git", "data")
-  $badFiles = @("settings.json", "queue.json", "results.jsonl", ".env")
+  $badFiles = @("settings.json", "queue.json", "results.jsonl", "tokens.json", ".env")
   $found = @()
   foreach ($name in $names) {
     $parts = $name.TrimEnd("/").Split("/")
     $isBadFolder = @($parts | Where-Object { $badFolders -contains $_ }).Count -gt 0
     if ($isBadFolder -or ($badFiles -contains $parts[$parts.Count - 1])) { $found += $name }
   }
-  check "no data, settings, .env, .venv or .git in the zip" ($found.Count -eq 0) "for example $($found | Select-Object -First 1)"
+  check "no data, settings, Twitch tokens, .env, .venv or .git in the zip" ($found.Count -eq 0) "for example $($found | Select-Object -First 1)"
 }
 
 function checkTopFiles {
@@ -424,6 +424,19 @@ function checkPresetFiles {
   check "the Subathon Manager preset carries its check record (v2.0.5, documentation and source)" $isChecked "check: $($record | ConvertTo-Json -Compress)"
 }
 
+function checkTwitchFiles {
+  param([string]$base)
+  foreach ($file in @("twitchcard.js", "twitchcopy.js", "twitchcard.css")) {
+    check "/static/$file is served" ((getStatus "$base/static/$file") -eq 200) "not 200"
+  }
+  $schema = (getText "$base/api/settings/schema") | ConvertFrom-Json
+  $fields = @($schema.'$defs'.TwitchSettings.properties.PSObject.Properties | ForEach-Object { $_.Name })
+  check "the exe's schema offers TwitchSettings with clientId as the first field" ($fields.Count -gt 0 -and $fields[0] -eq "clientId") "fields: $($fields -join ', ')"
+  $status = (getText "$base/api/sources/twitch/status") | ConvertFrom-Json
+  $isOff = $status.status -eq "off" -and $status.configured -eq $false
+  check "the Twitch status is off and not configured on a first start" $isOff "status $($status.status), configured $($status.configured)"
+}
+
 function checkTokenRule {
   param([string]$base)
   $plain = getStatus "$base/api/settings"
@@ -458,6 +471,7 @@ function checkFirstStart {
     checkSoundFiles "http://127.0.0.1:$port" $dataFolder
     checkMomentFiles "http://127.0.0.1:$port"
     checkPresetFiles "http://127.0.0.1:$port"
+    checkTwitchFiles "http://127.0.0.1:$port"
     checkTokenRule "http://127.0.0.1:$port"
     checkSecondCopy $exeFolder $variables $dataFolder
   } finally {
@@ -501,12 +515,71 @@ function checkEnvironmentOverride {
   check "PLINKATHON_DATA override: the data folder next to the exe was not touched" ((fingerprint $beside) -eq $before) "files changed"
 }
 
+function waitUntil {
+  param([scriptblock]$condition, [int]$seconds = 10)
+  $deadline = (Get-Date).AddSeconds($seconds)
+  while ((Get-Date) -lt $deadline) {
+    if (& $condition) { return $true }
+    Start-Sleep -Milliseconds 250
+  }
+  return [bool](& $condition)
+}
+
+function postText {
+  # The export answer as text, for a search. A refusal gives an empty string.
+  param([string]$url, [string]$json)
+  try {
+    return (Invoke-WebRequest -Uri $url -Method Post -ContentType "application/json" -Body $json -UseBasicParsing -TimeoutSec 10).Content
+  } catch { return "" }
+}
+
+function writeSeedTokens {
+  # A token file issued for another Client ID, written without a byte order mark (the app's JSON reader needs that)
+  param([string]$path, [string]$sentinel)
+  $json = '{"version":1,"clientId":"fake-other-app","userId":"1","login":"smoke","accessToken":"' + $sentinel + '","refreshToken":"' + $sentinel + '","scopes":["channel:read:subscriptions"],"obtainedAt":1000000,"expiresAt":15400000}'
+  [System.IO.File]::WriteAllText($path, $json)
+}
+
+function checkSeedAnswers {
+  param([string]$base, [string]$folder, [string]$sentinel)
+  $isOff = waitUntil { (((getText "$base/api/sources/twitch/status") | ConvertFrom-Json).status -eq "off") -and -not (Test-Path -LiteralPath (Join-Path $folder "tokens.json")) }
+  check "the exe reads tokens.json from its data folder and discards one for another Client ID" $isOff "the file is still there or the status is not off"
+  $settings = getText "$base/api/settings"
+  $answers = @{
+    "/api/settings" = $settings
+    "/api/health" = (getText "$base/api/health")
+    "/api/results" = (getText "$base/api/results")
+    "/api/sources/twitch/status" = (getText "$base/api/sources/twitch/status")
+    "/api/settings/export" = (postText "$base/api/settings/export" $settings)
+  }
+  $leaks = @($answers.Keys | Where-Object { $answers[$_].Contains($sentinel) })
+  check "the seeded token appears in no API answer" ($leaks.Count -eq 0) "found in: $($leaks -join ', ')"
+}
+
+function checkTwitchSeed {
+  param([string]$exeFolder, [string]$localFolder)
+  $sentinel = "fake-smoke-sentinel"
+  $folder = Join-Path $script:scratch "data4"
+  New-Item -ItemType Directory -Path $folder | Out-Null
+  writeSeedTokens (Join-Path $folder "tokens.json") $sentinel
+  $port = getFreePort
+  $process = startAndWait $exeFolder (runVariables $port $folder $localFolder) "twitchseed"
+  if ($null -eq $process) { return }
+  try {
+    checkSeedAnswers "http://127.0.0.1:$port" $folder $sentinel
+  } finally {
+    stopExe $process
+  }
+  check "the seeded token appears in no log line" (-not (readLogs "twitchseed").Contains($sentinel)) "found in the output"
+}
+
 function checkDataFolderOrder {
   param([string]$exeFolder)
   $localFolder = Join-Path $script:scratch "local2"
   checkLocalAppDataDefault $exeFolder $localFolder
   checkDataBesideExe $exeFolder $localFolder
   checkEnvironmentOverride $exeFolder $localFolder
+  checkTwitchSeed $exeFolder $localFolder
 }
 
 function showOutputs {
