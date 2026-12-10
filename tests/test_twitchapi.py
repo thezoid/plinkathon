@@ -81,3 +81,115 @@ def testConnectShowsCodeAndGoesLive(twitchClient):
             form = formOf(request)
             assert form["client_id"] == "fixtureclientid" and form["scopes"] == "channel:read:subscriptions"
             assert not any("secret" in key for key in form)
+
+
+disconnectPath = "/api/sources/twitch/disconnect"
+threeRoutes = [("POST", connectPath), ("POST", disconnectPath), ("GET", statusPath)]
+
+
+def connected(client) -> None:
+    """Saves the Client ID, connects and waits until the fake user's approval has gone live."""
+    saveClientId(client)
+    assert client.post(connectPath, headers=client.authHeaders).status_code == 200
+    assert waitUntil(lambda: statusOf(client)["status"] == "connected")
+
+
+def testConnectWithoutAClientIdIs409NotConfigured(twitchClient):
+    resp = twitchClient.post(connectPath, headers=twitchClient.authHeaders)
+    assert (resp.status_code, resp.json()["detail"]) == (409, {"code": "notConfigured"})
+    assert twitchClient.api.requests == []
+
+
+@pytest.mark.parametrize("status", [400, 401])
+def testTwitchRefusingTheClientIdIs400AndNeverOur401(twitchClient, status):
+    saveClientId(twitchClient)
+    twitchClient.api.routeStatus["device"] = status
+    resp = twitchClient.post(connectPath, headers=twitchClient.authHeaders)
+    assert (resp.status_code, resp.json()["detail"]) == (400, {"code": "clientRejected"})
+    assert "fake twitch refusal text" not in resp.text
+
+
+@pytest.mark.parametrize("trouble", ["status", "raises"])
+def testTwitchBeingUnreachableIs502(twitchClient, trouble):
+    saveClientId(twitchClient)
+    if trouble == "status":
+        twitchClient.api.routeStatus["device"] = 503
+    else:
+        twitchClient.api.raises["device"] = httpx.ConnectError
+    resp = twitchClient.post(connectPath, headers=twitchClient.authHeaders)
+    assert (resp.status_code, resp.json()["detail"]) == (502, {"code": "unreachable"})
+    assert "fake twitch refusal text" not in resp.text and statusOf(twitchClient)["status"] == "off"
+
+
+@pytest.mark.parametrize(("method", "path"), threeRoutes)
+def testEveryRouteNeedsTheTokenFromAnotherMachine(twitchClient, method, path):
+    assert twitchClient.request(method, path).status_code == 401
+    assert twitchClient.request(method, path, headers=twitchClient.authHeaders).status_code not in (401, 403)
+
+
+@pytest.mark.parametrize(("method", "path"), threeRoutes)
+def testEveryRouteRefusesACrossSiteOrigin(twitchClient, method, path):
+    saveClientId(twitchClient)
+    headers = {**twitchClient.authHeaders, "Origin": "https://evil.example"}
+    assert twitchClient.request(method, path, headers=headers).status_code == 403
+    assert twitchClient.api.requestsTo("device") == []
+
+
+def testDisconnectWhileALoginWaitsStopsItAndGoesOff(twitchClient):
+    saveClientId(twitchClient)
+    twitchClient.api.pollAnswers = [pending]
+    twitchClient.post(connectPath, headers=twitchClient.authHeaders)
+    assert waitUntil(lambda: len(twitchClient.api.requestsTo("token")) >= 2)
+    assert statusOf(twitchClient)["status"] == "connecting"
+    resp = twitchClient.post(disconnectPath, headers=twitchClient.authHeaders)
+    assert resp.status_code == 200 and resp.json() == {"status": "off", "configured": True}
+    seen = len(twitchClient.api.requestsTo("token"))
+    time.sleep(0.1)
+    assert len(twitchClient.api.requestsTo("token")) == seen
+    assert twitchClient.api.requestsTo("revoke") == []
+
+
+def testDisconnectWhileConnectedClosesTheSocketDeletesTokensAndRevokes(twitchClient):
+    connected(twitchClient)
+    assert (twitchClient.dataDir / "tokens.json").exists()
+    resp = twitchClient.post(disconnectPath, headers=twitchClient.authHeaders)
+    assert resp.status_code == 200 and resp.json() == {"status": "off", "configured": True}
+    assert waitUntil(lambda: twitchClient.eventSub.fake.closedCount == 1)
+    assert not (twitchClient.dataDir / "tokens.json").exists()
+    revoked = twitchClient.api.requestsTo("revoke")
+    assert [formOf(r) for r in revoked] == [{"client_id": "fixtureclientid", "token": "fake-access-sentinel"}]
+    assert statusOf(twitchClient) == {"status": "off", "configured": True}
+
+
+@pytest.mark.parametrize("trouble", ["status", "raises"])
+def testARevokeThatFailsNeverFailsDisconnect(twitchClient, trouble):
+    connected(twitchClient)
+    if trouble == "status":
+        twitchClient.api.routeStatus["revoke"] = 500
+    else:
+        twitchClient.api.raises["revoke"] = httpx.ConnectError
+    resp = twitchClient.post(disconnectPath, headers=twitchClient.authHeaders)
+    assert resp.status_code == 200 and resp.json()["status"] == "off"
+    assert not (twitchClient.dataDir / "tokens.json").exists()
+
+
+def testDisconnectTwiceAnswersBothTimes(twitchClient):
+    connected(twitchClient)
+    for _ in range(2):
+        resp = twitchClient.post(disconnectPath, headers=twitchClient.authHeaders)
+        assert resp.status_code == 200 and resp.json()["status"] == "off"
+    assert len(twitchClient.api.requestsTo("revoke")) == 1
+
+
+def testSavingANewClientIdCancelsAWaitingLogin(twitchClient):
+    saveClientId(twitchClient)
+    twitchClient.api.pollAnswers = [pending]
+    twitchClient.post(connectPath, headers=twitchClient.authHeaders)
+    assert waitUntil(lambda: len(twitchClient.api.requestsTo("token")) >= 2)
+    saveClientId(twitchClient, "anotherappsclientid")
+    seen = len(twitchClient.api.requestsTo("token"))
+    time.sleep(0.1)
+    assert len(twitchClient.api.requestsTo("token")) <= seen + 1
+    assert waitUntil(lambda: statusOf(twitchClient)["status"] == "off")
+    time.sleep(0.05)
+    assert len(twitchClient.api.requestsTo("token")) <= seen + 1
