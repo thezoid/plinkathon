@@ -184,6 +184,8 @@ class FakeTwitchApi:
         if "raises" in answer:
             raise answer["raises"]("down")
         self.remember(answer["json"])
+        if answer["status"] == 200 and "refresh_token" in answer["json"]:
+            self.currentRefresh = answer["json"]["refresh_token"]  # a login's refresh token is the one Twitch accepts next
         return httpx.Response(answer["status"], json=answer["json"])
 
     def validateAnswer(self) -> httpx.Response:

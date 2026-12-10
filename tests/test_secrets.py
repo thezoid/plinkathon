@@ -3,14 +3,18 @@
 
 import json
 import threading
+from pathlib import Path
 
 import pytest
-from faketwitch import connectPath, saveClientId, statusOf, statusPath, waitUntil
+from faketwitch import connected, connectPath, disconnectPath, saveClientId, statusOf, statusPath, waitUntil
 from pydantic import BaseModel, Field
 from test_eventsub import subscribeEvent
 
 import plinkathon.app as appModule
 from plinkathon.config import Settings, widget
+from plinkathon.tokens import TokenSet
+from plinkathon.twitch import TwitchSource
+from plinkathon.twitchauth import DeviceStart
 
 secretValues = ["fake-probe-secret", "fake-probe-listed", "fake-probe-optional", "fake-probe-mapped", "fake-probe-selfref"]
 
@@ -203,10 +207,12 @@ class TwitchSweep:
     def __init__(self, client, tap, capfd):
         self.client, self.tap, self.capfd = client, tap, capfd
         self.consoleText = ""
+        self.scanned: list[str] = []
 
     def dataFiles(self) -> str:
-        """Every file in the data folder except the token file, which is meant to hold them."""
+        """Every file in the data folder (settings.json, queue.json, results.jsonl) except the token file, which is meant to hold them."""
         files = [p for p in self.client.dataDir.iterdir() if p.is_file() and p.name != "tokens.json"]
+        self.scanned = [p.name for p in files]
         return "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in files)
 
     def channels(self) -> dict[str, str]:
@@ -241,3 +247,42 @@ def testTwitchSecretsReachNoChannel(twitchClient, capfd):
         TwitchSweep(twitchClient, tap, capfd).assertClean()
         assert "connected" in tap.twitchWords()
     assert set(twitchClient.api.issuedSecrets) == {"fake-device-sentinel", "fake-access-sentinel", "fake-refresh-sentinel"}
+
+
+def landOneSub(client, tap):
+    """A sub from the fake EventSub, dropped on the shortest fall the settings allow, so queue.json and results.jsonl exist."""
+    assert client.put("/api/settings", headers=client.authHeaders, json={"board": {"dropDurationMs": 800}}).status_code == 200
+    client.eventSub.notify("channel.subscribe", subscribeEvent)
+    assert waitUntil(lambda: "landed" in tap.types(), seconds=5)
+
+
+def testTwitchSecretsStayOutOfExportsAndResults(twitchClientFactory, capfd):
+    client = twitchClientFactory(keepaliveS=0.05, watchdogS=0.3, validateIntervalS=0.2)
+    with WsTap(client) as tap:
+        connected(client)
+        sweep = TwitchSweep(client, tap, capfd)
+        client.api.validateAnswers, client.api.validations = [401, 200], 0  # the next hourly check finds the token stale
+        assert waitUntil(lambda: client.api.refreshCount == 1 and statusOf(client)["status"] == "connected")
+        assert {"fake-access-1", "fake-refresh-1"} <= set(client.api.issuedSecrets)
+        landOneSub(client, tap)
+        sweep.assertClean()
+        client.eventSub.silence()  # a silent drop, then the gap
+        assert waitUntil(lambda: client.eventSub.fake.connections == 2 and "gap" in statusOf(client))
+        assert set(statusOf(client)["gap"]) == {"start", "end"}
+        sweep.assertClean()
+        assert client.post(disconnectPath, headers=client.authHeaders).status_code == 200
+        assert waitUntil(lambda: statusOf(client)["status"] == "off" and "off" in tap.twitchWords()[-1:])
+        sweep.assertClean()
+    assert not (client.dataDir / "tokens.json").exists()
+    assert {"settings.json", "results.jsonl"} <= set(sweep.scanned)
+
+
+def testTwitchObjectsHideSecretsInRepr():
+    sentinels = ["fake-repr-access", "fake-repr-refresh", "fake-repr-device", "FAKEREPR"]
+    tokens = TokenSet("clientid", "1", "login", sentinels[0], sentinels[1], ["channel:read:subscriptions"], 1, 2)
+    device = DeviceStart(sentinels[2], sentinels[3], "https://twitch.test/activate?device-code=FAKEREPR", 1800, 5)
+    source = TwitchSource(Path("."), lambda: Settings(), lambda event: "ok", lambda word: None)
+    source.tokens = tokens
+    for thing in (tokens, device, source, source.tokens):
+        assertNoTwitchSecrets(repr(thing), sentinels, type(thing).__name__)
+        assertNoTwitchSecrets(str(thing), sentinels, type(thing).__name__)
