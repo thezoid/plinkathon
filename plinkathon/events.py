@@ -13,7 +13,7 @@ from typing import Literal
 
 from pydantic import AliasChoices, BaseModel, Field, field_validator
 
-from .config import EventSettings
+from .config import EventSettings, crossSourceWindowSeconds
 
 
 class InboundEvent(BaseModel):
@@ -98,12 +98,69 @@ def splitMs(totalMs: int, parts: int) -> list[int]:
     return [share + (1 if i < extra else 0) for i in range(parts)]
 
 
+class CrossSourceLedger:
+    """Native Twitch against any other source: one real event reported by both counts once.
+
+    The first report leaves credit under its side ("twitch" or "other"); a report from the opposite side
+    within the window uses that credit up, one to one and oldest first. Two reports from the same side
+    never match each other, so streamers without native Twitch see no change. Bounded by age and by
+    maxEntries viewers.
+    """
+
+    def __init__(self, windowMs: int = crossSourceWindowSeconds * 1000, maxEntries: int = 5000):
+        self.windowMs = windowMs
+        self.maxEntries = maxEntries
+        self.entries: OrderedDict[tuple, list[dict]] = OrderedDict()
+
+    @staticmethod
+    def sideOf(unit: dict) -> str:
+        return "twitch" if unit.get("source") == "twitch" else "other"
+
+    @staticmethod
+    def keyFor(unit: dict) -> tuple | None:
+        """None means never match: anonymous viewers (two anonymous gifts may be different people) and custom events."""
+        user = unit["user"].lower()
+        if unit["type"] == "custom" or user == "anonymous":
+            return None
+        tier = "1" if unit["tier"] == "prime" else unit["tier"]
+        return (user, tier, "gift" if unit["type"] == "gift" else "paid")
+
+    def consume(self, key: tuple, side: str, count: int, now: int) -> int:
+        """Uses up credit left by the other side. Returns the part of count nobody reported yet."""
+        entries = [e for e in self.entries.get(key, []) if e["expiresAt"] > now and e["remaining"] > 0]
+        for entry in entries:
+            if entry["side"] != side and count > 0:
+                taken = min(count, entry["remaining"])
+                entry["remaining"] -= taken
+                count -= taken
+        self.store(key, [e for e in entries if e["remaining"] > 0])
+        return count
+
+    def credit(self, key: tuple, side: str, count: int, now: int) -> None:
+        entry = {"side": side, "remaining": count, "expiresAt": now + self.windowMs}
+        self.store(key, self.entries.get(key, []) + [entry])
+
+    def store(self, key: tuple, entries: list[dict]) -> None:
+        if not entries:
+            self.entries.pop(key, None)
+            return
+        self.entries[key] = entries
+        self.entries.move_to_end(key)
+        while len(self.entries) > self.maxEntries:
+            self.entries.popitem(last=False)
+
+    def prune(self, now: int) -> None:
+        for key in list(self.entries):
+            self.store(key, [e for e in self.entries[key] if e["expiresAt"] > now])
+
+
 class EventIntake:
     def __init__(self, dedupeSize: int = 1000):
         self.seenIds: OrderedDict[str, None] = OrderedDict()
         self.dedupeSize = dedupeSize
         self.openBatches: dict[tuple[str, str], dict] = {}
         self.bombBudget: dict[tuple[str, str], dict] = {}
+        self.ledger = CrossSourceLedger()
 
     def isDuplicate(self, eventId: str | None) -> bool:
         if not eventId:
@@ -136,7 +193,8 @@ class EventIntake:
         key = (unit["user"].lower(), unit["tier"])
 
         if event.type != "gift":
-            return "accepted", [unit]
+            status = self.countOnce(unit, now)
+            return status, [unit] if status == "accepted" else []
 
         if event.count > 1:
             # A bomb or community gift. Later per-recipient events from this gifter get eaten.
@@ -163,6 +221,15 @@ class EventIntake:
             self.openBatches[key] = {"unit": unit, "flushAt": now + cfg.giftBatchWindowMs}
         return "batched", []
 
+    def countOnce(self, unit: dict, now: int) -> str:
+        """Paid subs: accepted unless the other side already reported this one."""
+        ledgerKey, side = self.ledger.keyFor(unit), self.ledger.sideOf(unit)
+        if ledgerKey is not None and self.ledger.consume(ledgerKey, side, 1, now) == 0:
+            return "duplicate"
+        if ledgerKey is not None:
+            self.ledger.credit(ledgerKey, side, 1, now)
+        return "accepted"
+
     def flushDue(self, now: int, force: bool = False) -> list[dict]:
         ready = []
         for key in list(self.openBatches):
@@ -173,6 +240,7 @@ class EventIntake:
         for key in list(self.bombBudget):
             if self.bombBudget[key]["expiresAt"] <= now:
                 del self.bombBudget[key]
+        self.ledger.prune(now)
         return ready
 
 

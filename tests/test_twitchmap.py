@@ -4,7 +4,8 @@
 import json
 from pathlib import Path
 
-from plinkathon.twitchmap import mapNotification
+from plinkathon.engine import Engine
+from plinkathon.twitchmap import TwitchMapper, mapNotification
 
 fixtures = Path(__file__).parent / "fixtures" / "twitch"
 
@@ -78,3 +79,39 @@ def testMalformedPayloadsMapToNothing():
         mapNotification("channel.follow", {"user_name": "x"}, "m"),
     ]
     assert cases == [None] * len(cases)
+
+
+# the same viewer reported twice by Twitch (layer 2)
+
+
+def feedFixture(engine: Engine, mapper: TwitchMapper, name: str, messageId: str, now: int = 1000, **changes) -> None:
+    envelope = loadFixture(name)
+    event = {**envelope["payload"]["event"], **changes}
+    mapped = mapper.interpret(envelope["metadata"]["subscription_type"], event, messageId, now)
+    if mapped is not None:
+        engine.handleEvent(mapped)
+
+
+def testSubscribeThenMessageIsOneBall(tmp_path):
+    engine = Engine(tmp_path)
+    mapper = TwitchMapper(lambda: engine.settings)
+    feedFixture(engine, mapper, "subscribe", "m1")
+    feedFixture(engine, mapper, "resub", "m2", now=1500)
+    assert len(engine.queue) == 1
+
+
+def testMessageThenSubscribeIsOneBall(tmp_path):
+    engine = Engine(tmp_path)
+    mapper = TwitchMapper(lambda: engine.settings)
+    feedFixture(engine, mapper, "resub", "m1")
+    feedFixture(engine, mapper, "subscribe", "m2", now=1500)
+    assert len(engine.queue) == 1
+
+
+def testReturningSubscriberStillCountsOnceWhenResubsDropNoBall(tmp_path):
+    engine = Engine(tmp_path)
+    engine.settings.events.resubsCount = False
+    mapper = TwitchMapper(lambda: engine.settings)
+    feedFixture(engine, mapper, "resub", "m1")
+    feedFixture(engine, mapper, "subscribe", "m2", now=1500)
+    assert len(engine.queue) == 1

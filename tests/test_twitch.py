@@ -107,8 +107,9 @@ def testRecipientSubscribeAddsNothing(tmp_path):
         async with twitchEngine(tmp_path) as (engine, fake, api):
             assert await waitFor(lambda: engine.twitch.status == "connected")
             await fake.notify(*fixtureEvent("subscribeRecipient"))
-            await fake.notify("channel.subscribe", subscribeEvent)  # arrives after, so the first was handled by then
-            assert await waitFor(lambda: dropsFor(engine, "Fixture_Viewer"))
+            other = {**subscribeEvent, "user_id": "9001", "user_name": "Other_Viewer"}
+            await fake.notify("channel.subscribe", other)  # arrives after, so the first was handled by then
+            assert await waitFor(lambda: dropsFor(engine, "Other_Viewer"))
             assert len(engine.queue) + len(engine.recent) == 1
 
     asyncio.run(scenario())

@@ -8,10 +8,11 @@ its `total`; the gifter's months or running gift total is never read.
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from typing import Callable
 
-from .config import Settings
-from .events import InboundEvent
+from .config import Settings, TwitchSettings, sameUserWindowSeconds
+from .events import InboundEvent, normalizeTier
 
 maxGiftCount = 10000  # the InboundEvent limit
 
@@ -58,11 +59,89 @@ def mapNotification(subscriptionType: str, event: dict, messageId: str) -> Inbou
         return None
 
 
+tierRanks = {"1": 1, "2": 2, "3": 3, "prime": 1}
+
+
+def tierNumber(tier: str) -> int:
+    return tierRanks[normalizeTier(tier)]
+
+
+class SubMemory:
+    """What Twitch last told us about each viewer, so one real sub reported twice counts once.
+
+    Keyed by Twitch user_id (names change). A record is a kind (paid, giftRecipient or message), the
+    highest tier seen and the time. Records older than the window are forgotten, and at most maxEntries
+    are kept, so a long stream cannot grow it without bound.
+    """
+
+    def __init__(self, windowMs: int = sameUserWindowSeconds * 1000, maxEntries: int = 5000):
+        self.windowMs = windowMs
+        self.maxEntries = maxEntries
+        self.records: OrderedDict[str, dict] = OrderedDict()
+
+    def prune(self, now: int) -> None:
+        while self.records and now - next(iter(self.records.values()))["at"] >= self.windowMs:
+            self.records.popitem(last=False)
+        while len(self.records) > self.maxEntries:
+            self.records.popitem(last=False)
+
+    def priorFor(self, userId: str, now: int) -> dict | None:
+        record = self.records.get(userId)
+        return record if record is not None and now - record["at"] < self.windowMs else None
+
+    def admit(self, kind: str, userId: str, tier: str, now: int, switches: TwitchSettings, countsMessages: bool) -> bool:
+        """True when this event should drop a ball. Records the viewer either way."""
+        if kind == "message" and not countsMessages:
+            return False  # the subscribe half still counts the returning subscriber once
+        self.prune(now)
+        rank = tierNumber(tier)
+        prior = self.priorFor(userId, now)
+        emit = self.decide(kind, rank, prior)
+        self.remember(kind, userId, rank, now, prior)
+        return emit
+
+    def decide(self, kind: str, rank: int, prior: dict | None) -> bool:
+        if kind == "giftRecipient":
+            return False  # the gift event already carried the count
+        if prior is None:
+            return True
+        return False  # a second half of the same sub, or a repeat: counted already
+
+    def remember(self, kind: str, userId: str, rank: int, now: int, prior: dict | None) -> None:
+        if prior is not None:
+            rank = max(rank, prior["tier"])
+            if kind == "message":
+                kind = prior["kind"]  # a chat message never turns a paid or gifted record into a message
+        self.records[userId] = {"kind": kind, "tier": rank, "at": now}
+        self.records.move_to_end(userId)
+        while len(self.records) > self.maxEntries:
+            self.records.popitem(last=False)
+
+
+def memoryKind(subscriptionType: str, event: dict) -> str | None:
+    if subscriptionType == "channel.subscribe":
+        return "giftRecipient" if event.get("is_gift") is True else "paid"
+    if subscriptionType == "channel.subscription.message":
+        return "message"
+    return None
+
+
 class TwitchMapper:
-    """Turns a notification into at most one event. Later plans keep the same-viewer memory here."""
+    """Turns a notification into at most one event, remembering each viewer so one real sub counts once."""
 
     def __init__(self, getSettings: Callable[[], Settings]):
         self.getSettings = getSettings
+        self.memory = SubMemory()
 
     def interpret(self, subscriptionType: str, event: dict, messageId: str, now: int) -> InboundEvent | None:
-        return mapNotification(subscriptionType, event, messageId)
+        mapped = mapNotification(subscriptionType, event, messageId)
+        kind = memoryKind(subscriptionType, event) if isinstance(event, dict) else None
+        userId = event.get("user_id") if kind else None
+        if not isinstance(userId, str) or not userId:
+            return mapped  # gifts and anything without a stable viewer id skip the memory
+        if mapped is None and kind != "giftRecipient":
+            return None
+        settings = self.getSettings()
+        tier = mapped.tier if mapped else event.get("tier")
+        admitted = self.memory.admit(kind, userId, tier, now, settings.twitch, settings.events.resubsCount)
+        return mapped if admitted else None
