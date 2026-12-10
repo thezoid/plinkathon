@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import random
 from dataclasses import dataclass
 from typing import Awaitable, Callable
 
 import httpx
 import websockets
 
-from .twitchauth import TwitchEndpoints
+from .twitchauth import TwitchEndpoints, TwitchTimings
 
 subscriptionTypes = ("channel.subscribe", "channel.subscription.gift", "channel.subscription.message")
 
@@ -44,6 +45,12 @@ async def createSubscription(
     except (httpx.HTTPError, asyncio.TimeoutError):
         return "unreachable"
     return statusCodes.get(response.status_code, "unreachable")
+
+
+def backoffDelay(attempt: int, timings: TwitchTimings, rand: Callable[[], float] = random.random) -> float:
+    """Seconds to wait before retry number `attempt`: doubling from the base to the cap, scaled by 0.5 to 1.0 jitter."""
+    ceiling = min(timings.backoffCapS, timings.backoffBaseS * 2 ** min(attempt, 30))
+    return ceiling * (0.5 + 0.5 * rand())
 
 
 @dataclass

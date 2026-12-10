@@ -19,10 +19,15 @@ def now() -> str:
 
 
 class FakeEventSub:
-    def __init__(self, keepaliveSeconds: int = 10):
+    """`keepaliveS` makes it send a session_keepalive on every connection at that interval (None: never)."""
+
+    def __init__(self, keepaliveSeconds: int = 10, keepaliveS: float | None = None):
         self.keepaliveSeconds = keepaliveSeconds
+        self.keepaliveS = keepaliveS
         self.sessionIds: list[str] = []
-        self.connections: list = []
+        self.sockets: list = []  # every connection so far, newest last
+        self.connections = 0  # how many connections were ever opened
+        self.silenced: set = set()  # sockets that stay open but send no more keepalives
         self.received: list = []
         self.closedCount = 0  # connections that have ended
         self.server = None
@@ -35,7 +40,9 @@ class FakeEventSub:
     async def handle(self, ws) -> None:
         sessionId = uuid.uuid4().hex
         self.sessionIds.append(sessionId)
-        self.connections.append(ws)
+        self.sockets.append(ws)
+        self.connections += 1
+        keepalives = asyncio.create_task(self.keepAlive(ws)) if self.keepaliveS else None
         try:
             await ws.send(json.dumps(self.welcome(sessionId)))
             async for raw in ws:
@@ -46,6 +53,21 @@ class FakeEventSub:
             pass  # the client went away, with or without a close frame
         finally:
             self.closedCount += 1
+            if keepalives is not None:
+                keepalives.cancel()
+
+    async def keepAlive(self, ws) -> None:
+        try:
+            while True:
+                await asyncio.sleep(self.keepaliveS)
+                if ws not in self.silenced:
+                    await ws.send(json.dumps({"metadata": {"message_id": uuid.uuid4().hex, "message_type": "session_keepalive", "message_timestamp": now()}, "payload": {}}))
+        except websockets.ConnectionClosed:
+            return
+
+    def silence(self) -> None:
+        """The newest connection stays open but stops its keepalives: the silent drop Twitch warns about."""
+        self.silenced.add(self.sockets[-1])
 
     def welcome(self, sessionId: str) -> dict:
         metadata = {"message_id": uuid.uuid4().hex, "message_type": "session_welcome", "message_timestamp": now()}
@@ -55,7 +77,7 @@ class FakeEventSub:
     async def notify(self, subscriptionType: str, event: dict, messageId: str | None = None) -> str:
         """Sends a notification to the newest connection and returns its message id."""
         messageId = messageId or uuid.uuid4().hex
-        await self.connections[-1].send(json.dumps(self.envelope(subscriptionType, event, messageId)))
+        await self.sockets[-1].send(json.dumps(self.envelope(subscriptionType, event, messageId)))
         return messageId
 
     def envelope(self, subscriptionType: str, event: dict, messageId: str) -> dict:
@@ -90,8 +112,8 @@ class ThreadedEventSub:
     could not be reached from it. This one can. Read its lists freely; call notify and stop from the test.
     """
 
-    def __init__(self):
-        self.fake = FakeEventSub()
+    def __init__(self, keepaliveS: float | None = None):
+        self.fake = FakeEventSub(keepaliveS=keepaliveS)
         self.loop = asyncio.new_event_loop()
         self.thread = threading.Thread(target=self.loop.run_forever, daemon=True)
 
@@ -105,6 +127,9 @@ class ThreadedEventSub:
     def notify(self, subscriptionType: str, event: dict, messageId: str | None = None) -> str:
         return self.call(self.fake.notify(subscriptionType, event, messageId))
 
+    def silence(self) -> None:
+        self.loop.call_soon_threadsafe(self.fake.silence)
+
     def stop(self) -> None:
         self.call(self.fake.stop())
         self.loop.call_soon_threadsafe(self.loop.stop)
@@ -112,8 +137,8 @@ class ThreadedEventSub:
         self.loop.close()
 
 
-def runInThread() -> ThreadedEventSub:
-    threaded = ThreadedEventSub()
+def runInThread(keepaliveS: float | None = None) -> ThreadedEventSub:
+    threaded = ThreadedEventSub(keepaliveS)
     threaded.thread.start()
     threaded.call(threaded.fake.start())
     return threaded

@@ -6,6 +6,7 @@ TestClient runs the app's loop in its own thread, so the fake EventSub runs in a
 """
 
 import time
+from contextlib import ExitStack
 
 import httpx
 import pytest
@@ -31,28 +32,41 @@ def waitUntil(condition, seconds: float = 2.0) -> bool:
 
 
 @pytest.fixture
-def twitchClient(tmp_path):
-    """A TestClient that behaves like another machine (every call needs authHeaders), with fake Twitch behind it."""
-    eventSub, api, receiver = runInThread(), FakeTwitchApi(), Receiver()
+def twitchClientFactory(tmp_path):
+    """Builds a TestClient that behaves like another machine (every call needs authHeaders), with fake Twitch behind it.
 
-    def factory():
-        endpoints = api.endpoints(eventSub.url, pollIntervalS=0.01, backoffBaseS=0.01)
-        engine = Engine(tmp_path, transport=httpx.MockTransport(receiver.handler), twitchEndpoints=endpoints)
-        engine.store.settings.animation.autoHide = False
-        engine.presence = "shown"
-        return engine
+    Call it with `keepaliveS` for a fake that sends keepalives and with TwitchTimings overrides.
+    The first call wins; the fixture stops the fake EventSub afterwards.
+    """
+    stack = ExitStack()
 
-    app.state.engineFactory = factory
-    try:
-        with TestClient(app) as testClient:
-            testClient.engine = app.state.engine
-            testClient.api = api
-            testClient.eventSub = eventSub
-            testClient.dataDir = tmp_path
-            testClient.authHeaders = {"Authorization": f"Bearer {app.state.engine.settings.access.apiToken}"}
-            yield testClient
-    finally:
-        eventSub.stop()
+    def build(keepaliveS=None, **timings):
+        eventSub, api, receiver = runInThread(keepaliveS), FakeTwitchApi(), Receiver()
+        stack.callback(eventSub.stop)
+        timings = {"pollIntervalS": 0.01, "backoffBaseS": 0.01, **timings}
+
+        def factory():
+            engine = Engine(tmp_path, transport=httpx.MockTransport(receiver.handler), twitchEndpoints=api.endpoints(eventSub.url, **timings))
+            engine.store.settings.animation.autoHide = False
+            engine.presence = "shown"
+            return engine
+
+        app.state.engineFactory = factory
+        testClient = stack.enter_context(TestClient(app))
+        testClient.engine = app.state.engine
+        testClient.api = api
+        testClient.eventSub = eventSub
+        testClient.dataDir = tmp_path
+        testClient.authHeaders = {"Authorization": f"Bearer {app.state.engine.settings.access.apiToken}"}
+        return testClient
+
+    with stack:
+        yield build
+
+
+@pytest.fixture
+def twitchClient(twitchClientFactory):
+    return twitchClientFactory()
 
 
 def saveClientId(client, clientId: str = "fixtureclientid") -> None:
@@ -206,3 +220,15 @@ def testNoCodeOrTokenLeavesTheApiOrTheLog(twitchClient, capsys):
     seen.append(capsys.readouterr().out)
     for text in seen:
         assert not any(sentinel in text for sentinel in sentinels)
+
+
+def testGapShowsInStatusRoute(twitchClientFactory):
+    client = twitchClientFactory(keepaliveS=0.05, watchdogS=0.3)
+    connected(client)
+    assert "gap" not in statusOf(client)
+    client.eventSub.silence()
+    assert waitUntil(lambda: client.eventSub.fake.connections == 2 and statusOf(client)["status"] == "connected")
+    gap = statusOf(client)["gap"]
+    assert set(gap) == {"start", "end"} and gap["start"].endswith("+00:00") and gap["end"].endswith("+00:00")
+    client.post(disconnectPath, headers=client.authHeaders)
+    assert "gap" not in statusOf(client)

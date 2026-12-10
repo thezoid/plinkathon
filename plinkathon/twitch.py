@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
@@ -17,7 +18,7 @@ import httpx
 
 from .config import Settings
 from .events import InboundEvent
-from .eventsub import EventSubSession, createSubscription, subscriptionTypes
+from .eventsub import EventSubSession, backoffDelay, createSubscription, subscriptionTypes
 from .tokens import TokenSet, TokenStore
 from .twitchauth import TwitchEndpoints, finishLogin, makeClient, revokeToken, startDevice
 from .twitchmap import TwitchMapper
@@ -27,6 +28,10 @@ statusWords = ("off", "connecting", "connected", "needsLogin", "error")
 
 def nowMs() -> int:
     return int(time.time() * 1000)
+
+
+def isoOf(ms: int) -> str:
+    return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).isoformat()
 
 
 class TwitchLoginError(Exception):
@@ -60,13 +65,20 @@ class TwitchSource:
         self.wake = asyncio.Event()
         self.httpClient: httpx.AsyncClient | None = None
         self.loginTask: asyncio.Task | None = None  # the device login that is waiting for the user
+        self.attempt = 0  # failed attempts in a row; the backoff grows with it and a live session resets it
+        self.live = False  # the current session got as far as its three subscriptions
+        self.gapStart: int | None = None  # last frame time of a lost socket, until the next session is live
+        self.gap: dict | None = None  # the last completed gap, in memory only
 
     @property
     def configured(self) -> bool:
         return bool(self.getSettings().twitch.clientId)
 
     def statusView(self) -> dict:
-        return {"status": self.status, "configured": self.configured}
+        view = {"status": self.status, "configured": self.configured}
+        if self.gap is not None:
+            view["gap"] = self.gap
+        return view
 
     def setStatus(self, word: str) -> None:
         if word != self.status:
@@ -90,6 +102,7 @@ class TwitchSource:
         self.store.clear()
         self.tokens = None
         self.loginLost = hadLogin
+        self.gap = self.gapStart = None
         self.setStatus("needsLogin" if hadLogin and newId else "off")
         self.wake.set()
 
@@ -139,6 +152,7 @@ class TwitchSource:
         dropped, self.tokens = self.tokens, None
         self.store.clear()
         self.loginLost = False
+        self.gap = self.gapStart = None
         self.setStatus("off")
         self.wake.set()  # the run loop ends its session at once
         if dropped is not None:
@@ -159,7 +173,7 @@ class TwitchSource:
                 raise
             except Exception:
                 self.setStatus("error")
-                await self.pause(self.endpoints.timings.backoffBaseS)
+                await self.backoff()
 
     async def cycle(self) -> None:
         clientId = self.getSettings().twitch.clientId
@@ -172,10 +186,22 @@ class TwitchSource:
             return
         if self.status != "error":
             self.setStatus("connecting")
-        end = await self.runSession(self.tokens)
-        if end is not None and self.tokens is not None:
-            self.setStatus("error")
-        await self.pause(self.endpoints.timings.backoffBaseS)
+        self.afterSession(await self.runSession(self.tokens))
+        await self.backoff()
+
+    def afterSession(self, end) -> None:
+        """A session that ended after being live is a drop (connecting, gap starts); one that never got live is an error."""
+        wasLive, self.live = self.live, False
+        if end is None or self.tokens is None:
+            return
+        if wasLive and self.gapStart is None:
+            self.gapStart = end.lastMessageAt
+        self.setStatus("connecting" if wasLive else "error")
+
+    async def backoff(self) -> None:
+        delay = backoffDelay(self.attempt, self.endpoints.timings)
+        self.attempt += 1
+        await self.pause(delay)
 
     async def pause(self, seconds: float) -> None:
         try:
@@ -209,8 +235,13 @@ class TwitchSource:
         return sessionTask.result() if sessionTask.done() and not sessionTask.cancelled() else None
 
     def markConnected(self) -> None:
-        if self.tokens is not None:  # a Disconnect that landed during the handshake must stay off
-            self.setStatus("connected")
+        if self.tokens is None:  # a Disconnect that landed during the handshake must stay off
+            return
+        self.live, self.attempt = True, 0
+        if self.gapStart is not None:
+            self.gap = {"start": isoOf(self.gapStart), "end": isoOf(self.clock())}
+            self.gapStart = None
+        self.setStatus("connected")
 
     def onNotification(self, subscriptionType: str, event: dict, messageId: str) -> None:
         mapped = self.mapper.interpret(subscriptionType, event, messageId, self.clock())
