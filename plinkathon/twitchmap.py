@@ -96,16 +96,30 @@ class SubMemory:
         self.prune(now)
         rank = tierNumber(tier)
         prior = self.priorFor(userId, now)
-        emit = self.decide(kind, rank, prior)
+        emit = self.decide(kind, rank, prior, switches)
         self.remember(kind, userId, rank, now, prior)
         return emit
 
-    def decide(self, kind: str, rank: int, prior: dict | None) -> bool:
+    def decide(self, kind: str, rank: int, prior: dict | None, switches: TwitchSettings) -> bool:
         if kind == "giftRecipient":
             return False  # the gift event already carried the count
         if prior is None:
             return True
-        return False  # a second half of the same sub, or a repeat: counted already
+        if kind == "message":
+            return False  # the second half of one real sub, or a repeat: counted already
+        return self.paidAgain(rank, prior, switches)
+
+    @staticmethod
+    def paidAgain(rank: int, prior: dict, switches: TwitchSettings) -> bool:
+        """A paid subscribe for a viewer seen inside the window: an extra ball only when the streamer opted in."""
+        if rank < prior["tier"]:
+            return False
+        isUpgrade = rank > prior["tier"] and switches.extraBallOnTierUpgrade
+        if prior["kind"] == "message":
+            return isUpgrade  # same tier is the other half of one resub
+        if prior["kind"] == "giftRecipient":
+            return isUpgrade or switches.extraBallOnPaidSwitch
+        return isUpgrade if rank > prior["tier"] else switches.extraBallOnPaidSwitch
 
     def remember(self, kind: str, userId: str, rank: int, now: int, prior: dict | None) -> None:
         if prior is not None:
