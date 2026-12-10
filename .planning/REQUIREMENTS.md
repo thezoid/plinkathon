@@ -143,7 +143,7 @@ Each v1 requirement maps to exactly one phase.
 
 **Coverage:**
 - v1 requirements: 40 total
-- Mapped to phases: 37
+- Mapped to phases: 40
 - Unmapped: 0
 
 *Requirements defined: 2026-12-08*
