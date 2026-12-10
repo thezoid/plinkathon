@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.0
-current_phase: 01
-current_phase_name: Foundations and Windows download
-status: verifying
-stopped_at: Completed 05-05-PLAN.md
-last_updated: "2026-12-09T16:30:47.448Z"
-last_activity: "2026-12-08: Phase 01 execution started"
-state_head: ece058ab0cea423bd79e16e5370b76310f7afa37
+current_phase: 6
+current_phase_name: Native Twitch intake
+status: executing
+stopped_at: Completed 06-01-PLAN.md
+last_updated: "2026-12-10T05:29:19.576Z"
+last_activity: 2026-12-10
+last_activity_desc: Phase 6 execution started
+state_head: 4ff70c5ab14a152e161aa805bd6466f5e997b609
 progress:
-  total_phases: 8
+  total_phases: 9
   completed_phases: 0
-  total_plans: 24
-  completed_plans: 24
-last_activity_desc: Phase 01 execution started
+  total_plans: 31
+  completed_plans: 25
 ---
 
 # Project State
@@ -23,14 +23,14 @@ last_activity_desc: Phase 01 execution started
 See: .planning/PROJECT.md (updated 2026-12-08)
 
 **Core value:** A streamer can make the board their own without touching code, and every sub reliably becomes a ball on stream and the right number of seconds in their timer.
-**Current focus:** Phase 01: Foundations and Windows download
+**Current focus:** Phase 6: Native Twitch intake
 
 ## Current Position
 
-Phase: 01 (Foundations and Windows download): EXECUTING
-Plan: 5 of 5
-Status: Phase complete, ready for verification
-Last activity: 2026-12-08: Phase 01 execution started
+Phase: 6 (Native Twitch intake): EXECUTING
+Plan: 2 of 7
+Status: Ready to execute
+Last activity: 2026-12-10: Phase 6 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -80,6 +80,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 05 P03 | 25min | 2 tasks | 5 files |
 | Phase 05 P04 | 35min | 2 tasks | 7 files |
 | Phase 05 P05 | 55min | 3 tasks | 7 files |
+| Phase 6 P01 | 12min | 3 tasks | 21 files |
 
 ## Accumulated Context
 
@@ -121,6 +122,9 @@ Recent decisions affecting current work:
 - [Phase 05]: Decision 20: timer presets are schema data with skipZero and resendSafe switches and a dashboard-only resend warning (provisional, five owner questions)
 
 - [Phase 07.1 inserted 2026-12-09]: Setup guide in `docs/guide/`, owner request; a GitHub Wiki was not used because it is not versioned with the code or reviewed through PRs (reverse: mirror `docs/guide/` to the wiki in Phase 8)
+- [Phase 6]: 06-01: tokens.json is version 1 from the first write; a corrupt token file is deleted, never backed up
+- [Phase 6]: 06-01: Client ID validated in a before-validator so a bad on-disk value is cleared without losing the rest of settings.json
+- [Phase 6]: 06-01: first Client ID paste with no tokens reads off; needsLogin only when a login existed (Tier 2)
 
 ### Pending Todos
 
@@ -164,6 +168,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T16:30:45.961Z
-Stopped at: Completed 05-05-PLAN.md
+Last session: 2026-12-10T05:29:18.287Z
+Stopped at: Completed 06-01-PLAN.md
 Resume file: None
