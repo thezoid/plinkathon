@@ -20,8 +20,9 @@ from .config import Settings
 from .events import InboundEvent
 from .eventsub import EventSubSession, backoffDelay, createSubscription, subscriptionTypes
 from .tokens import TokenSet, TokenStore
-from .twitchauth import TwitchEndpoints, finishLogin, makeClient, revokeToken, startDevice
+from .twitchauth import TwitchEndpoints, finishLogin, makeClient, revokeToken, startDevice, validateToken
 from .twitchmap import TwitchMapper
+from .twitchtokens import TokenUpkeep
 
 statusWords = ("off", "connecting", "connected", "needsLogin", "error")
 deadLogin = ("revoked", "forbidden")  # session ends that mean the saved login is no longer good
@@ -43,7 +44,7 @@ class TwitchLoginError(Exception):
         self.code = code
 
 
-class TwitchSource:
+class TwitchSource(TokenUpkeep):
     def __init__(
         self,
         root: Path,
@@ -66,6 +67,7 @@ class TwitchSource:
         self.wake = asyncio.Event()
         self.httpClient: httpx.AsyncClient | None = None
         self.loginTask: asyncio.Task | None = None  # the device login that is waiting for the user
+        self.refreshLock = asyncio.Lock()  # one refresh at a time: refresh tokens are single use
         self.attempt = 0  # failed attempts in a row; the backoff grows with it and a live session resets it
         self.live = False  # the current session got as far as its three subscriptions
         self.gapStart: int | None = None  # last frame time of a lost socket, until the next session is live
@@ -187,8 +189,20 @@ class TwitchSource:
             return
         if self.status != "error":
             self.setStatus("connecting")
-        self.afterSession(await self.runSession(self.tokens))
+        if await self.checkedTokens() is not None:
+            self.afterSession(await self.runSession())
         await self.backoff()
+
+    async def validateLoop(self) -> None:
+        """Twitch wants the token validated every hour. A 401 refreshes and the live socket stays up."""
+        while True:
+            await asyncio.sleep(self.endpoints.timings.validateIntervalS)
+            tokens = self.tokens
+            if tokens is None:
+                return
+            state, _ = await validateToken(self.http(), self.endpoints, tokens.accessToken)
+            if state == "invalid":
+                await self.freshTokens(tokens.accessToken)
 
     def afterSession(self, end) -> None:
         """A session that ended after being live is a drop (connecting, gap starts); one that never got live is an error."""
@@ -199,7 +213,7 @@ class TwitchSource:
             self.gapStart = end.lastMessageAt
         if end.reason in deadLogin:
             self.endLogin()
-        else:
+        elif end.reason != "refreshFailed":  # a failed refresh already chose its status
             self.setStatus("connecting" if wasLive and end.reason == "lost" else "error")
 
     def endLogin(self) -> None:
@@ -221,30 +235,40 @@ class TwitchSource:
         except asyncio.TimeoutError:
             pass
 
-    async def runSession(self, tokens: TokenSet):
-        """One EventSub session raced against wake, so a Client ID change ends the socket at once."""
+    async def runSession(self):
+        """One EventSub session raced against wake, so a Client ID change ends the socket at once.
 
-        async def subscribe(sessionId: str) -> str:
-            for kind in subscriptionTypes:
-                code = await createSubscription(
-                    self.http(), self.endpoints, tokens.clientId, tokens.accessToken, kind, tokens.userId, sessionId
-                )
-                if code != "ok":
-                    return code
-            return "ok"
-
-        session = EventSubSession(
-            self.endpoints, subscribe, self.markConnected, self.onNotification, self.clock
-        )
-        sessionTask = asyncio.create_task(session.run())
-        wakeTask = asyncio.create_task(self.wake.wait())
+        The hourly validate runs beside it and ends with it.
+        """
+        session = EventSubSession(self.endpoints, self.subscribeAll, self.markConnected, self.onNotification, self.clock)
+        tasks = [asyncio.create_task(session.run()), asyncio.create_task(self.wake.wait()), asyncio.create_task(self.validateLoop())]
         try:
-            await asyncio.wait({sessionTask, wakeTask}, return_when=asyncio.FIRST_COMPLETED)
+            await asyncio.wait(tasks[:2], return_when=asyncio.FIRST_COMPLETED)
         finally:
-            sessionTask.cancel()
-            wakeTask.cancel()
-            await asyncio.gather(sessionTask, wakeTask, return_exceptions=True)
-        return sessionTask.result() if sessionTask.done() and not sessionTask.cancelled() else None
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+        return tasks[0].result() if tasks[0].done() and not tasks[0].cancelled() else None
+
+    async def subscribeAll(self, sessionId: str) -> str:
+        """The three subscriptions. A 401 refreshes once and retries that one; a second 401 means the login is dead."""
+        for kind in subscriptionTypes:
+            tokens = self.tokens
+            if tokens is None:
+                return "refreshFailed"
+            code = await self.createOne(tokens, kind, sessionId)
+            if code == "unauthorized":
+                tokens = await self.freshTokens(tokens.accessToken)
+                if tokens is None:
+                    return "refreshFailed"
+                code = await self.createOne(tokens, kind, sessionId)
+                code = "forbidden" if code == "unauthorized" else code
+            if code != "ok":
+                return code
+        return "ok"
+
+    async def createOne(self, tokens: TokenSet, kind: str, sessionId: str) -> str:
+        return await createSubscription(self.http(), self.endpoints, tokens.clientId, tokens.accessToken, kind, tokens.userId, sessionId)
 
     def markConnected(self) -> None:
         if self.tokens is None:  # a Disconnect that landed during the handshake must stay off

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable
 
 import httpx
@@ -149,6 +149,33 @@ async def validateToken(http: httpx.AsyncClient, endpoints: TwitchEndpoints, acc
     if response.status_code != 200:
         return "unreachable", None
     return "ok", answerOf(response)
+
+
+def readRefresh(old: TokenSet, body: dict, now: int) -> TokenSet | None:
+    """The tokens in a good refresh answer, keeping who they belong to. None when the answer lacks either token."""
+    access, refresh = body.get("access_token"), body.get("refresh_token")
+    if not (isinstance(access, str) and access and isinstance(refresh, str) and refresh):
+        return None
+    granted, lifetime = body.get("scope"), body.get("expires_in")
+    seconds = lifetime if isinstance(lifetime, int) and not isinstance(lifetime, bool) else 0
+    scopeList = [str(item) for item in granted] if isinstance(granted, list) else old.scopes
+    return replace(old, accessToken=access, refreshToken=refresh, scopes=scopeList, obtainedAt=now, expiresAt=now + seconds * 1000)
+
+
+async def refreshTokens(http: httpx.AsyncClient, endpoints: TwitchEndpoints, tokens: TokenSet, now: int | None = None) -> tuple[str, TokenSet | None]:
+    """Trades the refresh token for a new pair. No secret: this is a Public client.
+
+    ("ok", new tokens), ("rejected", None) on a 400 or 401 (the login is dead) or ("unreachable", None)
+    for anything else, so a network blip never throws a login away.
+    """
+    form = {"client_id": tokens.clientId, "grant_type": "refresh_token", "refresh_token": tokens.refreshToken}
+    response = await postForm(http, endpoints.tokenUrl, form)
+    if response is None or response.status_code not in (200, 400, 401):
+        return "unreachable", None
+    if response.status_code != 200:
+        return "rejected", None
+    fresh = readRefresh(tokens, answerOf(response), epochMs() if now is None else now)
+    return ("ok", fresh) if fresh is not None else ("unreachable", None)
 
 
 async def revokeToken(http: httpx.AsyncClient, endpoints: TwitchEndpoints, clientId: str, accessToken: str) -> None:

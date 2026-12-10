@@ -63,7 +63,8 @@ def testTwitchSubBecomesABall(tmp_path):
             assert await waitFor(lambda: engine.twitch.status == "connected")
             assert [s["type"] for s in api.subscriptions] == ["channel.subscribe", "channel.subscription.gift", "channel.subscription.message"]
             assert {s["sessionId"] for s in api.subscriptions} == {fake.sessionIds[0]}
-            for request in api.requests:
+            assert len(api.requestsTo("validate")) == 1  # Twitch's own check came before the connect
+            for request in api.requestsTo("subscriptions"):
                 assert request.headers["Authorization"] == "Bearer fake-access-token"
                 assert request.headers["Client-Id"] == "fixtureclientid"
             await fake.notify("channel.subscribe", subscribeEvent)
