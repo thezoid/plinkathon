@@ -116,6 +116,9 @@ def connectButton(page):
 offAnswer = {"status": "off", "configured": True}
 connectingAnswer = {"status": "connecting", "configured": True}
 connectedAnswer = {"status": "connected", "configured": True}
+needsLoginAnswer = {"status": "needsLogin", "configured": True}
+errorAnswer = {"status": "error", "configured": True}
+notSetUpAnswer = {"status": "off", "configured": False}
 longUri = "https://www.twitch.tv/activate?" + "a" * 269
 userCode = "ABCD1234" * 5
 toasts = {

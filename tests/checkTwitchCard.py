@@ -25,6 +25,8 @@ from pathlib import Path
 
 from checkHarness import finish, freePort, launchBrowser, portIsClosed, report, startServer, stopServer
 from checkTwitchFlow import checkLoginFlow
+from checkTwitchShots import checkDirtyDot, checkShots
+from checkTwitchStates import checkDisconnect, checkGap, checkPill, checkPopulated, checkRowAndPrimary
 from checkTwitchStub import TwitchStub, clientId, connectButton, newPage, openTwitch, placeholder, showsStatus, statusWords
 
 
@@ -59,6 +61,13 @@ def runChecks(port, shotsDir):
         page.on("pageerror", lambda err: pageErrors.append(str(err)))
         checkFirstStates(page, port)
         checkLoginFlow(page, port, stub)
+        checkPopulated(page, port, stub)
+        checkPill(page, port, stub)
+        checkDisconnect(page, port, stub)
+        checkGap(page, port, stub)
+        checkRowAndPrimary(page, port, stub)
+        checkDirtyDot(page, port, stub)
+        checkShots(page, port, stub, shotsDir)
         browser.close()
     report("no page errors", not pageErrors, "; ".join(pageErrors))
 
