@@ -153,6 +153,7 @@ class FakeTwitchApi:
     async def tokenAnswer(self, request: httpx.Request) -> httpx.Response:
         form = formOf(request)
         if form.get("grant_type") == "refresh_token":
+            await asyncio.sleep(0.005)  # a real answer takes time, so a second caller can arrive while this one waits
             return self.refreshAnswer(form)
         self.inFlight += 1
         self.maxInFlight = max(self.maxInFlight, self.inFlight)
