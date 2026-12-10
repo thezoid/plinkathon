@@ -4,15 +4,15 @@ milestone: v1.0
 current_phase: 6
 current_phase_name: Native Twitch intake
 status: executing
-stopped_at: Completed 06-04-PLAN.md
-last_updated: "2026-12-10T06:18:57.546Z"
+stopped_at: Completed 06-05-PLAN.md
+last_updated: "2026-12-10T06:41:23.298Z"
 last_activity: "2026-12-10: Phase 6 execution started"
-state_head: 143634dfefeb77477a030dca44fdb61f9281964f
+state_head: b871b494525c89438d21795eaf4f373c1a3ee708
 progress:
   total_phases: 9
   completed_phases: 0
   total_plans: 31
-  completed_plans: 28
+  completed_plans: 29
 last_activity_desc: Phase 6 execution started
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 6 (Native Twitch intake): EXECUTING
-Plan: 5 of 7
+Plan: 6 of 7
 Status: Ready to execute
 Last activity: 2026-12-10: Phase 6 execution started
 
@@ -84,6 +84,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 6 P02 | 14min | 3 tasks | 5 files |
 | Phase 6 P03 | 25min | 3 tasks | 8 files |
 | Phase 6 P04 | 40min | 3 tasks | 10 files |
+| Phase 6 P05 | 55min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -136,6 +137,8 @@ Recent decisions affecting current work:
 - [Phase 6]: 06-04: A session that ends after being live is a drop (connecting, gap starts); one that never got live is an error and stays error across retries
 - [Phase 6]: 06-04: A dead login (revocation, subscribe 403, refused refresh, second subscribe 401 after a good refresh) is handled in TwitchSource.endLogin: tokens.json deleted, needsLogin, no retry
 - [Phase 6]: 06-04: Refresh runs shielded behind refreshLock and is saved before use; a rotation that lands after Disconnect is dropped
+- [Phase 6]: 06-05: the Twitch card takes its state only from the status answer, drops answers that left before the last user action, and shows only fixed copy (no Twitch text)
+- [Phase 6]: 06-05: Cancel login keeps the code box until the server confirms the cancel; a failed cancel leaves it on screen
 
 ### Pending Todos
 
@@ -179,6 +182,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T06:18:56.037Z
-Stopped at: Completed 06-04-PLAN.md
+Last session: 2026-12-10T06:41:21.636Z
+Stopped at: Completed 06-05-PLAN.md
 Resume file: None
