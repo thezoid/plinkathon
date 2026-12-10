@@ -7,3 +7,6 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+
+# Local tools and scratch (portable apps, downloads); never committed
+local/
