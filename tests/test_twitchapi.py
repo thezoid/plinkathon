@@ -6,76 +6,10 @@ TestClient runs the app's loop in its own thread, so the fake EventSub runs in a
 """
 
 import time
-from contextlib import ExitStack
 
 import httpx
 import pytest
-from conftest import Receiver
-from fakeeventsub import runInThread
-from faketwitch import FakeTwitchApi, approved, formOf, pending
-from fastapi.testclient import TestClient
-
-from plinkathon.app import app
-from plinkathon.engine import Engine
-
-connectPath = "/api/sources/twitch/connect"
-statusPath = "/api/sources/twitch/status"
-
-
-def waitUntil(condition, seconds: float = 2.0) -> bool:
-    end = time.monotonic() + seconds
-    while time.monotonic() < end:
-        if condition():
-            return True
-        time.sleep(0.01)
-    return bool(condition())
-
-
-@pytest.fixture
-def twitchClientFactory(tmp_path):
-    """Builds a TestClient that behaves like another machine (every call needs authHeaders), with fake Twitch behind it.
-
-    Call it with `keepaliveS` for a fake that sends keepalives and with TwitchTimings overrides.
-    The first call wins; the fixture stops the fake EventSub afterwards.
-    """
-    stack = ExitStack()
-
-    def build(keepaliveS=None, **timings):
-        eventSub, api, receiver = runInThread(keepaliveS), FakeTwitchApi(), Receiver()
-        stack.callback(eventSub.stop)
-        timings = {"pollIntervalS": 0.01, "backoffBaseS": 0.01, **timings}
-
-        def factory():
-            engine = Engine(tmp_path, transport=httpx.MockTransport(receiver.handler), twitchEndpoints=api.endpoints(eventSub.url, **timings))
-            engine.store.settings.animation.autoHide = False
-            engine.presence = "shown"
-            return engine
-
-        app.state.engineFactory = factory
-        testClient = stack.enter_context(TestClient(app))
-        testClient.engine = app.state.engine
-        testClient.api = api
-        testClient.eventSub = eventSub
-        testClient.dataDir = tmp_path
-        testClient.authHeaders = {"Authorization": f"Bearer {app.state.engine.settings.access.apiToken}"}
-        return testClient
-
-    with stack:
-        yield build
-
-
-@pytest.fixture
-def twitchClient(twitchClientFactory):
-    return twitchClientFactory()
-
-
-def saveClientId(client, clientId: str = "fixtureclientid") -> None:
-    resp = client.put("/api/settings", headers=client.authHeaders, json={"twitch": {"clientId": clientId}})
-    assert resp.status_code == 200
-
-
-def statusOf(client) -> dict:
-    return client.get(statusPath, headers=client.authHeaders).json()
+from faketwitch import approved, connectPath, connected, disconnectPath, formOf, pending, saveClientId, statusOf, statusPath, waitUntil
 
 
 def testConnectShowsCodeAndGoesLive(twitchClient):
@@ -97,15 +31,7 @@ def testConnectShowsCodeAndGoesLive(twitchClient):
             assert not any("secret" in key for key in form)
 
 
-disconnectPath = "/api/sources/twitch/disconnect"
 threeRoutes = [("POST", connectPath), ("POST", disconnectPath), ("GET", statusPath)]
-
-
-def connected(client) -> None:
-    """Saves the Client ID, connects and waits until the fake user's approval has gone live."""
-    saveClientId(client)
-    assert client.post(connectPath, headers=client.authHeaders).status_code == 200
-    assert waitUntil(lambda: statusOf(client)["status"] == "connected")
 
 
 def testConnectWithoutAClientIdIs409NotConfigured(twitchClient):

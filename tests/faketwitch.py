@@ -6,6 +6,7 @@ Not collected by pytest (no test_ prefix). Nothing here reaches the network.
 
 import asyncio
 import json
+import time
 from pathlib import Path
 from urllib.parse import parse_qs
 
@@ -86,6 +87,8 @@ class FakeTwitchApi:
         self.savedBeforeUse: list[bool] = []
         self.clientId = "fixtureclientid"  # the Client ID validate says a token belongs to
         self.userId = "1337"
+        self.issuedSecrets: list[str] = []  # every device code, access token and refresh token handed out, in order
+        self.issuedUserCodes: list[str] = []  # the codes meant for the streamer's eyes (the connect answer shows them)
         self.validateScopes = ["channel:read:subscriptions"]
         self.routes = {
             f"{idHost}/oauth2/device": "device",
@@ -116,17 +119,24 @@ class FakeTwitchApi:
             return httpx.Response(200)
         return httpx.Response(404, json={"status": 404, "message": "not found"})
 
+    def remember(self, body: dict) -> None:
+        """Keeps every secret value an answer carries, so a test can look for the exact values."""
+        for key in ("device_code", "access_token", "refresh_token"):
+            if body.get(key) and body[key] not in self.issuedSecrets:
+                self.issuedSecrets.append(body[key])
+        if body.get("user_code") and body["user_code"] not in self.issuedUserCodes:
+            self.issuedUserCodes.append(body["user_code"])
+
     def deviceAnswer(self) -> httpx.Response:
-        return httpx.Response(
-            200,
-            json={
-                "device_code": "fake-device-sentinel",
-                "user_code": "FAKECODE",
-                "verification_uri": "https://www.twitch.test/activate?public=true&device-code=FAKECODE",
-                "expires_in": 1800,
-                "interval": 5,
-            },
-        )
+        body = {
+            "device_code": "fake-device-sentinel",
+            "user_code": "FAKECODE",
+            "verification_uri": "https://www.twitch.test/activate?public=true&device-code=FAKECODE",
+            "expires_in": 1800,
+            "interval": 5,
+        }
+        self.remember(body)
+        return httpx.Response(200, json=body)
 
     def checkSaved(self) -> None:
         """Records whether the token file already holds the newest refresh token when a request arrives."""
@@ -142,12 +152,14 @@ class FakeTwitchApi:
         scripted = self.refreshAnswers[min(self.refreshCount, len(self.refreshAnswers) - 1)] if self.refreshAnswers else None
         self.refreshCount += 1
         if scripted is not None:
+            self.remember(scripted["json"])
             return httpx.Response(scripted["status"], json=scripted["json"])
         if form.get("refresh_token") != self.currentRefresh:
             return httpx.Response(invalidRefresh["status"], json=invalidRefresh["json"])
         self.issued += 1
         self.currentRefresh = f"fake-refresh-{self.issued}"
         body = {"access_token": f"fake-access-{self.issued}", "refresh_token": self.currentRefresh, "expires_in": 14400, "scope": ["channel:read:subscriptions"], "token_type": "bearer"}
+        self.remember(body)
         return httpx.Response(200, json=body)
 
     async def tokenAnswer(self, request: httpx.Request) -> httpx.Response:
@@ -171,6 +183,7 @@ class FakeTwitchApi:
         answer = answer or approved
         if "raises" in answer:
             raise answer["raises"]("down")
+        self.remember(answer["json"])
         return httpx.Response(answer["status"], json=answer["json"])
 
     def validateAnswer(self) -> httpx.Response:
@@ -219,6 +232,37 @@ def sampleTokens(clientId: str = "fixtureclientid", userId: str = "1337") -> Tok
         obtainedAt=1_000_000,
         expiresAt=1_000_000 + 14_400_000,
     )
+
+
+connectPath = "/api/sources/twitch/connect"
+disconnectPath = "/api/sources/twitch/disconnect"
+statusPath = "/api/sources/twitch/status"
+
+
+def waitUntil(condition, seconds: float = 2.0) -> bool:
+    """The blocking twin of waitFor, for tests that drive the app through a TestClient."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if condition():
+            return True
+        time.sleep(0.01)
+    return bool(condition())
+
+
+def saveClientId(client, clientId: str = "fixtureclientid") -> None:
+    resp = client.put("/api/settings", headers=client.authHeaders, json={"twitch": {"clientId": clientId}})
+    assert resp.status_code == 200
+
+
+def statusOf(client) -> dict:
+    return client.get(statusPath, headers=client.authHeaders).json()
+
+
+def connected(client) -> None:
+    """Saves the Client ID, connects and waits until the fake user's approval has gone live."""
+    saveClientId(client)
+    assert client.post(connectPath, headers=client.authHeaders).status_code == 200
+    assert waitUntil(lambda: statusOf(client)["status"] == "connected")
 
 
 async def waitFor(condition, seconds: float = 2.0) -> bool:

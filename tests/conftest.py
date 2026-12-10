@@ -5,10 +5,13 @@ import socket
 import subprocess
 import sys
 import time
+from contextlib import ExitStack
 from pathlib import Path
 
 import httpx
 import pytest
+from fakeeventsub import runInThread
+from faketwitch import FakeTwitchApi
 from fastapi.testclient import TestClient
 
 from plinkathon.app import app
@@ -80,6 +83,44 @@ def localClient(tmp_path, receiver):
     # Never request this and `client` in the same test: each one runs the app's lifespan
     # and replaces app.state.engine.
     yield from startClient(tmp_path, receiver, client=("127.0.0.1", 50000), base_url="http://127.0.0.1:8777")
+
+
+@pytest.fixture
+def twitchClientFactory(tmp_path):
+    """Builds a TestClient that behaves like another machine (every call needs authHeaders), with fake Twitch behind it.
+
+    Call it with `keepaliveS` for a fake that sends keepalives and with TwitchTimings overrides.
+    The first call wins; the fixture stops the fake EventSub afterwards.
+    """
+    stack = ExitStack()
+
+    def build(keepaliveS=None, **timings):
+        eventSub, api, receiver = runInThread(keepaliveS), FakeTwitchApi(), Receiver()
+        stack.callback(eventSub.stop)
+        timings = {"pollIntervalS": 0.01, "backoffBaseS": 0.01, **timings}
+
+        def factory():
+            engine = Engine(tmp_path, transport=httpx.MockTransport(receiver.handler), twitchEndpoints=api.endpoints(eventSub.url, **timings))
+            engine.store.settings.animation.autoHide = False
+            engine.presence = "shown"
+            return engine
+
+        app.state.engineFactory = factory
+        testClient = stack.enter_context(TestClient(app))
+        testClient.engine = app.state.engine
+        testClient.api = api
+        testClient.eventSub = eventSub
+        testClient.dataDir = tmp_path
+        testClient.authHeaders = {"Authorization": f"Bearer {app.state.engine.settings.access.apiToken}"}
+        return testClient
+
+    with stack:
+        yield build
+
+
+@pytest.fixture
+def twitchClient(twitchClientFactory):
+    return twitchClientFactory()
 
 
 def waitForHealth(process, port, logPath, seconds=20.0):

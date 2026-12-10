@@ -1,8 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The schema hint decides what a secret is: defaults and exports follow it, with no second list."""
 
+import json
+import threading
+
 import pytest
+from faketwitch import connectPath, saveClientId, statusOf, statusPath, waitUntil
 from pydantic import BaseModel, Field
+from test_eventsub import subscribeEvent
 
 import plinkathon.app as appModule
 from plinkathon.config import Settings, widget
@@ -140,3 +145,99 @@ def testExportedFileImportsAndSavesWithoutTouchingSecrets(client, receiver):
     record = client.post("/api/outputs/test", headers=client.authHeaders, json=after["outputs"]["targets"][0]).json()
     assert record["ok"] is True
     assert receiver.requests[-1].headers.get("authorization") == ""
+
+
+# Twitch: an exact-value sweep. The fake hands out known tokens and codes (api.issuedSecrets) and
+# no channel the app has may carry one. The token file is the only place a token may live.
+
+twitchStatusWords = ("off", "connecting", "connected", "needsLogin", "error")
+twitchReadPaths = ("/api/settings", "/api/settings/defaults", "/api/public", "/api/results", "/api/stats", "/api/health", statusPath)
+
+
+def twitchSecretValues(api) -> list[str]:
+    """Every device code, token and user code the fake issued. The user code is allowed in the connect answer only."""
+    return [*api.issuedSecrets, *api.issuedUserCodes]
+
+
+def assertNoTwitchSecrets(text, secrets, channel="output"):
+    for value in secrets:
+        assert value not in text, f"a Twitch secret leaked into {channel}"
+
+
+class WsTap:
+    """Opens /ws as a dashboard and keeps every frame it receives, read on a thread because a read blocks."""
+
+    def __init__(self, client):
+        self.session = client.websocket_connect("/ws?role=dashboard")
+        self.frames: list[str] = []
+
+    def __enter__(self):
+        self.socket = self.session.__enter__()
+        self.reader = threading.Thread(target=self.readFrames, daemon=True)
+        self.reader.start()
+        return self
+
+    def readFrames(self):
+        try:
+            while True:
+                self.frames.append(self.socket.receive_text())
+        except Exception:  # the socket closed: the tap is done
+            return
+
+    def __exit__(self, *exc):
+        self.session.__exit__(*exc)
+        self.reader.join(5)
+
+    def types(self) -> list[str]:
+        return [json.loads(frame)["type"] for frame in list(self.frames)]
+
+    def twitchWords(self) -> list[str]:
+        """The `twitch` word of every hello and status frame."""
+        frames = [json.loads(frame) for frame in list(self.frames)]
+        return [frame["status"]["twitch"] for frame in frames if frame["type"] in ("hello", "status")]
+
+
+class TwitchSweep:
+    """Gathers every channel the app talks through and checks it for the fake's secrets."""
+
+    def __init__(self, client, tap, capfd):
+        self.client, self.tap, self.capfd = client, tap, capfd
+        self.consoleText = ""
+
+    def dataFiles(self) -> str:
+        """Every file in the data folder except the token file, which is meant to hold them."""
+        files = [p for p in self.client.dataDir.iterdir() if p.is_file() and p.name != "tokens.json"]
+        return "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in files)
+
+    def channels(self) -> dict[str, str]:
+        client, headers = self.client, self.client.authHeaders
+        found = {path: client.get(path, headers=headers).text for path in twitchReadPaths}
+        found["export"] = client.post("/api/settings/export", headers=headers, json=client.engine.settings.model_dump()).text
+        found["ws"] = "\n".join(self.tap.frames)
+        captured = self.capfd.readouterr()
+        self.consoleText += captured.out + captured.err
+        found["console"] = self.consoleText
+        found["dataFiles"] = self.dataFiles()
+        return found
+
+    def assertClean(self) -> dict[str, str]:
+        found, secrets = self.channels(), twitchSecretValues(self.client.api)
+        assert self.client.api.issuedSecrets, "the fake issued nothing, so the sweep proved nothing"
+        for channel, text in found.items():
+            assertNoTwitchSecrets(text, secrets, channel)
+        assert set(self.tap.twitchWords()) <= set(twitchStatusWords)
+        return found
+
+
+def testTwitchSecretsReachNoChannel(twitchClient, capfd):
+    with WsTap(twitchClient) as tap:
+        saveClientId(twitchClient)
+        answer = twitchClient.post(connectPath, headers=twitchClient.authHeaders)
+        assert set(answer.json()) == {"userCode", "verificationUri", "expiresIn"}
+        assert "fake-device-sentinel" not in answer.text
+        assert waitUntil(lambda: statusOf(twitchClient)["status"] == "connected")
+        twitchClient.eventSub.notify("channel.subscribe", subscribeEvent)
+        assert waitUntil(lambda: "drop" in tap.types())
+        TwitchSweep(twitchClient, tap, capfd).assertClean()
+        assert "connected" in tap.twitchWords()
+    assert set(twitchClient.api.issuedSecrets) == {"fake-device-sentinel", "fake-access-sentinel", "fake-refresh-sentinel"}
