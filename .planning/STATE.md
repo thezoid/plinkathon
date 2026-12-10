@@ -123,7 +123,7 @@ Recent decisions affecting current work:
 ### Pending Todos
 
 Owner actions. None of these block the autonomous run; each phase notes when it needs one.
-- Add an OBS 30 portable copy for the Chromium 103 check in Phase 2. OBS 33.0.3 (installed and portable), Streamer.bot 1.0.7 and PowerShell 7 are ready on the test PC
+- Done 2026-12-09: OBS 30.2.3 portable at `local/obs30` (gitignored, portable_mode.txt set, SHA-256 matches the release notes). Launch with `local\obs30\bin\64bit\obs64.exe`. OBS 33.0.3 (installed and portable), Streamer.bot 1.0.7 and PowerShell 7 are ready on the test PC
 - Register a Public Twitch application (redirect placeholder `http://localhost:3000`) and give the client id. Only the Phase 6 live check needs it, and registration has lead time, so do it early
 - Provide `plinkathon-github-files.zip` for the repo root in Phase 8. It is not to be recreated from memory
 - Give an explicit yes to each merge to main and to the first release. The public repo exists since 2026-12-08, with a ruleset on main; add required CI checks to it once the `.github` bundle is in
