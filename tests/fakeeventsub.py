@@ -19,11 +19,27 @@ def now() -> str:
 
 
 class FakeEventSub:
-    """`keepaliveS` makes it send a session_keepalive on every connection at that interval (None: never)."""
+    """`keepaliveS` makes it send a session_keepalive on every connection at that interval (None: never).
 
-    def __init__(self, keepaliveSeconds: int = 10, keepaliveS: float | None = None):
+    A connection to a path starting with /reconnect is a hand-off target: it gets a welcome after
+    `reconnectWelcomeDelayS`, or none at all when `welcomeOnReconnect` is False.
+    """
+
+    def __init__(
+        self,
+        keepaliveSeconds: int = 10,
+        keepaliveS: float | None = None,
+        welcomeOnReconnect: bool = True,
+        reconnectWelcomeDelayS: float = 0.0,
+        refuse: bool = False,
+    ):
         self.keepaliveSeconds = keepaliveSeconds
         self.keepaliveS = keepaliveS
+        self.welcomeOnReconnect = welcomeOnReconnect
+        self.reconnectWelcomeDelayS = reconnectWelcomeDelayS
+        self.refuse = refuse  # close every connection at once, like a Twitch that cannot be used (a refused port is slow on Windows)
+        self.keepalivesSent = 0
+        self.paths: list[str] = []  # the path each connection asked for, in order
         self.sessionIds: list[str] = []
         self.sockets: list = []  # every connection so far, newest last
         self.connections = 0  # how many connections were ever opened
@@ -42,9 +58,16 @@ class FakeEventSub:
         self.sessionIds.append(sessionId)
         self.sockets.append(ws)
         self.connections += 1
+        self.paths.append(ws.request.path)
+        isReconnect = ws.request.path.startswith("/reconnect")
         keepalives = asyncio.create_task(self.keepAlive(ws)) if self.keepaliveS else None
         try:
-            await ws.send(json.dumps(self.welcome(sessionId)))
+            if self.refuse:
+                await ws.close(1013, "try again later")
+                return
+            if not isReconnect or self.welcomeOnReconnect:
+                await asyncio.sleep(self.reconnectWelcomeDelayS if isReconnect else 0)
+                await ws.send(json.dumps(self.welcome(sessionId)))
             async for raw in ws:
                 self.received.append(raw)
                 await ws.close(4001, "Client sent inbound traffic")
@@ -61,9 +84,27 @@ class FakeEventSub:
             while True:
                 await asyncio.sleep(self.keepaliveS)
                 if ws not in self.silenced:
-                    await ws.send(json.dumps({"metadata": {"message_id": uuid.uuid4().hex, "message_type": "session_keepalive", "message_timestamp": now()}, "payload": {}}))
+                    self.keepalivesSent += 1
+                    await ws.send(json.dumps(self.frame("session_keepalive", {})))
         except websockets.ConnectionClosed:
             return
+
+    def frame(self, messageType: str, payload: dict) -> dict:
+        metadata = {"message_id": uuid.uuid4().hex, "message_type": messageType, "message_timestamp": now()}
+        return {"metadata": metadata, "payload": payload}
+
+    async def sendReconnect(self, url: str | None = None) -> None:
+        """Tells the newest connection to move. The default target is this server with a /reconnect path."""
+        url = url or f"{self.url}/reconnect?n={self.connections}"
+        session = {"id": self.sessionIds[-1], "status": "reconnecting", "keepalive_timeout_seconds": None, "reconnect_url": url, "connected_at": now()}
+        await self.sockets[-1].send(json.dumps(self.frame("session_reconnect", {"session": session})))
+
+    async def closeWith(self, code: int) -> None:
+        await self.sockets[-1].close(code, "fake close")
+
+    async def sendRevocation(self, status: str) -> None:
+        subscription = {"id": uuid.uuid4().hex, "status": status, "type": "channel.subscribe", "version": "1", "cost": 0}
+        await self.sockets[-1].send(json.dumps(self.frame("revocation", {"subscription": subscription})))
 
     def silence(self) -> None:
         """The newest connection stays open but stops its keepalives: the silent drop Twitch warns about."""
@@ -74,10 +115,10 @@ class FakeEventSub:
         session = {"id": sessionId, "status": "connected", "connected_at": now(), "keepalive_timeout_seconds": self.keepaliveSeconds, "reconnect_url": None}
         return {"metadata": metadata, "payload": {"session": session}}
 
-    async def notify(self, subscriptionType: str, event: dict, messageId: str | None = None) -> str:
-        """Sends a notification to the newest connection and returns its message id."""
+    async def notify(self, subscriptionType: str, event: dict, messageId: str | None = None, socket: int = -1) -> str:
+        """Sends a notification to the newest connection (or the one at index `socket`) and returns its message id."""
         messageId = messageId or uuid.uuid4().hex
-        await self.sockets[-1].send(json.dumps(self.envelope(subscriptionType, event, messageId)))
+        await self.sockets[socket].send(json.dumps(self.envelope(subscriptionType, event, messageId)))
         return messageId
 
     def envelope(self, subscriptionType: str, event: dict, messageId: str) -> dict:
