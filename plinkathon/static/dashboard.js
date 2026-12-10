@@ -5,7 +5,7 @@
 
 const $ = (id) => document.getElementById(id);
 
-const sectionOrder = ["board", "events", "overlay", "animation", "text", "outputs", "obs", "access"];
+const sectionOrder = ["board", "events", "twitch", "overlay", "animation", "text", "outputs", "obs", "access"];
 const fieldExtras = {
   "obs.lastDropTextSource": { list: "obsInputs" },
   "obs.dropMediaSource": { list: "obsInputs" },
@@ -178,6 +178,8 @@ function setStatus(status) {
   obsPill.classList.toggle("bad", obs.startsWith("error"));
   obsPill.querySelector(".pillText").textContent = obs === "connected" ? `OBS connected${status.obsVersion ? ` (${status.obsVersion})` : ""}` : obs === "disabled" ? "OBS off" : obs === "connecting" ? "Connecting to OBS" : "OBS not reachable";
   obsPill.title = obs;
+  twitchSetPill(status.twitch);
+  twitchStatusChanged(status.twitch);
 
   const overlayPill = $("overlayPill");
   overlayPill.classList.toggle("good", status.overlays > 0);
@@ -366,6 +368,7 @@ function markDirty() {
   updateEv();
   updateTimeline();
   refreshKeyframeLines();
+  updateTwitchCard();
 }
 
 // settings: rendering
@@ -534,7 +537,7 @@ function renderField(prop, binding, { id, path }) {
   }
 
   const list = widget === "themeFile" ? "themeFiles" : extras.list;
-  const input = el("input", { id, value: value ?? "", autocomplete: "off", spellcheck: "false", list, oninput: (e) => binding.set(e.target.value) });
+  const input = el("input", { id, value: value ?? "", autocomplete: "off", spellcheck: "false", list, placeholder: prop.placeholder, oninput: (e) => binding.set(e.target.value) });
   return fieldShell(id, prop, input, path.endsWith(".url") ? "wide" : "");
 }
 
@@ -740,6 +743,7 @@ function sectionExtrasBefore(section) {
     ]);
   }
   if (section === "animation") return timelineBox();
+  if (section === "twitch") return twitchCard();
   return null;
 }
 
@@ -797,6 +801,7 @@ async function save() {
     ui.draft = clone(ui.saved);
     renderSettings();
     renderResults();
+    twitchRefresh();
     toast("Settings saved");
   } catch (err) {
     toast(err.status === 422 ? `Not saved. ${formatErrors(err.detail)}` : err.message, true);
@@ -858,6 +863,7 @@ async function importSettings(file) {
     }
     for (const section of known) ui.draft[section] = { ...ui.draft[section], ...data[section] };
     renderSettings();
+    twitchRefresh();
     const count = `Imported ${known.length} section${known.length > 1 ? "s" : ""}.`;
     if (badTargets) toast(`${count} The outputs list in that file isn't valid, so your current outputs were kept. Check the rest, then save.`, true, 9000);
     else if (skippedTargets) toast(`${count} Some outputs in that file weren't valid and were skipped. Check Send results, then save.`, true, 9000);
@@ -929,7 +935,7 @@ async function init() {
     const [schema, saved, variables, themes, health] = await Promise.all([
       apiFetch("/api/settings/schema"), apiFetch("/api/settings"), apiFetch("/api/templates/variables"), apiFetch("/api/themes"), apiFetch("/api/health"),
     ]);
-    Object.assign(ui, { schema, saved, variables, themes: themes.files, themesFolder: themes.folder, draft: clone(saved) });
+    Object.assign(ui, { schema, saved, variables, themes: themes.files, themesFolder: themes.folder, sourceUrl: health.source, draft: clone(saved) });
     seedKeyframeChecks(saved);
     $("themeFiles").replaceChildren(...themes.files.map((f) => el("option", { value: f })));
     $("version").textContent = `v${health.version}`;

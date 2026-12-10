@@ -8,6 +8,7 @@
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/fonts.css">
   <link rel="stylesheet" href="/static/dashboard.css">
+  <link rel="stylesheet" href="/static/twitchcard.css">
 </head>
 <body>
   <header class="topBar">
@@ -15,6 +16,7 @@
     <div class="statusRow" aria-live="polite">
       <span class="pill" id="outputsPill"><span class="dot"></span><span class="pillText">No outputs yet</span></span>
       <span class="pill" id="obsPill"><span class="dot"></span><span class="pillText">OBS off</span></span>
+      <span class="pill" id="twitchPill"><span class="dot"></span><span class="pillText">Twitch off</span></span>
       <span class="pill" id="overlayPill"><span class="dot"></span><span class="pillText">No overlay open</span></span>
       <span class="pill brass" id="queuePill" hidden></span>
     </div>
@@ -140,6 +142,8 @@
   <script src="/static/timeline.js"></script>
   <script src="/static/presets.js"></script>
   <script src="/static/resend.js"></script>
+  <script src="/static/twitchcopy.js"></script>
+  <script src="/static/twitchcard.js"></script>
   <script src="/static/dashboard.js"></script>
 </body>
 </html>

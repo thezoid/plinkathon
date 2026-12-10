@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The Twitch tab: connection card, status line, device code box, gap note and the type sizes of the tab (06-UI-SPEC).
+   Loaded after dashboard.css. Spacing is 4, 8, 16 and 24 only. */
+
+.twitchCard { gap: 16px; margin: 0 0 24px; }
+.twitchCard > * { min-width: 0; }
+.twitchStatus { display: flex; gap: 8px; align-items: flex-start; font-weight: 700; font-size: 16px; }
+.twitchStatus .statusDot, .twitchGap .statusDot { margin-top: 8px; }
+.twitchGap .statusDot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--lilac); }
+
+.twitchCode { display: grid; gap: 8px; justify-items: start; padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.twitchCode > * { max-width: 100%; margin: 0; }
+.twitchCodeValue { font: 26px/1.1 var(--display); letter-spacing: 0.12em; overflow-wrap: anywhere; user-select: all; color: var(--cream); }
+.twitchCode code { overflow-wrap: anywhere; }
+
+.twitchGap { display: grid; gap: 8px; justify-items: start; max-width: 75ch; }
+.twitchGapLine { display: flex; gap: 8px; align-items: flex-start; }
+.twitchGapLine .hint { margin: 0; overflow-wrap: anywhere; }
+.twitchNotes .hint { margin: 0; }
+
+#panel-twitch button { font-size: 16px; }
+#panel-twitch button.small { font-size: 14px; }
+#panel-twitch input, #panel-twitch select { font-size: 16px; }
+#panel-twitch .field > label, #panel-twitch .fieldLabel { font-size: 16px; }
+#panel-twitch code { font-size: 14px; }
+#confirmDialog.twitchDialog button { font-size: 16px; }

@@ -163,7 +163,7 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
 .inline input[type="color"] { width: 46px; height: 40px; padding: 3px; flex: none; cursor: pointer; }
 
 .soundStatus, .keyframeStatus { display: flex; gap: 8px; margin-top: 4px; font-size: 13px; line-height: 1.4; color: var(--muted); }
-.soundStatus .statusDot, .keyframeStatus .statusDot { flex: none; width: 8px; height: 8px; margin-top: 4px; border-radius: 50%; background: var(--lilac); }
+.soundStatus .statusDot, .keyframeStatus .statusDot, .twitchStatus .statusDot { flex: none; width: 8px; height: 8px; margin-top: 4px; border-radius: 50%; background: var(--lilac); }
 .soundControl button { flex: none; white-space: nowrap; }
 .statusDot.ok { background: var(--mint); }
 .statusDot.problem { background: var(--candy); }
@@ -205,7 +205,7 @@ div:has(> .slotTable) { container-type: inline-size; }
 .slotDetailBox .hint { grid-column: 1 / -1; margin: 0; }
 .slotTools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
 .slotTools select { width: auto; }
-.presetNote { display: grid; gap: 4px; margin-top: 8px; max-width: 75ch; }
+.presetNote, .twitchNotes { display: grid; gap: 4px; margin-top: 8px; max-width: 75ch; }
 
 .oddsBar { display: flex; height: 26px; border-radius: 8px; overflow: hidden; margin-top: 14px; gap: 2px; }
 .oddsBar span { min-width: 2px; }
