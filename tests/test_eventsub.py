@@ -32,13 +32,17 @@ subscribeEvent = {
 
 
 @asynccontextmanager
-async def eventSubEngine(tmp_path, keepaliveS=None, fakeOptions=None, **timings):
+async def eventSubEngine(tmp_path, keepaliveS=None, fakeOptions=None, before=None, **timings):
     """A started Engine with saved tokens on a fake EventSub server, yielded as (engine, fake, api, words).
 
-    `words` collects every status word the Twitch source reports, in order. `fakeOptions` go to the fake server.
+    `words` collects every status word the Twitch source reports, in order. `fakeOptions` go to the fake
+    server and `before(api, fake)` runs before the engine starts, to script the first answers.
     """
     fake, api = FakeEventSub(keepaliveS=keepaliveS, **(fakeOptions or {})), FakeTwitchApi()
     await fake.start()
+    api.tokenFile = tmp_path / "tokens.json"
+    if before is not None:
+        before(api, fake)
     timings.setdefault("backoffBaseS", 0.01)
     engine = Engine(tmp_path, twitchEndpoints=api.endpoints(fake.url, **timings))
     settings = engine.settings.model_copy(deep=True)
