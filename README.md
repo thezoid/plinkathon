@@ -63,6 +63,20 @@ Make one action per trigger with a **Network > Fetch URL** sub-action. The dashb
 
 Variable names match recent Streamer.bot versions. If one comes through empty, check that trigger's variable list. Tier values like `1000`, `Tier 1` and `prime` are all understood.
 
+### Twitch, without a bot
+
+Plinkathon can connect to your Twitch channel itself, so subs, resubs and gifts drop balls with no bot in between. You register your own Twitch app once, paste its Client ID into the **Twitch** tab and approve a short code on Twitch. The step by step page is [docs/guide/twitch.md](docs/guide/twitch.md). Nothing here was tried against live Twitch yet: it was checked against fake Twitch servers, and the guide says how it was written.
+
+How it counts, so the numbers do not surprise you:
+
+* Prime subs arrive from Twitch as tier 1, so the Tier 1 multiplier applies and the Prime multiplier does not. Prime subs sent from Streamer.bot still use the Prime multiplier.
+* Twitch sends nothing for a sub that renews on its own. Only a resub the viewer shares in chat drops a ball, so the count can differ from a bot that reports every renewal.
+* A returning subscriber counts once, even though Twitch reports the sub and the chat message separately.
+* A bot and native Twitch reporting the same sub, resub or gift within a minute count once. Two cases still count twice: an anonymous gift that both report, and a viewer whose display name differs between the bot and Twitch.
+* The two extra ball switches on the Twitch tab (**Extra ball for a tier upgrade** and **Extra ball when a gifted or Prime sub turns paid**) are off by default and only act within 10 minutes of the viewer's earlier sub. After that window a new sub always counts as a new ball.
+* A gift of several subs is one gift of that size, and the viewers who receive it add nothing on top.
+* The login stays on this PC in `tokens.json` in the data folder. It is not part of settings, exports or anything the overlay receives, and **Disconnect Twitch** deletes it.
+
 ### Anything else
 
 ```bash
@@ -256,6 +270,7 @@ The folder holds:
 * `settings.json` your settings, including the API token
 * `queue.json` balls waiting to drop, with their results already rolled
 * `results.jsonl` an append-only log of every result and every delivery attempt
+* `tokens.json` your Twitch login, only while Twitch is connected (see [Twitch, without a bot](#twitch-without-a-bot)). Never shared, exported or sent to the overlay. Delete it, or press **Disconnect Twitch**, to sign out
 * `themes/` your theme files
 * `sounds/` your WAV and Ogg sound files (see [Sounds](#sounds))
 
