@@ -140,7 +140,12 @@ class TwitchSource(TokenUpkeep):
         except Exception:
             result = "ended"
         if isinstance(result, TokenSet):
-            self.store.save(result)
+            try:
+                self.store.save(result)
+            except OSError:
+                print("[plinkathon] Twitch: the login could not be saved. Check the data folder is writable, then connect again.")
+                self.setStatus("error")
+                return
             self.tokens = result
             self.loginLost = False
             self.wake.set()

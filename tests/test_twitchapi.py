@@ -158,3 +158,17 @@ def testGapShowsInStatusRoute(twitchClientFactory):
     assert set(gap) == {"start", "end"} and gap["start"].endswith("+00:00") and gap["end"].endswith("+00:00")
     client.post(disconnectPath, headers=client.authHeaders)
     assert "gap" not in statusOf(client)
+
+
+def testALoginThatCannotBeSavedLeavesConnectingAndSaysSoInTheLog(twitchClient, capsys):
+    def refuse(tokens):
+        raise PermissionError("locked")
+
+    twitchClient.engine.twitch.store.save = refuse
+    saveClientId(twitchClient)
+    twitchClient.api.pollAnswers = [approved]
+    assert twitchClient.post(connectPath, headers=twitchClient.authHeaders).status_code == 200
+    assert waitUntil(lambda: statusOf(twitchClient)["status"] == "error")
+    assert twitchClient.engine.twitch.tokens is None
+    out = capsys.readouterr().out
+    assert "the login could not be saved" in out and "fake-access-sentinel" not in out
