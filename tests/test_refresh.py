@@ -141,3 +141,26 @@ def testASecondSubscribe401AfterAGoodRefreshEndsTheLogin(tmp_path):
             assert api.refreshCount == 1 and fake.connections == 1
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("state", ["rejected", "unreachable"])
+def testARefreshAnswerThatLandsAfterADisconnectChangesNothing(tmp_path, monkeypatch, state):
+    from pathlib import Path
+
+    from plinkathon.config import Settings
+    from plinkathon.twitch import TwitchSource
+
+    async def scenario():
+        source = TwitchSource(Path(tmp_path), lambda: Settings(), lambda event: "ok", lambda word: None)
+        source.tokens = sampleTokens()
+
+        async def lateAnswer(*args, **kwargs):
+            source.tokens = None  # the streamer pressed Disconnect while the refresh was in flight
+            source.setStatus("off")
+            return state, None
+
+        monkeypatch.setattr("plinkathon.twitchtokens.refreshTokens", lateAnswer)
+        assert await source.freshTokens("fake-access-token") is None
+        assert source.status == "off" and source.loginLost is False
+
+    asyncio.run(scenario())

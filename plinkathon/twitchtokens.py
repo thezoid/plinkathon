@@ -30,7 +30,9 @@ class TokenUpkeep:
             if current is None or current.accessToken != staleAccessToken:
                 return current  # nothing to refresh, or another caller already did
             state, fresh = await refreshTokens(self.http(), self.endpoints, current, self.clock())
-            if state == "ok" and self.tokens is current:  # not if a Disconnect landed meanwhile
+            if self.tokens is not current:  # a Disconnect, Client ID change or new login landed meanwhile: the answer is stale
+                return None
+            if state == "ok":
                 self.keep(fresh)
                 return fresh
             if state == "rejected":
