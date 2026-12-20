@@ -92,7 +92,7 @@ coverage:
     human_judgment: true
     rationale: "Needs the owner's own Twitch app and channel; nothing in this phase may contact real Twitch"
 
-duration: 85min
+duration: 55min
 completed: 2026-12-20
 status: complete
 ---
@@ -103,7 +103,7 @@ status: complete
 
 ## Performance
 
-- **Duration:** about 85 min (most of it the build, the browser scripts and the two smoke runs)
+- **Duration:** about 55 min (most of it the build, the browser scripts and the two smoke runs)
 - **Tasks:** 3 (one tracer, two auto)
 - **Files:** 5 changed (1 new), 146 insertions and 3 deletions in 3 commits
 - **Suite:** 574 passed, 2 skipped (unchanged: no source file changed)

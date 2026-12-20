@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 6
 current_phase_name: Native Twitch intake
-status: executing
-stopped_at: Completed 06-06-PLAN.md
-last_updated: "2026-12-10T07:01:39.911Z"
+status: verifying
+stopped_at: Completed 06-07-PLAN.md
+last_updated: "2026-12-20T23:29:32.695Z"
 last_activity: "2026-12-10: Phase 6 execution started"
-state_head: 0eaa62ef5084f71e0f04286c48cf7c4dd2018d77
+state_head: 5e6b3872407b408d0306b30fcd3fa555f576d00f
 progress:
   total_phases: 9
   completed_phases: 0
   total_plans: 31
-  completed_plans: 30
+  completed_plans: 31
 last_activity_desc: Phase 6 execution started
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 Phase: 6 (Native Twitch intake): EXECUTING
 Plan: 7 of 7
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-10: Phase 6 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -86,6 +86,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 6 P04 | 40min | 3 tasks | 10 files |
 | Phase 6 P05 | 55min | 3 tasks | 11 files |
 | Phase 06 P06 | 45min | 3 tasks | 5 files |
+| Phase 06 P07 | 55min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -141,6 +142,9 @@ Recent decisions affecting current work:
 - [Phase 6]: 06-05: the Twitch card takes its state only from the status answer, drops answers that left before the last user action, and shows only fixed copy (no Twitch text)
 - [Phase 6]: 06-05: Cancel login keeps the code box until the server confirms the cancel; a failed cancel leaves it on screen
 - [Phase 06]: 06-06: the Twitch sentinel sweep checks exact issued values across every API answer, /ws frame, console output and data file except tokens.json; the exe smoke seeds a token file for another Client ID so no Twitch traffic is needed
+- [Phase 06]: Decisions 21 and 22 recorded in docs/decisions.md: Twitch tokens live in tokens.json outside Settings, and each streamer brings their own Public Twitch app (owner decided 2026-12-09)
+- [Phase 06]: Decision 23 recorded (provisional): a sub counts once in three layers with a 10 minute same-viewer window and a 60 second cross-source window; the owner confirms via the 06-07 SUMMARY list
+- [Phase 06]: The phase 6 gate ran once at commit 4fdc82a against fakes and stubs; every live Twitch check is Not verified yet item 11 and the 06-07 For UAT list
 
 ### Pending Todos
 
@@ -184,6 +188,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10T07:01:38.482Z
-Stopped at: Completed 06-06-PLAN.md
+Last session: 2026-12-20T23:29:29.686Z
+Stopped at: Completed 06-07-PLAN.md
 Resume file: None
