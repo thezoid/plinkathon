@@ -64,8 +64,14 @@ class TokenStore:
         if not self.path.exists():
             return None
         try:
-            tokens = TokenSet.fromJson(json.loads(self.path.read_text(encoding="utf-8")))
-        except (OSError, ValueError, KeyError, TypeError):
+            text = self.path.read_text(encoding="utf-8")
+        except OSError:
+            # A locked or briefly unreadable file is not a bad file: keep it and let the run loop retry.
+            print("[plinkathon] tokens.json could not be read. Trying again shortly.")
+            raise
+        try:
+            tokens = TokenSet.fromJson(json.loads(text))
+        except (ValueError, KeyError, TypeError):
             print("[plinkathon] tokens.json was unreadable and was removed. Connect Twitch again.")
             return self.discard()
         if tokens.clientId != clientId:

@@ -59,6 +59,23 @@ def testCorruptFileIsDeletedWithAFixedLine(tmp_path, capsys, content):
     assert secretAccess not in out and "fixtureclientid" not in out
 
 
+def testAnUnreadableFileIsKeptAndTheReadErrorIsRaised(tmp_path, capsys, monkeypatch):
+    store = TokenStore(tmp_path / "tokens.json")
+    store.save(sentinelTokens())
+
+    def locked(self, *args, **kwargs):
+        raise PermissionError("locked by another program")
+
+    monkeypatch.setattr(Path, "read_text", locked)
+    with pytest.raises(OSError):
+        store.load("fixtureclientid")
+    monkeypatch.undo()
+    assert (tmp_path / "tokens.json").exists() and store.discarded is False
+    out = capsys.readouterr().out
+    assert "tokens.json could not be read" in out and secretAccess not in out
+    assert store.load("fixtureclientid") == sentinelTokens()
+
+
 def testMissingFileLoadsAsNothingAndClearIsSafe(tmp_path):
     store = TokenStore(tmp_path / "tokens.json")
     assert store.load("fixtureclientid") is None and store.discarded is False
