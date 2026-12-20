@@ -64,6 +64,30 @@ The resend warning is the dashboard's job. `resendTargets` in `resend.js` mirror
 
 `plinkathon/keyframes.py` is the one validator (`problem(text, kind)`, pure). `config.py` runs it on save, import and start-up, so every path agrees: a refusal on save or import, a cleared field and a fade fallback on start-up. The overlay re-checks the keys and wraps `animate` in a guard as a backstop, and the dashboard asks the authenticated `POST /api/keyframes/check` as you type and only sends the preview text a check passed. See decision 19.
 
+## Twitch intake
+
+A streamer's own Public Twitch app, the device code flow and EventSub over one WebSocket feed the same intake as a bot does (decisions 21 to 23). `TwitchSource` only builds `InboundEvent`s and calls `Engine.handleEvent` with `source="twitch"`. It adds no timer state.
+
+```mermaid
+flowchart LR
+  card["Dashboard card"] -->|POST connect| login["Device login: code and link out"]
+  login -->|user approves on twitch.tv| validate["Validate: Client ID, user id, scope"]
+  validate --> save[("tokens.json")]
+  save --> sock["EventSubSession: one socket"]
+  sock -->|welcome| subs["Three subscriptions: subscribe, subscription.gift, subscription.message"]
+  sock -->|notification| map["TwitchMapper: mapNotification and SubMemory"]
+  map --> intake["EventIntake: message id dedupe and CrossSourceLedger"]
+  intake --> engine["Engine.handleEvent"]
+```
+
+Staying connected. The access token is validated before every connect and every hour while connected. A refresh runs behind one lock, shielded from cancellation, and the new pair is on disk before the new access token is used, because the refresh token is single use. A refresh that Twitch refuses (a 400 or 401) is a dead login: tokens are deleted and the status is `needsLogin`. A refresh that fails on the network keeps the tokens and retries. A silent socket is found by a watchdog (the keepalive plus a grace), a planned `session_reconnect` hands off to a new socket without a gap, and any other loss reconnects to the base URL with a backoff of 1 to 60 seconds with jitter. A session that ends after being live is a drop and starts the gap: the status route then carries `gap` with an ISO 8601 `start` and `end`, in memory only, because Twitch does not resend what was missed. A revocation, a refused subscribe or a second 401 after a good refresh goes to `endLogin`, the one place that deletes the tokens and waits for a new login.
+
+The routes. `POST /api/sources/twitch/connect` returns only `userCode`, `verificationUri` and `expiresIn`, and a background task polls one request at a time. `POST /api/sources/twitch/disconnect` stops a waiting login (it is also what Cancel login calls) or signs out, and is safe to call twice. `GET /api/sources/twitch/status` returns the status word, whether a Client ID is saved and the gap. All three sit behind `requireAuth`.
+
+What never crosses to the page. The device code, both tokens, the user code outside the connect answer, the login name and Twitch's own error text never reach `/ws`, the status route, settings, exports, the log or an API answer. The `/ws` status carries one of five words and nothing else. The sweep in `tests/test_secrets.py` checks this against the exact values the fake Twitch issued.
+
+Counting once. The mapper namespaces Twitch's message id as `twitch:<id>` and the intake drops repeats. `SubMemory` in the mapper keeps what each viewer did in the last `sameUserWindowSeconds`. `CrossSourceLedger` in `EventIntake` lets a bot's report and Twitch's report of the same sub, resub or gift count once inside `crossSourceWindowSeconds`. Both are bounded by age and by 5000 entries. The rules and their known limits are in decision 23.
+
 ## Modules
 
 | File | Responsibility |
@@ -81,6 +105,13 @@ The resend warning is the dashboard's job. `resendTargets` in `resend.js` mirror
 | `plinkathon/presets.py` | `outputPresets`, the one list of Add output presets, as plain data: ready-filled `OutputTarget` values, and for the timer presets a `check` record (product, version, how, date, source) and two `help` lines. `config.py` hands it to the dashboard as `presets` on the `targets` schema property. No vendor code anywhere; it must not import `config.py` |
 | `plinkathon/sounds.py` | Lists `data/sounds`, gives each file a status (`ok`, `tooBig`, `notAudio`, `tooLong`, `badName`), reads clip length from the WAV and Ogg headers, and `findSound`, the one place that decides what `/sounds/{name}` serves. Holds the limits (2 MB, 15 seconds, 60 files) |
 | `plinkathon/obs.py` | Minimal obs-websocket v5 client (auth, requests, reconnect) |
+| `plinkathon/tokens.py` | `TokenSet` and `TokenStore`: the Twitch login in `tokens.json`. Atomic write with fsync before the new token is used, loaded only for the Client ID that issued it, a foreign or unreadable file is deleted, and `repr` hides both tokens (decision 21) |
+| `plinkathon/twitchauth.py` | The one seam for every Twitch HTTP call (`TwitchEndpoints`, `TwitchTimings`, `makeClient`), and the device login: start, one poll at a time, validate, `refreshTokens`, `revokeToken`. Public client, no secret ever sent, nothing in it logs a code, a token or an answer body |
+| `plinkathon/twitchmap.py` | Pure mapping from an EventSub notification to an `InboundEvent` (`mapNotification`), and `TwitchMapper` with `SubMemory`, the same-viewer window that counts a returning subscriber once (decision 23). Returns nothing for anything unknown or malformed |
+| `plinkathon/eventsub.py` | `EventSubSession`: one EventSub WebSocket at a time, the watchdog, the `session_reconnect` hand-off, revocation and close codes, `createSubscription`, `backoffDelay`. It never sends a frame, so Twitch's ping rule cannot close it |
+| `plinkathon/twitch.py` | `TwitchSource`: the public status word, the login task, the run loop, the in-memory gap, `validateLoop`, `endLogin` and Disconnect. Builds `InboundEvent`s and calls `Engine.handleEvent`, and holds no timer state |
+| `plinkathon/twitchtokens.py` | `TokenUpkeep`, the mixin `TwitchSource` inherits: validate before a connect, one refresh behind `refreshLock`, save before use |
+| `plinkathon/twitchapi.py` | The three routes under `/api/sources/twitch` (connect, disconnect, status), all behind `requireAuth`. Failures carry a fixed code (409, 400, 502), never Twitch text and never a 401 |
 | `plinkathon/security.py` | Origin check, local trust, API token |
 | `plinkathon/app.py` | HTTP routes and `/ws` |
 | `plinkathon/keyframes.py` | The one pure validator for custom entrance and exit keyframes: allowlist, caps, plain messages. Called by `config.py` on every load path and by `POST /api/keyframes/check` |
@@ -96,6 +127,9 @@ The resend warning is the dashboard's job. `resendTargets` in `resend.js` mirror
 | `plinkathon/static/presets.js` | The dashboard's preset note under the Add output list (how the preset was checked, its help lines, an https only source link) and the toast after adding a timer preset. Text and attributes only |
 | `plinkathon/static/resend.js` | The dashboard's resend rules: `resendTargets` works out from the saved settings which outputs the server would resend to and which of those are not Safe to resend, plus the warning text and the skipped copy |
 | `plinkathon/static/slotdetail.js` | The Board tab's Show effects row under each slot: landing sound, confetti, number color |
+| `plinkathon/static/twitchcard.js` | The Twitch tab's connection card: a state machine over the status route (checking, not set up, not connected, waiting, connecting, connected, needs login, can't reach, expired, declined), the code box with its countdown, Disconnect with a confirmation, the gap note, and the top bar pill. Nodes are built with `el()`, never `innerHTML` |
+| `plinkathon/static/twitchcopy.js` | The one table of Twitch strings the card and pill show. No text from Twitch is ever displayed, so every string is a row here chosen by a status word or a fixed failure code |
+| `plinkathon/static/twitchcard.css` | The card's rules, kept out of `dashboard.css` |
 | `plinkathon/themes/` | Example theme files, copied to `data/themes` on first run |
 | `packaging/` | Windows zip: `build.ps1` (PyInstaller, one folder, console, no UPX), `smokeTest.ps1` (proves the zip), `checkRunScripts.ps1` (proves `run.ps1` and `run.bat` from a fresh clone), the lock file, notices. Build tools only, never an app dependency |
 
@@ -113,7 +147,7 @@ All JSON with a `type`. Public: no secrets, no URLs, no delivery error text.
 | `drop` | a ball launches | `drop`: result fields plus `path`, `slotCount`, `durationMs` |
 | `landed` | a result settles | `entry`, `stats` |
 | `delivery` | an output answered, or was skipped | `dropId`, `target`, `ok`, `status`, `skipped` (boolean, true when the output skipped a 0 second result) |
-| `status` | periodically and on change | OBS state, overlay count, queue, failing outputs |
+| `status` | periodically and on change | OBS state, `twitch` (one of `off`, `connecting`, `connected`, `needsLogin`, `error`, nothing else), overlay count, queue, failing outputs |
 
 Clients identify with `?role=overlay|preview|dashboard|client`. Only `overlay` counts toward "overlays open".
 
@@ -126,6 +160,7 @@ The folder is chosen once by `paths.py` when the app starts, and printed. Order:
 | `settings.json` | on save | atomic write. A broken file is moved aside as `settings.broken.json` |
 | `queue.json` | on every queue change | atomic write. Balls mid-air at shutdown drop again |
 | `results.jsonl` | append only | `landed` lines and `delivery` lines. Recent history and stats rebuild from it on start |
+| `tokens.json` | on login, on every token refresh | the Twitch login, atomic write. Only while Twitch is connected, deleted by Disconnect, a Client ID change, a revoked login or a file that is corrupt or belongs to another Client ID. Never in settings, exports, `/ws`, the log or the zip (decision 21) |
 | `themes/*.css` | by the streamer | served at `/themes/<name>.css`, plain file names only |
 | `sounds/*.wav`, `sounds/*.ogg` | by the streamer | created empty at start. Served at `/sounds/<name>` when the name is plain and the file passes the size and length limits, listed by `/api/sounds` |
 
