@@ -266,6 +266,13 @@ Nothing is pushed to main, merged or published.
 - My recommendation: do the OBS and Streamer.bot steps first, since every streamer needs them, and the Windows warning once there is a zip.
 - Status: later
 
+### 07.1: Settings error text can quote a secret
+- Type: decision
+- Why it waits for Zoid: when `settings.json` has a value Plinkathon does not accept, the line it prints in the window quotes that value. With made-up values it printed an API token, an OBS password and a header key. It only goes to the local window, but people paste that window into issues or show it on stream. The guide now says what to take out. It is a security defect from before this phase, so your rules make it your call.
+- Step: Pick one option below.
+- Options: name the setting only | leave
+- My recommendation: name the setting only (the line says which setting is wrong and why, without the value. One line of code and one test).
+
 ### 8: Windows profile name in branch history
 - Type: decision
 - Why it waits for Zoid: five old versions of planning notes (phases 3 and 6) contain your Windows profile folder name. Current files are clean and `main` never had it, but the repo is public and the phase branches are pushed, so it can be read there today. gitleaks found no secrets and a search for your work email found nothing; other real names have not been searched for yet. Changing pushed history needs your yes.
