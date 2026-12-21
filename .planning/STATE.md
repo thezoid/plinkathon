@@ -183,6 +183,7 @@ None.
 | 04 | human_needed: 4/4 criteria verified in headless Chromium and the full suite; waits on OBS 30 playback and idle cost (phase 2), the owner's looks-and-feel UAT, a frozen-exe smoke rerun at the current head and the five owner questions in 04-07-SUMMARY.md | /gsd-verify-work 4 |
 | 05 | human_needed: 4/4 criteria verified at b3d4442 (423 passed, all check scripts, frozen exe smoke 54 ok in 5.1 and 7); waits on real-product replays of Subathon Manager and Mix It Up, the owner's looks-and-copy pass, the five owner questions in 05-05-SUMMARY.md and OBS 30 (phase 2) | /gsd-verify-work 5 |
 | 06 | human_needed: 6/6 criteria verified against fakes at 6577193 (582 passed, Twitch card check, frozen exe smoke 62 ok in 5.1 and 7); waits on the live Twitch login, the 4 hour refresh, real payloads, certificates from the exe, the card look and the eight owner questions in 06-07-SUMMARY.md | /gsd-verify-work 6 |
+| 07 | human_needed: 3/4 criteria verified at 207b56f (611 passed, frozen exe smoke 62 ok in 5.1 and 7); criterion 1 waits on the owner's real Streamer.bot build, test and export (no import string can be made without it), one real Kick gift and the four Kick questions | /gsd-verify-work 7 |
 
 ## Deferred Items
 

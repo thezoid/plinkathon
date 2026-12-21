@@ -172,6 +172,17 @@ Nothing is pushed to main, merged or published.
   - Expect: one sub, not two.
 - Status: later
 
+### 07.1: Setup guide questions
+- Type: decision
+- Why it waits for Zoid: five choices taken for phase 07.1 without you (07.1-CONTEXT.md); the guide follows the first option of each.
+- Step: Q1, make `docs/guide/README.md` the guide index? yes | main README
+- Step: Q2, keep the Twitch page at `docs/guide/twitch.md` because older copies link to it? keep | rename
+- Step: Q3, keep the reference sections in the main README and link the guide from it? keep | move
+- Step: Q4, screenshots of the dashboard only, with OBS and other apps described in words? dashboard | all apps
+- Step: Q5, link the guide from the Windows zip instead of shipping the pages in it? link | ship
+- Options: all recommended | answer each
+- My recommendation: all recommended (yes, keep, keep, dashboard, link).
+
 ### 8: GitHub files bundle for the repo root
 - Type: dependency
 - Why it waits for Zoid: phase 8 needs `plinkathon-github-files.zip`, which is not to be recreated from memory.
