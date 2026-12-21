@@ -124,12 +124,12 @@ Nothing is pushed to main, merged or published.
 
 ### 6: Twitch card UI fixes
 - Type: decision
-- Why it waits for Zoid: the UI review scored the card 19/24 with no blockers; these change how the card looks and reads.
+- Why it waits for Zoid: the UI review scored the card 19/24 with no blockers. All three fixes below are now in the build, so the setup guide's screenshots show the final card. Say if you want any of them back out.
 - Step: Fix 1, when the first status check fails the card stays on "Checking Twitch" until a reload. Add an in-card message with a Check again button.
 - Step: Fix 2, the disabled Connect Twitch button still looks like the main action. Give it a muted style.
 - Step: Fix 3, the dot beside the gap note sits about 2 px low.
-- Options: fix all three | only fix 1 | leave
-- My recommendation: fix all three (small dashboard changes, no server change).
+- Options: keep all three | keep only fix 1 | undo all
+- My recommendation: keep all three (small dashboard changes, no server change, one commit to revert).
 
 ### 6: Accepted token-holder risk
 - Type: decision
