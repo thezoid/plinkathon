@@ -12,6 +12,7 @@ In a checkout with no .venv (a git worktree, for example), set it to a Python th
 import json
 import math
 import os
+import shutil
 import socket
 import struct
 import subprocess
@@ -92,6 +93,20 @@ def stopServer(process):
     except subprocess.TimeoutExpired:
         process.kill()
         process.wait()
+
+
+def copyPackage(folder, mark, version, ageDays):
+    """The package with its own version and a mark in overlay.js. The files are some days old, as in a real download,
+    which is what makes a browser trust its cached copy when nothing tells it to ask."""
+    shutil.copytree(repoRoot / "plinkathon", folder / "plinkathon", ignore=shutil.ignore_patterns("__pycache__"))
+    package = folder / "plinkathon"
+    initFile, script = package / "__init__.py", package / "static" / "overlay.js"
+    lines = [f'__version__ = "{version}"' if line.startswith("__version__") else line for line in initFile.read_text(encoding="utf-8").splitlines()]
+    initFile.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    script.write_text(script.read_text(encoding="utf-8") + f'\nwindow.pageMark = "{mark}";\n', encoding="utf-8")
+    for path in package.rglob("*"):
+        os.utime(path, (time.time() - ageDays * 86400,) * 2)
+    return folder
 
 
 def portIsClosed(port):

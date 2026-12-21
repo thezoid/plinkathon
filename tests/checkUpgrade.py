@@ -7,8 +7,6 @@ Two copies of the package with different versions run one after the other on one
 never refreshes the overlay. The OBS part runs against tests/fakeobs.py, not OBS: tests/checkObs.py does that.
 """
 
-import os
-import shutil
 import sys
 import tempfile
 import time
@@ -16,24 +14,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from checkHarness import call, finish, freePort, launchBrowser, repoRoot, report, startServer, stopServer
+from checkHarness import call, copyPackage, finish, freePort, launchBrowser, report, startServer, stopServer
 from fakeobs import ThreadedObs
-
-day = 86400
-
-
-def makeCopy(folder, mark, version, ageDays):
-    """The package with its own version and a mark in overlay.js. The files are some days old, as in a real download,
-    which is what makes a browser trust its cached copy when nothing tells it to ask."""
-    shutil.copytree(repoRoot / "plinkathon", folder / "plinkathon", ignore=shutil.ignore_patterns("__pycache__"))
-    package = folder / "plinkathon"
-    initFile, script = package / "__init__.py", package / "static" / "overlay.js"
-    lines = [f'__version__ = "{version}"' if line.startswith("__version__") else line for line in initFile.read_text(encoding="utf-8").splitlines()]
-    initFile.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    script.write_text(script.read_text(encoding="utf-8") + f'\nwindow.pageMark = "{mark}";\n', encoding="utf-8")
-    for path in package.rglob("*"):
-        os.utime(path, (time.time() - ageDays * day,) * 2)
-    return folder
 
 
 def waitUntil(check, seconds=20):
@@ -147,7 +129,7 @@ def main():
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
         folder = Path(temp)
         (folder / "data").mkdir()
-        old, new = makeCopy(folder / "old", "old", "0.0.1", 10), makeCopy(folder / "new", "new", "0.0.2", 9)
+        old, new = copyPackage(folder / "old", "old", "0.0.1", 10), copyPackage(folder / "new", "new", "0.0.2", 9)
         with open(folder / "server.log", "wb") as logFile, sync_playwright() as playwright:
             server, browser = Upgrader(folder / "data", logFile), launchBrowser(playwright)
             try:
