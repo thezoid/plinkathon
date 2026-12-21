@@ -4,8 +4,8 @@
     python tests/checkGuideShots.py [--out <folder>]
 
 It is not a pytest file (the name keeps pytest from collecting it). It needs Playwright with Chromium installed in the
-Python that runs it. Playwright is not a project dependency. The server runs under the checkout's .venv, or under the
-Python named by PLINKATHON_PYTHON when the checkout has no .venv.
+Python that runs it. Playwright is not a project dependency. The server runs under the
+Python named by PLINKATHON_PYTHON when that is set, and otherwise under the checkout's .venv.
 
 It starts its own server on a scratch data folder and a free port, posts four events with made-up names, and always stops
 the server it started. Nothing reaches a real port: the output it saves points at a free port where nothing listens.

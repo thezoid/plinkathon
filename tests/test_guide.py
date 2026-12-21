@@ -29,9 +29,9 @@ heading = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t#]*$", re.MULTILINE)
 linkTarget = re.compile(r"(!?)\[[^\]\n]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 isoDate = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 
-# Settings titles that are also literal text in the dashboard files. Removing one of these from the schema alone
-# would not fail the bold-name test, because the dashboard still holds the same words. This list is checked against
-# the schema instead. When you rename one, change the guide pages and this list together.
+# Settings titles that are also literal text in the dashboard files. Renaming one of these on one side alone would not
+# fail the bold-name test, because the other side still holds the same words. This list is checked against both sides
+# instead. When you rename one, change the guide pages and this list together.
 titlesTheDashboardAlsoSpells = {
     "Big entrance", "Color", "Entrance", "Entrance keyframes", "Exit", "Exit keyframes", "Label",
     "Mode", "Prime sub", "Resub", "Settings", "Sub", "Value", "Weight",
@@ -157,6 +157,8 @@ def testMarkCheckCatchesARenamedTitle():
     assert unknownMarks(f"**{holdTitle}**", without | staticNames()) == [holdTitle]
     stale = sorted(titlesTheDashboardAlsoSpells - schemaNames())
     assert not stale, f"{stale} is no longer a settings title. Update the guide pages and titlesTheDashboardAlsoSpells together."
+    offScreen = sorted(titlesTheDashboardAlsoSpells - staticNames())
+    assert not offScreen, f"{offScreen} is no longer in the dashboard files. Update the guide pages and titlesTheDashboardAlsoSpells together."
 
 
 def testEveryBoldNameIsOnScreen():
