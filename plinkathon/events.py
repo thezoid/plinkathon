@@ -153,7 +153,7 @@ class CrossSourceLedger:
         and a Kick viewer who shares a name with a Twitch viewer is a different person.
         """
         user = unit["user"].lower()
-        if unit["type"] == "custom" or user == "anonymous" or isKickSource(unit["source"]):
+        if unit["type"] == "custom" or user == "anonymous" or isKickSource(unit.get("source", "")):
             return None
         tier = "1" if unit["tier"] == "prime" else unit["tier"]
         return (user, tier, "gift" if unit["type"] == "gift" else "paid")
@@ -221,7 +221,7 @@ class EventIntake:
             "count": event.count,
             "seconds": event.seconds,
             "message": event.message,
-            "source": encodable(event.source),
+            "source": "kick" if isKickSource(event.source) else encodable(event.source),
             "tierless": event.isTierless,
         }
         key = batchKey(unit)

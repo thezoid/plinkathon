@@ -141,6 +141,22 @@ def testMassGiftWithRecipientsInAnyOrderCountsOnce(before, after):
     assert [unit["count"] for unit in units] == [5]
 
 
+def testKickIsStoredInOneSpellingAndSharesOneLane():
+    tally = Tally()
+    tally.send(0, "kick", count=2)
+    assert tally.send(100, " KICK ") == "suppressed"
+    tally.send(200, " Kick", kind="sub")
+    assert {unit["source"] for unit in tally.drained()} == {"kick"}
+
+
+def testTwoMassGiftsInARowKeepBothBudgets():
+    tally = Tally()
+    sent = [tally.send(at, "kick", count=count) for at, count in [(0, 3), (50, 1), (100, 2)] + [(150 + i, 1) for i in range(4)]]
+    assert sent == ["accepted", "suppressed", "accepted"] + ["suppressed"] * 4
+    assert tally.total() == 5
+    assert tally.send(200, "kick") == "batched"
+
+
 def testSinglesBeyondTheMassGiftStillCount():
     tally = Tally()
     for i in range(7):
@@ -223,6 +239,7 @@ def testKickActionSendsWhatTheIntakeReads():
     for name in ("KickSubscription", "KickResubscription", "KickGiftSubscription", "KickMassGiftSubscription"):
         assert f"EventType.{name}" in code
     assert re.search(r'static readonly string token = "";', code)
+    assert "IsSuccessStatusCode" in code and "was refused with status" in code
     bodies = re.findall(r"JsonConvert\.SerializeObject\(new \{([^}]*)\}\)", code)
     assert len(bodies) == 1
     members = [part.strip() for part in bodies[0].split(",")]
