@@ -27,6 +27,17 @@ from .twitchapi import router as twitchRouter
 
 staticDir = Path(__file__).parent / "static"
 
+# Browsers, OBS's included, otherwise guess how long a file stays fresh, and an upgraded overlay would run the old script.
+# With this they ask each time, and an unchanged file costs one short 304 answer.
+alwaysAsk = {"Cache-Control": "no-cache"}
+
+
+class FreshStaticFiles(StaticFiles):
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers.update(alwaysAsk)
+        return response
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -44,7 +55,7 @@ app = FastAPI(
     lifespan=lifespan,
     description="A plinko board for subathons. Send sub events in, get modified time out.",
 )
-app.mount("/static", StaticFiles(directory=staticDir), name="static")
+app.mount("/static", FreshStaticFiles(directory=staticDir), name="static")
 app.include_router(twitchRouter)
 
 
@@ -71,12 +82,12 @@ async def favicon():
 
 @app.get("/dashboard", include_in_schema=False)
 async def dashboardPage():
-    return FileResponse(staticDir / "dashboard.html")
+    return FileResponse(staticDir / "dashboard.html", headers=alwaysAsk)
 
 
 @app.get("/overlay", include_in_schema=False)
 async def overlayPage():
-    return FileResponse(staticDir / "overlay.html")
+    return FileResponse(staticDir / "overlay.html", headers=alwaysAsk)
 
 
 @app.get("/themes/{name}", include_in_schema=False)
@@ -86,7 +97,7 @@ async def themeFile(name: str, engine: Engine = Depends(getEngine)):
     path = engine.themesDir / name
     if not path.is_file():
         raise HTTPException(404)
-    return FileResponse(path, media_type="text/css")
+    return FileResponse(path, media_type="text/css", headers=alwaysAsk)
 
 
 @app.get("/sounds/{name}", include_in_schema=False)
@@ -255,7 +266,16 @@ async def peekWidget(seconds: float = Query(5, ge=0.5, le=600), engine: Engine =
 
 @app.get("/api/obs/sources", dependencies=[Depends(requireAuth)], tags=["obs"])
 async def obsSources(engine: Engine = Depends(getEngine)):
-    return {"status": engine.obs.status, "obsVersion": engine.obs.obsVersion, "inputs": await engine.obs.listInputs()}
+    """Also the way back after a refused password: it tries to connect when there is no connection."""
+    await engine.obs.retry()
+    inputs = await engine.obs.checkSources()
+    return {"status": engine.obs.status, "obsVersion": engine.obs.obsVersion, "inputs": inputs}
+
+
+@app.get("/api/obs/problems", dependencies=[Depends(requireAuth)], tags=["obs"])
+async def obsProblems(engine: Engine = Depends(getEngine)):
+    """Sources in the settings that OBS doesn't have or refused to change. The names never go over /ws."""
+    return {"problems": list(engine.obs.sourceProblems.values())}
 
 
 # live updates

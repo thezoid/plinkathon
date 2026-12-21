@@ -5,6 +5,8 @@ import json
 import threading
 import time
 
+import pytest
+
 
 def waitFor(predicate, timeout=6.0):
     end = time.time() + timeout
@@ -223,3 +225,17 @@ def testNormalSubSendsEnterNormalAndNoMoment(client):
         seen = readUntilDrop(ws)
     assert [m["type"] for m in seen] == ["widget", "drop"]
     assert seen[0] == {"type": "widget", "state": "enter", "sequence": "normal"}
+
+
+@pytest.mark.parametrize("path", ["/overlay", "/dashboard", "/static/overlay.js", "/static/overlay.css", "/themes/neon.css"])
+def testPagesAndScriptsAreAskedForAgainAfterAnUpgrade(client, path):
+    first = client.get(path)
+    assert first.status_code == 200 and first.headers["cache-control"] == "no-cache"
+    again = client.get(path, headers={"If-None-Match": first.headers["etag"]})
+    assert again.headers["cache-control"] == "no-cache" and again.status_code == (304 if path.startswith("/static/") else 200)
+
+
+def testHelloCarriesTheVersion(client):
+    version = client.get("/api/health").json()["version"]
+    with client.websocket_connect("/ws?role=overlay") as ws:
+        assert ws.receive_json()["version"] == version

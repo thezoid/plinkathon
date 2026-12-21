@@ -19,7 +19,7 @@ from pathlib import Path
 import httpx
 from fastapi import WebSocket
 
-from . import paths
+from . import __version__, paths
 from .config import OutputTarget, Settings, SettingsStore, atomicWriteJson
 from .events import EventIntake, InboundEvent, planDrops
 from .moments import attractMessage, ghostDue, isBigUnit, momentMessage, nextQueued
@@ -58,7 +58,7 @@ class Engine:
         self.soundsDir = self.root / "sounds"
         self.intake = EventIntake()
         self.outputs = OutputDispatcher(transport)
-        self.obs = ObsClient(lambda: self.settings.obs, self.onObsStatus)
+        self.obs = ObsClient(lambda: self.settings.obs, self.onObsStatus, self.broadcastStatus)
         self.twitch = TwitchSource(self.root, lambda: self.settings, self.handleEvent, self.onTwitchStatus, twitchEndpoints, clock)
         self.clients: dict[WebSocket, str] = {}
         self.queue: list[dict] = []
@@ -121,6 +121,7 @@ class Engine:
     def helloMessage(self) -> dict:
         return {
             "type": "hello",
+            "version": __version__,
             "config": self.settings.publicView(),
             "recent": [self.publicEntry(e) for e in list(self.recent)[:20]],
             "status": self.statusView(),
@@ -135,6 +136,7 @@ class Engine:
         return {
             "obs": self.obs.status,
             "obsVersion": self.obs.obsVersion,
+            "obsProblems": len(self.obs.sourceProblems),  # a count only: the names need the token
             "twitch": self.twitch.status,
             "overlays": roles.count("overlay"),
             "dashboards": roles.count("dashboard"),
@@ -421,13 +423,13 @@ class Engine:
         payload = buildPayload(entry)
         values = templateValues(payload)
         if cfg.lastDropTextSource:
-            asyncio.create_task(self.obs.setText(cfg.lastDropTextSource, render(cfg.lastDropTextTemplate, values)))
+            self.obs.enqueue(self.obs.setText, cfg.lastDropTextSource, render(cfg.lastDropTextTemplate, values))
         if cfg.dropMediaSource:
-            asyncio.create_task(self.obs.restartMedia(cfg.dropMediaSource))
+            self.obs.enqueue(self.obs.restartMedia, cfg.dropMediaSource)
         if entry["jackpot"] and cfg.jackpotMediaSource:
-            asyncio.create_task(self.obs.restartMedia(cfg.jackpotMediaSource))
+            self.obs.enqueue(self.obs.restartMedia, cfg.jackpotMediaSource)
         if cfg.broadcastCustomEvents:
-            asyncio.create_task(self.obs.broadcastCustomEvent({"realm": "plinkathon", "type": "landed", "payload": payload}))
+            self.obs.enqueue(self.obs.broadcastCustomEvent, {"realm": "plinkathon", "type": "landed", "payload": payload})
 
     # background loop
 
