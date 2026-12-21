@@ -2,6 +2,7 @@
 """Kick events: their own base time and a mass gift counted once, pure and through the API."""
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -208,3 +209,33 @@ def testAnonymousKickGiftsShareOneLane():
     tally = Tally()
     tally.send(0, "kick", count=3, user="anonymous")
     assert tally.send(100, "kick", user="anonymous") == "suppressed"
+
+
+# The recipe: the C# file the streamer pastes and the README that links it
+
+repoDir = Path(__file__).parent.parent
+kickAction = repoDir / "examples" / "streamerbotKick.cs"
+
+
+def testKickActionSendsWhatTheIntakeReads():
+    code = kickAction.read_text(encoding="utf-8")
+    assert code.splitlines()[0] == "// SPDX-License-Identifier: AGPL-3.0-or-later"
+    for name in ("KickSubscription", "KickResubscription", "KickGiftSubscription", "KickMassGiftSubscription"):
+        assert f"EventType.{name}" in code
+    assert re.search(r'static readonly string token = "";', code)
+    bodies = re.findall(r"JsonConvert\.SerializeObject\(new \{([^}]*)\}\)", code)
+    assert len(bodies) == 1
+    members = [part.strip() for part in bodies[0].split(",")]
+    assert members == ["type", "user", "count", 'source = "kick"']
+
+
+def testReadmeKickRecipeNamesRealThings():
+    readme = (repoDir / "README.md").read_text(encoding="utf-8")
+    start = readme.index("### Kick, through Streamer.bot")
+    section = readme[start:re.compile(r"\n#{1,3} ").search(readme, start + 5).start()]
+    assert "examples/streamerbotKick.cs" in section
+    assert kickAction.is_file()
+    assert EventSettings.model_fields["kickSecondsPerSub"].title in section
+    for trigger in ("Subscription", "Resubscription", "Gift Subscription", "Mass Gift Subscription"):
+        assert trigger in section
+    assert "not run" in section
