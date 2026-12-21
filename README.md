@@ -19,7 +19,7 @@ Streamer.bot, SAMMI, Firebot, a script   ->   Plinkathon (board on stream)   -> 
 
 ## Quick start
 
-New here? Follow the [setup guide](docs/guide/README.md). It goes from download to the first ball on stream, with pictures, and covers every feature below.
+New here? Follow the [setup guide](docs/guide/README.md). It goes from download to the first ball on stream, with pictures, and links the sections below for the details.
 
 On Windows you can start it without Python, and Docker does not need Python on your PC either. The other ways need Python 3.10 or newer.
 

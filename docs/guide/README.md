@@ -32,7 +32,7 @@ Nothing else is bold, so a bold word is always safe to look for on your screen.
 
 ### Make it yours
 
-* [Make the board yours](07-customize.md): change slots and odds, add your own sounds, set effects per slot, set up bigger moments and pick a look.
+* [Make the board yours](07-customize.md): change slots and odds, add your own sounds, set effects per slot, set up bigger moments, ghost balls and the jackpot zoom, write your own entrance, and pick a look.
 * [Let Plinkathon change things in OBS](08-obs-websocket.md): connect to *OBS*'s WebSocket server to write the last drop into a text source and play a sound or video on a landing.
 
 ### Keep it running

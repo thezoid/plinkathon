@@ -5,7 +5,7 @@ This page changes the slots and their odds, the sounds, the effects on a slot, t
 ## What you need
 
 * Plinkathon running, with the dashboard open ([First run](02-first-run.md)).
-* About fifteen minutes. Nothing here touches OBS, so you can do it before a stream or between streams.
+* About half an hour for the whole page, and each section works on its own. Nothing here touches OBS, so do it before a stream or between streams.
 * A short `.wav` or `.ogg` file, if you want your own sound. Any file will do for a try.
 
 The **Widget** preview shows your look, text, animation and slot changes before you save them. A ball you drop with **Sub** always uses the saved board, so save first to see new odds at work.
@@ -117,12 +117,81 @@ A big gift or a run of subs can get its own entrance and a banner before the bal
 
    You should see **Settings saved**, then the banner for the gift bomb, then one big ball.
 
-Two more effects on the **Animations** tab are off until you turn them on:
+**Reduce motion** on the same tab switches to plain fades. With it on there is no shake, zoom, ghost ball or confetti, your own keyframes do not play, and the results do not change. Leave it off for the next three sections.
 
-* **Ghost balls** make a faint ball roll every so often while the board is on screen with nothing falling, so it never looks frozen. **Time between ghost balls (ms)** sets how often. With **Hide the widget when nothing is happening** on, which is the default, the board leaves before a ghost is due, so you will not see one between events. Turn that setting off, or raise **Stay on screen after the last landing (ms)** to more than the time between ghost balls plus one fall plus a second, for example `13000` with the default times. A ghost has no name, sound or result.
-* **Zoom toward the slot on a jackpot** zooms into the winning slot and back in about a second.
+## Ghost balls
 
-**Reduce motion** on the same tab switches to plain fades. With it on there is no shake, zoom, ghost ball or confetti, and the results do not change.
+A ghost ball is a faint ball that rolls every so often while the board is on screen with nothing falling, so the board never looks frozen. It has no name, no sound and no result.
+
+1. Open the **Animations** tab. Turn off **Hide the widget when nothing is happening**, because with it on, which is the default, the board leaves before a ghost ball is due. Then turn on **Ghost balls**.
+
+   You should see **Unsaved changes** appear.
+
+2. Press **Save changes** and watch the preview without pressing anything.
+
+   You should see **Settings saved**, and within about eight seconds a faint ball rolling down the board. The next one comes about eight seconds after that one lands. No row is added under **Recent results**. **Time between ghost balls (ms)** sets the wait.
+
+3. If the board should still hide between events, turn **Hide the widget when nothing is happening** back on. Then set **Stay on screen after the last landing (ms)** to more than the time between ghost balls plus one fall plus a second, for example `13000` with the default times, and press **Save changes**.
+
+   You should see **Settings saved**. After the next ball lands, one ghost ball rolls before the board leaves.
+
+## Zoom on a jackpot
+
+The board can zoom into the winning slot and back when a ball hits a jackpot. A jackpot is rare, so these steps make every ball one for a moment. Do this while you are not live, because a test ball sends real time to your outputs.
+
+1. On the **Animations** tab, turn on **Zoom toward the slot on a jackpot**.
+
+   You should see **Unsaved changes** appear.
+
+2. Open the **Board** tab, write down the number in **Jackpot at**, and change it to `0.1`.
+
+   You should see the sentence under the slot list end with `About 1 in 1 drops is a jackpot.`
+
+3. Press **Save changes**, then press **Sub** under **Try it**.
+
+   You should see the ball land, and the board zoom into that slot and back in about a second, with the jackpot banner over it.
+
+4. Put your own number back in **Jackpot at** and press **Save changes**.
+
+   You should see **Settings saved**, and the sentence under the slot list go back to what it said before.
+
+## Your own entrance and exit
+
+If none of the effects in the list is right, you can write your own as a short list of frames. The board moves from the first frame to the last.
+
+1. On the **Animations** tab, set **Entrance** to **Custom keyframes**.
+
+   You should see this under **Entrance keyframes**: `Entrance is set to Custom keyframes, so add keyframes here or pick another entrance.`
+
+2. Paste this into **Entrance keyframes**. It makes the board fade in while it grows:
+
+   ```json
+   [{"opacity": 0, "transform": "scale(0.6)"}, {"opacity": 1, "transform": "scale(1)"}]
+   ```
+
+   You should see `Looks good. Press Play entrance to see it.` under the box.
+
+3. Press **Play entrance** under the preview.
+
+   You should see the board fade in and grow. **Entrance length (ms)** and **Entrance easing** still decide how long it takes and how it moves.
+
+4. To see what a mistake looks like, delete the last `]`.
+
+   You should see a line that starts with `Entrance keyframes aren't valid JSON` and names the place. The preview plays a plain fade until the text is right again. Put the `]` back.
+
+5. For the exit, set **Exit** to **Custom keyframes**, paste this into **Exit keyframes**, and press **Play exit**:
+
+   ```json
+   [{"opacity": 1, "transform": "scale(1)"}, {"opacity": 0, "transform": "scale(0.6)"}]
+   ```
+
+   You should see `Looks good. Press Play exit to see it.` under the box, and the board fade out and shrink.
+
+6. Press **Save changes**.
+
+   You should see **Settings saved**.
+
+**Big entrance** can be **Custom keyframes** too, and it uses the same **Entrance keyframes**. [Customizing](../customizing.md#custom-keyframes) lists everything a frame may hold and its limits.
 
 ## Colors and themes
 
@@ -136,7 +205,7 @@ Two more effects on the **Animations** tab are off until you turn them on:
 
 3. To use a style file of your own, copy a `.css` file into the `themes` folder inside your data folder. The line under **Start from a look** names that folder. Then replace what is in the **Theme file** field with your file's full name, such as `mytheme.css`.
 
-   You should see the preview take on what the file sets. It loads after the colors above, so it wins. The list under the field is read when the page opens, so a new file is offered there only after you reload the page. Press **Save changes** before you reload, or your unsaved changes are lost. [Customizing](../customizing.md#theme-files) lists the variables and class names a theme can change, and [custom keyframes](../customizing.md#custom-keyframes) covers your own entrance and exit.
+   You should see the preview take on what the file sets. It loads after the colors above, so it wins. The list under the field is read when the page opens, so a new file is offered there only after you reload the page. Press **Save changes** before you reload, or your unsaved changes are lost. [Customizing](../customizing.md#theme-files) lists the variables and class names a theme can change.
 
 4. Press **Save changes**.
 
@@ -148,6 +217,6 @@ If you try something and want the defaults back, press **Reset this tab**, next 
 
 Checked on 2026-12-20, against version 0.2.0.
 
-* Run: every dashboard step on this page, in a Chromium browser driven by a script, against a copy of Plinkathon on a spare port with a scratch data folder and a made-up sound and theme file. That includes the preview following unsaved slot, text and theme changes, the status lines under a sound field except the one about a file name *Windows* or Plinkathon can't use, the effects row, the big gift bomb and **Reset this tab**. **Play sound** was seen to start the file at the right level, and the page was not run on speakers. The steps for removing the added slot, changing single colors and typing a theme file name were corrected after a review and walked again on 2026-12-21.
-* Read but not run: the README for ghost balls, the jackpot zoom and what happens to a sound that cannot play, the dashboard code for a preset clearing each slot's sound, confetti and number color, and the code for when a ghost ball is due and for the status line about a file name *Windows* or Plinkathon can't use.
+* Run: every dashboard step on this page, in a Chromium browser driven by a script, against a copy of Plinkathon on a spare port with a scratch data folder and a made-up sound and theme file. That includes the preview following unsaved slot, text and theme changes, the status lines under a sound field except the one about a file name *Windows* or Plinkathon can't use, the effects row, the big gift bomb and **Reset this tab**. **Play sound** was seen to start the file at the right level, and the page was not run on speakers. Ghost balls, the jackpot zoom and your own entrance and exit were run on 2026-12-21. The steps for removing the added slot, changing single colors and typing a theme file name were corrected after a review and walked again on 2026-12-21.
+* Read but not run: the README for what happens to a sound that cannot play, the dashboard code for a preset clearing each slot's sound, confetti and number color, and the code for when a ghost ball is due and for the status line about a file name *Windows* or Plinkathon can't use.
 * Not run: anything in OBS, so the sound on stream and the look of a theme in the OBS browser are not seen. The preview played no sound in the walk, so use **Play sound** to hear a file.

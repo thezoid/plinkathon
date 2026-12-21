@@ -22,7 +22,21 @@ Treat `settings.json`, `settings.broken.json` (the old copy Plinkathon keeps whe
 
 ## Back up
 
-With Docker there is no window to close and no folder to open, because your data is in a Docker volume. In the project folder run `docker compose stop`, then `docker compose cp plinkathon:/data ../plinkathon-backup`, then `docker compose start`. You should see a new folder `plinkathon-backup` next to the project folder, with `settings.json` in it, and `tokens.json` if Twitch is connected. Treat the whole folder like a password: move it to your backup place, and do not leave it inside a git repository or in a folder other people can open. Use a new folder name for each backup. Putting a backup into a new Docker volume is not covered here.
+With Docker there is no window to close and no folder to open, because your data is in a Docker volume. Open a terminal in the project folder:
+
+1. Run `docker compose stop`.
+
+   You should see Docker say that the container `plinkathon` stopped.
+
+2. Run `docker compose cp plinkathon:/data ../plinkathon-backup`.
+
+   You should see a new folder `plinkathon-backup` next to the project folder, with `settings.json` in it, and `tokens.json` if Twitch is connected.
+
+3. Run `docker compose start`.
+
+   You should see the dashboard load again with your settings.
+
+Treat the whole folder like a password: move it to your backup place, and do not leave it inside a git repository or in a folder other people can open. Use a new folder name for each backup. Putting a backup into a new Docker volume is not covered here.
 
 For every other install:
 

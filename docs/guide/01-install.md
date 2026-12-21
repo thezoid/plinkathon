@@ -10,7 +10,7 @@ This page gets Plinkathon running on your PC. On Windows it needs no typing.
 
 ## Windows, today
 
-<!-- release: when the first Windows zip is published, change this paragraph to point at it and move the section "Windows, without Python (the zip)" to the top. -->
+<!-- release: when the first Windows zip is published, change this paragraph to point at it and move the section "Windows, without Python (the zip)" to the top. Change the install line in docs/guide/README.md too. -->
 There is no ready-made Windows download yet. For now Plinkathon starts from its source files with Python, and you never type a command: you install Python, download the ZIP, and double-click `run.bat`.
 
 1. Install Python 3.10 or newer from `python.org/downloads`. On the Windows page, *python.org* offers the *Python install manager* first and the *Windows installer (64-bit)* second. Either works. The installer has an option to add Python to your PATH, which lets Plinkathon find it, so tick it. The install manager adds the `py` command, which `run.bat` looks for first.
@@ -52,7 +52,7 @@ Use this when a Windows zip exists, or if you build one yourself with `packaging
 
 2. Double-click `plinkathon.exe`. If Windows shows *Windows protected your PC*, choose *More info*, then *Run anyway*, but only for a zip you downloaded from the project page.
 
-   You should see a window open with the dashboard line and the data folder line, and your browser open the dashboard.
+   You should see a window open with the dashboard line and the data folder line, and your browser open the dashboard. The first time, *Windows* may also ask whether `plinkathon.exe` may be reached over your network. You can say no: Plinkathon and OBS on this PC work either way.
 
 3. Keep the window open while you stream. If it looks stuck after you clicked inside it, press Enter.
 
@@ -62,8 +62,8 @@ Use this when a Windows zip exists, or if you build one yourself with `packaging
 
 ## Other ways
 
-* macOS and Linux: open a terminal in the project folder and run `./run.sh`. It needs `python3` and sets itself up the same way `run.bat` does.
-* With pip: in the project folder run `pip install .`, then `plinkathon`. Always start it from the same folder, because Plinkathon puts its `data` folder in whichever folder it starts from.
+* macOS and Linux: open a terminal in the project folder and run `./run.sh`. It needs `python3` and sets itself up the same way `run.bat` does. You should see a line that starts with `[plinkathon] dashboard:`, and the dashboard open in your browser.
+* With pip: in the project folder run `pip install .`, then `plinkathon`. Always start it from the same folder, because Plinkathon puts its `data` folder in whichever folder it starts from. You should see the same `[plinkathon] dashboard:` line and the dashboard open.
 * With Docker, below.
 
 ## Docker
@@ -94,6 +94,6 @@ Docker starts Plinkathon in a container. Because requests reach the container fr
 
 Checked on 2026-12-20.
 
-* Run: `run.bat` and `run.ps1`, each from a fresh copy of the project, in Windows PowerShell 5.1 with Python 3.14.4. Both started and served the dashboard in about 28 seconds. The token command's Python part also ran, against a scratch settings file, and printed one 32 character line. The Windows zip passed its smoke test earlier, as recorded in `docs/handoff.md`.
+* Run: `run.bat` and `run.ps1`, each from a fresh copy of the project, in Windows PowerShell 5.1 with Python 3.14.4. Both started and served the dashboard in about 28 seconds. The token command's Python part also ran, against a scratch settings file, and printed one 32 character line. The Windows zip passed its smoke test earlier, as recorded in `docs/handoff.md`. On 2026-12-21 it passed again while *Windows* had its network question open and was already blocking `plinkathon.exe` from the network.
 * Read but not run: the pages for the *Python install manager* and the *Windows installer (64-bit)*, *GitHub*'s steps for *Code* and *Download ZIP*, and Microsoft's pages on SmartScreen and Smart App Control.
 * Not run: `docker compose up` (the image itself was started in WSL on 2026-12-08), extracting a ZIP in *File Explorer*, the *More info* and *Run anyway* buttons (their names come from the project's own `START-HERE.txt` and user reports), `run.sh`, `pip install .`, the project page address, and the token box appearing in Docker.

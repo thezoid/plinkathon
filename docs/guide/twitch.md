@@ -13,13 +13,13 @@ Plinkathon ships no Twitch app and no Client ID. Each streamer registers their o
 ## Register your Twitch app
 
 1. Open the Twitch developer console applications page at https://dev.twitch.tv/console/apps and sign in. You should see the page open at that address, asking you to sign in if you are not signed in yet.
-2. Choose to register a new application. You should see a form for the new application's details.
-3. Give it a name. Any name works, for example Plinkathon plus your channel name. You should see your name in the form.
-4. Under OAuth redirect URLs, add `http://localhost:3000`. Twitch requires one address here even though Plinkathon never uses it. You should see `http://localhost:3000` entered as the redirect address.
-5. Pick the category that fits best. You should see your pick in the form.
+2. Open the *Applications* tab and press *Register Your Application*. You should see a form for the new application's details.
+3. Fill in *Name*. No other app on Twitch may have the same name, so use something like Plinkathon plus your channel name. You should see your name in the form.
+4. Under *OAuth Redirect URLs*, type `http://localhost:3000` and press *Add*. Twitch requires one address here even though Plinkathon never uses it. You should see `http://localhost:3000` entered as the redirect address.
+5. Under *Category*, pick the one that fits best. You should see your pick in the form.
 6. Set the client type to Public. Plinkathon uses no client secret, so the app must not be Confidential. You should see the client type set to Public.
-7. Tick the "I'm not a robot" box and create the application. You should see your new application among your applications.
-8. Open Manage on your new application and copy the Client ID. You should see a string of letters and digits, which is your Client ID, and you have copied it.
+7. Tick *I'm not a robot* and press *Create*. You should see your new application on the *Applications* tab, under *Developer Applications*.
+8. Press *Manage* next to your new application and copy the *Client ID*. You should see a string of letters and digits, which is your Client ID, and you have copied it.
 
 The Client ID is a string of letters and digits. It is not a secret, so you can paste it into a chat or a settings export without harm. Do not create or copy a client secret: Plinkathon never asks for one.
 
@@ -70,5 +70,5 @@ Some other things you may see:
 Checked on 2026-12-20.
 
 * Run: the dashboard side up to the first press of the connect button. A made-up Client ID in the **Client ID** field, the save, and the card changing from **Not set up** to **Not connected**, in a script-driven browser against a scratch copy of Plinkathon. Plinkathon's own connection code was tested against stand-in Twitch servers.
-* Read but not run: the Twitch console steps, in Twitch's published documentation.
+* Read but not run: the Twitch console steps, in Twitch's published documentation, compared with its page on registering an app again on 2026-12-21. That page does not mention the client type, so the words in step 6 are the least certain.
 * Not run: the Twitch console and approval page, and **Connect Twitch** against live Twitch. A label or button there may be named a little differently on your screen. If one is, tell the maintainer in an issue so this page can be corrected.
