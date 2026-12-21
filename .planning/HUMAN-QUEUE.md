@@ -4,7 +4,7 @@ UAT board: https://claude.ai/artifact/AkzaxCMUC5dgSKriAF2f6w
 
 ## Run summary
 Autonomous run started 2026-12-20 on branch `worktree-auto-20261220-171904` (stacked on gsd/phase-06-native-twitch-intake).
-Phase 6 (native Twitch intake) is built, reviewed and verified 6/6 against fakes: 582 passed, 2 skipped, frozen exe smoke 62 ok in PowerShell 5.1 and 7. Nothing ran against real Twitch. Phase 7 (Kick through Streamer.bot) is in planning.
+Phase 6 (native Twitch intake) is built, reviewed and verified 6/6 against fakes: 582 passed, 2 skipped, frozen exe smoke 62 ok in PowerShell 5.1 and 7. Nothing ran against real Twitch. Phase 7 (Kick through Streamer.bot) is built: Kick events price at their own base time and a mass gift counts once, and the README has the recipe with `examples/streamerbotKick.cs`. It was tested through the API only, with no Streamer.bot run and no live Kick event, and it has no import string yet, so roadmap criterion 1 is partial until you build, test and export the action (two items below).
 Phases 1, 3, 4 and 5 are built and wait on the owner items below. Phase 2 waits on real OBS and Streamer.bot runs.
 Nothing is pushed to main, merged or published.
 
@@ -147,6 +147,30 @@ Nothing is pushed to main, merged or published.
 - Step: Q4, let Kick resubs follow the existing Resubs drop a ball switch? yes | own switch
 - Options: all recommended | answer each
 - My recommendation: all recommended (source, own, yes, yes).
+
+### 7: Build and test the Kick action in Streamer.bot
+- Type: verify
+- Why it waits for Zoid: only the desktop app proves the documented variable names and menu labels, and its export closes roadmap criterion 1 (the import string).
+- Step: Close any running copy of Plinkathon, then start a scratch one on port 8777, because the action posts to that port.
+  - Run: `$env:PLINKATHON_DATA="$env:TEMP\pkKick"; $env:PLINKATHON_PORT="8777"; python -m plinkathon`
+  - Expect: the dashboard at http://127.0.0.1:8777/dashboard.
+- Step: On the Subs and gifts tab set Base time per Kick sub to 90 seconds and save.
+  - Expect: Settings saved.
+- Step: In Streamer.bot 1.0.5 or later, build the action from the README section "Kick, through Streamer.bot". Note any menu label or variable name that differs from the page.
+  - Expect: Save and Compile shows no error.
+- Step: Use the test option of each of the four triggers once.
+  - Expect: one Plinkathon line with 200 per trigger in the Streamer.bot log, and Recent results in the dashboard shows a base of 1:30 per sub.
+- Step: With the token line in the C# still empty, export the action to the clipboard with a generic author name, and send the string back in this session.
+  - Expect: text that a later run can decode, test and ship as the import string.
+
+### 7: Watch one real Kick gift
+- Type: verify
+- Why it waits for Zoid: Streamer.bot's documentation does not say which Kick triggers fire together, and only a real gift shows it.
+- Step: At the next real gift on your channel, or a paid gift of 3 on a test channel, open Streamer.bot's action history and note which triggers ran and in what order.
+  - Expect: one ball or batch worth the size of the gift.
+- Step: Do the same for a gift of one.
+  - Expect: one sub, not two.
+- Status: later
 
 ### 8: GitHub files bundle for the repo root
 - Type: dependency

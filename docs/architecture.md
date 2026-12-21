@@ -88,6 +88,12 @@ What never crosses to the page. The device code, both tokens, the user code outs
 
 Counting once. The mapper namespaces Twitch's message id as `twitch:<id>` and the intake drops repeats. `SubMemory` in the mapper keeps what each viewer did in the last `sameUserWindowSeconds`. `CrossSourceLedger` in `EventIntake` lets a bot's report and Twitch's report of the same sub, resub or gift count once inside `crossSourceWindowSeconds`. Both are bounded by age and by 5000 entries. The rules and their known limits are in decision 23.
 
+## Kick through Streamer.bot
+
+Kick has no receiver here. A Streamer.bot action (`examples/streamerbotKick.cs`) listens for the four Kick subscription triggers and posts each one to the same `/api/events` path as any other source, with `source` set to `kick` and no tier (decision 24). Nothing about the route, the auth rules or `queue.json` changes.
+
+Inside the intake, `isKickSource` and `InboundEvent.isTierless` mark the unit, and `baseMsFor` prices a tierless Kick unit at `kickSecondsPerSub` times its count times the happy hour multiplier. The stored tier stays `1`. `batchKey` adds a lane to the gift batch and bomb budget keys, so Kick gifts never join or eat another source's. `absorbEarlyRecipients` folds recipient gifts that arrived before their mass gift out of the open batch. `CrossSourceLedger.keyFor` returns nothing for Kick, so Kick never matches native Twitch.
+
 ## Modules
 
 | File | Responsibility |
@@ -97,7 +103,7 @@ Counting once. The mapper namespaces Twitch's message id as `twitch:<id>` and th
 | `plinkathon/config.py` | Every setting, as Pydantic models. The dashboard form is generated from this schema |
 | `plinkathon/filenames.py` | The one plain file name rule for theme and sound files (`fileNameProblem`), decided from the name alone with no filesystem access, and the plain sentences for each way a name breaks it |
 | `plinkathon/redact.py` | Removes what the schema marks secret (the `secret` widget, `secretPart`), for exports and defaults. No hand-kept list |
-| `plinkathon/events.py` | `InboundEvent` (forgiving aliases), tier normalization, dedupe, gift batching, bomb suppression, `planDrops` |
+| `plinkathon/events.py` | `InboundEvent` (forgiving aliases), tier normalization, dedupe, gift batching, bomb suppression, `planDrops`, and the Kick parts: `isKickSource`, tierless pricing in `baseMsFor`, the lane in `batchKey`, `absorbEarlyRecipients`, no ledger |
 | `plinkathon/plinko.py` | Weighted slot pick, peg path for a slot, slot math, pass-through |
 | `plinkathon/engine.py` | Queue, presence state machine, launch and land, stats, logs, output dispatch, OBS notifications |
 | `plinkathon/outputs.py` | Builds and sends templated HTTP requests with retries and signatures. `deliver` is the one place for two rules: an output with `skipZero` sends nothing for a result of 0 seconds and returns a skipped record (`skippedRecord`), and after a read or write timeout, a reset or a dropped connection an output that is not `resendSafe` is tried once and not retried. Connect and pool timeouts, refused connections and 5xx still retry (a gateway 5xx says nothing about whether the timer applied the request, so it can add the time twice) |
