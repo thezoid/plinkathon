@@ -11,7 +11,7 @@ import uuid
 from collections import OrderedDict
 from typing import Literal
 
-from pydantic import AliasChoices, BaseModel, Field, field_validator
+from pydantic import AliasChoices, BaseModel, Field, field_validator, model_validator
 
 from .config import EventSettings, crossSourceWindowSeconds
 
@@ -35,6 +35,17 @@ class InboundEvent(BaseModel):
     def isTierless(self) -> bool:
         """A Kick event that did not send a tier. Kick has no tiers, so it is priced by its own base time."""
         return isKickSource(self.source) and "tier" not in self.model_fields_set
+
+    @model_validator(mode="before")
+    @classmethod
+    def dropBlankTier(cls, data):
+        """A tier sent as null, empty or only spaces counts as not sent. Other sources read that as tier 1 already."""
+        if not isinstance(data, dict) or "tier" not in data:
+            return data
+        value = data["tier"]
+        if value is not None and str(value).strip():
+            return data
+        return {key: item for key, item in data.items() if key != "tier"}
 
     @field_validator("tier", mode="before")
     @classmethod
