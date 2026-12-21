@@ -247,6 +247,8 @@ div:has(> .slotTable) { container-type: inline-size; }
 .presetSwatches span { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); }
 
 .extraBox { margin-top: 22px; padding: 16px; border-radius: 12px; background: var(--plum); display: grid; gap: 12px; }
+.obsProblems { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--candy); font-size: 14px; overflow-wrap: anywhere; }
+.obsProblems:empty { display: none; }
 .snippet { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: start; }
 .snippet pre { margin: 0; padding: 10px 12px; background: var(--panel); border-radius: 10px; overflow-x: auto; font: 13px/1.5 var(--mono); white-space: pre-wrap; word-break: break-all; }
 .snippetLabel { font-size: 14px; color: var(--muted); }

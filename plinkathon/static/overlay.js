@@ -841,6 +841,7 @@ function setPresence(next, animate, name = "normal") {
 
 function handle(msg) {
   if (msg.type === "hello") {
+    if (isOutdated(msg.version)) return location.reload();
     applyConfig(msg.config);
     state.feed = (msg.recent || []).slice(0, 12);
     renderFeed(false);
@@ -862,6 +863,16 @@ function handle(msg) {
     if (entry.instant) landingEffects(entry, performance.now(), false);
     addToFeed(entry);
   }
+}
+
+// An upgrade restarts the server while this page stays open in OBS, still running the old script. The first hello says
+// which version the page came with, a later one with another version means reload. The preview leaves that to the dashboard.
+let pageVersion = null;
+
+function isOutdated(version) {
+  if (isPreview || !version) return false;
+  pageVersion = pageVersion || version;
+  return version !== pageVersion;
 }
 
 function connect() {

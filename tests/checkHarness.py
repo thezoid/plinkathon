@@ -67,8 +67,9 @@ def logTail(logFile):
     return Path(logFile.name).read_text(encoding="utf-8", errors="replace")[-2000:]
 
 
-def startServer(dataDir, port, logFile):
-    env = {**os.environ, "PYTHONPATH": str(repoRoot), "PLINKATHON_DATA": str(dataDir), "PLINKATHON_PORT": str(port), "PLINKATHON_HOST": "127.0.0.1", "PLINKATHON_OPEN_BROWSER": "0"}
+def startServer(dataDir, port, logFile, codeRoot=repoRoot):
+    """codeRoot holds the plinkathon package to run, for a check that needs two versions."""
+    env = {**os.environ, "PYTHONPATH": str(codeRoot), "PLINKATHON_DATA": str(dataDir), "PLINKATHON_PORT": str(port), "PLINKATHON_HOST": "127.0.0.1", "PLINKATHON_OPEN_BROWSER": "0"}
     process = subprocess.Popen([venvPython(), "-m", "plinkathon"], cwd=str(dataDir), env=env, stdout=logFile, stderr=subprocess.STDOUT)
     end = time.time() + startLimitS
     while time.time() < end:

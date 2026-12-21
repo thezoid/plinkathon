@@ -176,7 +176,7 @@ function setStatus(status) {
   const obsPill = $("obsPill");
   obsPill.classList.toggle("good", obs === "connected");
   obsPill.classList.toggle("bad", obs.startsWith("error"));
-  obsPill.querySelector(".pillText").textContent = obs === "connected" ? `OBS connected${status.obsVersion ? ` (${status.obsVersion})` : ""}` : obs === "disabled" ? "OBS off" : obs === "connecting" ? "Connecting to OBS" : "OBS not reachable";
+  obsPill.querySelector(".pillText").textContent = obsPillText(obs, status.obsVersion);
   obsPill.title = obs;
   twitchSetPill(status.twitch);
   twitchStatusChanged(status.twitch);
@@ -198,6 +198,23 @@ function setStatus(status) {
   $("queuePill").textContent = `${waiting} ball${waiting === 1 ? "" : "s"} in play`;
   const line = $("obsStatusLine");
   if (line) line.textContent = `Status: ${obs}`;
+  refreshObsProblems();
+}
+
+function obsPillText(obs, version) {
+  if (obs === "connected") return `OBS connected${version ? ` (${version})` : ""}`;
+  if (obs === "disabled") return "OBS off";
+  if (obs === "connecting") return "Connecting to OBS";
+  return obs.includes("password") ? "Check the OBS password" : "OBS not reachable";
+}
+
+// Sources OBS doesn't have. The status only says how many there are, because their names need the token.
+async function refreshObsProblems() {
+  if (!ui.saved) return; // the settings load asks for the token first
+  const turn = refreshObsProblems.turn = (refreshObsProblems.turn || 0) + 1;
+  const { problems } = ui.status?.obsProblems ? await apiFetch("/api/obs/problems").catch((err) => ({ problems: [`Couldn't read the OBS problems: ${err.message}`] })) : { problems: [] };
+  if (turn !== refreshObsProblems.turn) return; // a newer status is already being shown
+  $("obsProblems")?.replaceChildren(...problems.map((text) => el("li", { text })));
 }
 
 function renderStats(stats) {
@@ -764,14 +781,17 @@ function sectionExtrasAfter(section) {
     ]);
   }
   if (section === "obs") {
+    setTimeout(refreshObsProblems); // once this box is on the page
     return el("div", { class: "extraBox" }, [
       el("h3", { text: "Pick sources from OBS" }),
       el("p", { class: "hint", text: "Save with Connect to OBS on, then fetch your sources so the fields above autocomplete." }),
       el("p", { class: "hint", id: "obsStatusLine", text: `Status: ${ui.status?.obs || "checking"}` }),
+      el("ul", { class: "obsProblems", id: "obsProblems" }),
       el("div", { class: "buttonRow" }, el("button", { type: "button", text: "Fetch OBS sources", onclick: async () => {
         try {
           const data = await apiFetch("/api/obs/sources");
-          if (data.status !== "connected") return toast(`OBS isn't connected: ${data.status}`, true);
+          if (data.status !== "connected") return toast(`OBS isn't connected: ${data.status.replace("error: ", "")}`, true);
+          if (!data.inputs) return toast("OBS is connected but didn't send its sources. Press Fetch OBS sources again.", true);
           $("obsInputs").replaceChildren(...data.inputs.map((i) => el("option", { value: i.name, label: i.kind })));
           toast(`Found ${data.inputs.length} sources`);
         } catch (err) { toast(err.message, true); }
