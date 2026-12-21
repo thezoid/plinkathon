@@ -385,7 +385,7 @@ print("main returned")
     )
     port = freePort()
     environment = {**os.environ, "PYTHONPATH": str(repoRoot), "PLINKATHON_DATA": str(tmp_path / "data"), "PLINKATHON_PORT": str(port), "PLINKATHON_HOST": "127.0.0.1", "PLINKATHON_OPEN_BROWSER": "0"}
-    finished = subprocess.run([sys.executable, str(wrapper)], cwd=str(tmp_path), env=environment, capture_output=True, text=True, timeout=40)
+    finished = subprocess.run([sys.executable, str(wrapper)], cwd=str(tmp_path), env=environment, capture_output=True, text=True, timeout=startLimitS)
     assert finished.returncode == 0, finished.stdout + finished.stderr
     assert "Traceback" not in finished.stderr
     assert "main returned" in finished.stdout
