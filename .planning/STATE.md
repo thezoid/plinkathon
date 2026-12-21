@@ -177,6 +177,7 @@ None.
 | 03 | human_needed: code, review, security, validation and smoke done at 01481d3; waits on owner question 1 (token-free /sounds/{name}), the fallback order answer, the provisional design picks and real OBS playback (phase 2) | /gsd-verify-work 3 |
 | 04 | human_needed: 4/4 criteria verified in headless Chromium and the full suite; waits on OBS 30 playback and idle cost (phase 2), the owner's looks-and-feel UAT, a frozen-exe smoke rerun at the current head and the five owner questions in 04-07-SUMMARY.md | /gsd-verify-work 4 |
 | 05 | human_needed: 4/4 criteria verified at b3d4442 (423 passed, all check scripts, frozen exe smoke 54 ok in 5.1 and 7); waits on real-product replays of Subathon Manager and Mix It Up, the owner's looks-and-copy pass, the five owner questions in 05-05-SUMMARY.md and OBS 30 (phase 2) | /gsd-verify-work 5 |
+| 06 | human_needed: 6/6 criteria verified against fakes at 6577193 (582 passed, Twitch card check, frozen exe smoke 62 ok in 5.1 and 7); waits on the live Twitch login, the 4 hour refresh, real payloads, certificates from the exe, the card look and the eight owner questions in 06-07-SUMMARY.md | /gsd-verify-work 6 |
 
 ## Deferred Items
 

@@ -4,7 +4,7 @@ UAT board: https://claude.ai/artifact/AkzaxCMUC5dgSKriAF2f6w
 
 ## Run summary
 Autonomous run started 2026-12-20 on branch `worktree-auto-20261220-171904` (stacked on gsd/phase-06-native-twitch-intake).
-Phase 6 (native Twitch intake) finished plan 06-07: 574 passed, 2 skipped, 13 browser checks and the frozen exe smoke in PowerShell 5.1 and 7 all ok, every check against fakes.
+Phase 6 (native Twitch intake) is built, reviewed and verified 6/6 against fakes: 582 passed, 2 skipped, frozen exe smoke 62 ok in PowerShell 5.1 and 7. Nothing ran against real Twitch. Phase 7 (Kick through Streamer.bot) is in planning.
 Phases 1, 3, 4 and 5 are built and wait on the owner items below. Phase 2 waits on real OBS and Streamer.bot runs.
 Nothing is pushed to main, merged or published.
 
@@ -121,6 +121,32 @@ Nothing is pushed to main, merged or published.
 - Step: Q8, keep the gap note with no minimum length? keep | minimum
 - Options: all recommended | answer each
 - My recommendation: all recommended (keep, keep, keep, keep, name, fine, no, keep).
+
+### 6: Twitch card UI fixes
+- Type: decision
+- Why it waits for Zoid: the UI review scored the card 19/24 with no blockers; these change how the card looks and reads.
+- Step: Fix 1, when the first status check fails the card stays on "Checking Twitch" until a reload. Add an in-card message with a Check again button.
+- Step: Fix 2, the disabled Connect Twitch button still looks like the main action. Give it a muted style.
+- Step: Fix 3, the dot beside the gap note sits about 2 px low.
+- Options: fix all three | only fix 1 | leave
+- My recommendation: fix all three (small dashboard changes, no server change).
+
+### 6: Accepted token-holder risk
+- Type: decision
+- Why it waits for Zoid: the plan accepted this risk without asking you (06-SECURITY.md AR-01). Someone holding your API token could post a fake sub that hides one real Twitch sub inside 60 seconds.
+- Step: Pick one option below.
+- Options: accept | mitigate
+- My recommendation: accept (whoever holds the token can already add balls at will).
+
+### 7: Kick event questions
+- Type: decision
+- Why it waits for Zoid: four choices taken for phase 7 without you (07-CONTEXT.md); the build follows the first option of each.
+- Step: Q1, recognise a Kick event by the source word `kick` in the event? source | platform field
+- Step: Q2, give Kick its own base time, default 60 seconds? own | tier 1
+- Step: Q3, apply the happy hour multiplier to Kick too? yes | no
+- Step: Q4, let Kick resubs follow the existing Resubs drop a ball switch? yes | own switch
+- Options: all recommended | answer each
+- My recommendation: all recommended (source, own, yes, yes).
 
 ### 8: GitHub files bundle for the repo root
 - Type: dependency
