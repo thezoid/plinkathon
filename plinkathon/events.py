@@ -115,6 +115,13 @@ def baseMsFor(unit: dict, cfg: EventSettings) -> int:
     return int(cfg.secondsPerSub * tierMultiplier(unit["tier"], cfg) * unit["count"] * cfg.globalMultiplier * 1000)
 
 
+def batchKey(unit: dict) -> tuple[str, str, str]:
+    """Who is gifting, at which price, in which lane. A tierless Kick unit keeps its own price (none), and Kick shares nothing with other sources."""
+    isKick = isKickSource(unit["source"])
+    tier = "none" if unit.get("tierless") else unit["tier"]
+    return (unit["user"].lower(), tier, "kick" if isKick else "")
+
+
 def splitMs(totalMs: int, parts: int) -> list[int]:
     share, extra = divmod(totalMs, parts)
     return [share + (1 if i < extra else 0) for i in range(parts)]
@@ -140,9 +147,13 @@ class CrossSourceLedger:
 
     @staticmethod
     def keyFor(unit: dict) -> tuple | None:
-        """None means never match: anonymous viewers (two anonymous gifts may be different people) and custom events."""
+        """None means never match: anonymous viewers (two anonymous gifts may be different people) and custom events.
+
+        Kick never matches either. The ledger pairs native Twitch with a bot reporting the same Twitch sub,
+        and a Kick viewer who shares a name with a Twitch viewer is a different person.
+        """
         user = unit["user"].lower()
-        if unit["type"] == "custom" or user == "anonymous":
+        if unit["type"] == "custom" or user == "anonymous" or isKickSource(unit["source"]):
             return None
         tier = "1" if unit["tier"] == "prime" else unit["tier"]
         return (user, tier, "gift" if unit["type"] == "gift" else "paid")
@@ -180,8 +191,8 @@ class EventIntake:
     def __init__(self, dedupeSize: int = 1000):
         self.seenIds: OrderedDict[str, None] = OrderedDict()
         self.dedupeSize = dedupeSize
-        self.openBatches: dict[tuple[str, str], dict] = {}
-        self.bombBudget: dict[tuple[str, str], dict] = {}
+        self.openBatches: dict[tuple[str, str, str], dict] = {}
+        self.bombBudget: dict[tuple[str, str, str], dict] = {}
         self.ledger = CrossSourceLedger()
 
     def isDuplicate(self, eventId: str | None) -> bool:
@@ -213,9 +224,10 @@ class EventIntake:
             "source": encodable(event.source),
             "tierless": event.isTierless,
         }
-        key = (unit["user"].lower(), unit["tier"])
+        key = batchKey(unit)
         if event.type == "gift":
-            self.recordBombBudget(unit, key, cfg, now)
+            early = self.absorbEarlyRecipients(unit, key, cfg)
+            self.recordBombBudget(unit, key, cfg, now, early)
 
         ledgerKey, side = self.ledger.keyFor(unit), self.ledger.sideOf(unit)
         if ledgerKey is not None:
@@ -228,7 +240,22 @@ class EventIntake:
             self.ledger.credit(ledgerKey, side, counted, now)
         return status, ready
 
-    def recordBombBudget(self, unit: dict, key: tuple[str, str], cfg: EventSettings, now: int) -> None:
+    def absorbEarlyRecipients(self, unit: dict, key: tuple[str, str, str], cfg: EventSettings) -> int:
+        """Kick only: recipient gifts that arrived before their mass gift sit in an open batch and belong to it.
+
+        Takes up to the mass gift's size out of that batch and returns how many it took. The mass gift stays one unit.
+        """
+        batch = self.openBatches.get(key)
+        isMassGift = unit["type"] == "gift" and unit["count"] > 1 and isKickSource(unit["source"])
+        if not (isMassGift and cfg.suppressBombChildren and batch):
+            return 0
+        taken = min(batch["unit"]["count"], unit["count"])
+        batch["unit"]["count"] -= taken
+        if batch["unit"]["count"] == 0:
+            del self.openBatches[key]
+        return taken
+
+    def recordBombBudget(self, unit: dict, key: tuple[str, str, str], cfg: EventSettings, now: int, early: int = 0) -> None:
         """A bomb or community gift from a bot or script: its later per-recipient events get eaten.
 
         Native Twitch sends no per-recipient gift events, so only other sources add budget. It is
@@ -238,10 +265,10 @@ class EventIntake:
         if unit["count"] <= 1 or not cfg.suppressBombChildren or unit["source"] == "twitch":
             return
         budget = self.bombBudget.get(key)
-        remaining = (budget["remaining"] if budget and budget["expiresAt"] > now else 0) + unit["count"]
+        remaining = (budget["remaining"] if budget and budget["expiresAt"] > now else 0) + unit["count"] - early
         self.bombBudget[key] = {"remaining": remaining, "expiresAt": now + cfg.bombSuppressSeconds * 1000}
 
-    def route(self, unit: dict, isBomb: bool, key: tuple[str, str], cfg: EventSettings, now: int) -> tuple[str, list[dict]]:
+    def route(self, unit: dict, isBomb: bool, key: tuple[str, str, str], cfg: EventSettings, now: int) -> tuple[str, list[dict]]:
         """Decides what happens to a counted unit: straight through, eaten by a bomb, or batched."""
         if unit["type"] != "gift" or isBomb:
             return "accepted", [unit]
@@ -252,7 +279,7 @@ class EventIntake:
         self.addToBatch(unit, key, cfg, now)
         return "batched", []
 
-    def eatenByBomb(self, unit: dict, key: tuple[str, str], cfg: EventSettings, now: int) -> bool:
+    def eatenByBomb(self, unit: dict, key: tuple[str, str, str], cfg: EventSettings, now: int) -> bool:
         if not cfg.suppressBombChildren or unit["source"] == "twitch":
             return False
         budget = self.bombBudget.get(key)
@@ -261,7 +288,7 @@ class EventIntake:
         budget["remaining"] -= 1
         return True
 
-    def addToBatch(self, unit: dict, key: tuple[str, str], cfg: EventSettings, now: int) -> None:
+    def addToBatch(self, unit: dict, key: tuple[str, str, str], cfg: EventSettings, now: int) -> None:
         batch = self.openBatches.get(key)
         if batch:
             batch["unit"]["count"] += 1

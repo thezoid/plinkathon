@@ -106,3 +106,105 @@ def testOldSettingsAndTheSchemaOfferTheKickBase(tmp_path, client):
     assert Engine(old).settings.events.kickSecondsPerSub == 60
     field = client.get("/api/settings/schema").json()["$defs"]["EventSettings"]["properties"]["kickSecondsPerSub"]
     assert (field["title"], field["widget"]) == ("Base time per Kick sub", "duration")
+
+
+class Tally:
+    """Feeds events into one intake and totals the subs that would drop, open batches drained at the end."""
+
+    def __init__(self, **settings):
+        self.intake = EventIntake()
+        self.cfg = EventSettings(**settings)
+        self.units: list[dict] = []
+
+    def send(self, now: int, source: str, kind: str = "gift", count: int = 1, user: str = "Gifter", **fields) -> str:
+        event = InboundEvent(type=kind, source=source, user=user, count=count, **fields)
+        status, ready = self.intake.receive(event, self.cfg, now)
+        self.units += ready
+        return status
+
+    def drained(self) -> list[dict]:
+        return self.units + self.intake.flushDue(10**9, force=True)
+
+    def total(self) -> int:
+        return sum(unit["count"] for unit in self.drained())
+
+
+@pytest.mark.parametrize("before, after", [(0, 5), (3, 2), (5, 0)])
+def testMassGiftWithRecipientsInAnyOrderCountsOnce(before, after):
+    tally = Tally()
+    for i in range(before):
+        assert tally.send(i * 100, "kick") == "batched"
+    assert tally.send(500, "kick", count=5) == "accepted"
+    assert [tally.send(600 + i, "kick") for i in range(after)] == ["suppressed"] * after
+    units = tally.drained()
+    assert [unit["count"] for unit in units] == [5]
+
+
+def testSinglesBeyondTheMassGiftStillCount():
+    tally = Tally()
+    for i in range(7):
+        tally.send(i * 100, "kick")
+    tally.send(800, "kick", count=5)
+    assert tally.total() == 7
+    tally = Tally()
+    for i in range(3):
+        tally.send(i * 100, "kick")
+    tally.send(400, "kick", count=5)
+    statuses = [tally.send(500 + i, "kick") for i in range(3)]
+    assert statuses == ["suppressed", "suppressed", "batched"]
+    assert tally.total() == 6
+
+
+@pytest.mark.parametrize("massFirst", [False, True])
+def testLateRecipientsAndTheSwitchOffAreKnownDoubleCounts(massFirst):
+    """Limits, pinned so a change is noticed: no grouping window, or no bomb rule, means N recipients plus the mass gift."""
+    tally = Tally(giftBatchWindowMs=0, suppressBombChildren=False)
+    if massFirst:
+        tally.send(0, "kick", count=5)
+    for i in range(5):
+        tally.send(100 + i, "kick")
+    if not massFirst:
+        tally.send(900, "kick", count=5)
+    assert tally.total() == 10
+    early = Tally(giftBatchWindowMs=0)
+    for i in range(5):
+        early.send(i, "kick")
+    early.send(900, "kick", count=5)
+    assert early.total() == 10
+
+
+@pytest.mark.parametrize("first, second", [("kick", "twitch"), ("twitch", "kick")])
+def testKickNeverMatchesNativeTwitch(first, second):
+    tally = Tally()
+    assert tally.send(0, first, kind="sub", user="Viewer") == "accepted"
+    assert tally.send(1000, second, kind="sub", user="Viewer") == "accepted"
+    assert tally.total() == 2
+
+
+def testKickKeepsItsOwnBudgetsAndBatches():
+    tally = Tally()
+    tally.send(0, "api", count=5)
+    assert tally.send(100, "kick") == "batched"
+    assert tally.send(200, "api") == "suppressed"
+    other = Tally()
+    other.send(0, "kick", count=5)
+    assert other.send(100, "api") == "batched"
+    batches = Tally()
+    batches.send(0, "api")
+    batches.send(100, "kick")
+    assert len(batches.intake.openBatches) == 2
+    assert batches.total() == 2
+
+
+def testTieredAndTierlessKickGiftsStayApart():
+    tally = Tally(secondsPerSub=45, kickSecondsPerSub=90)
+    tally.send(0, "kick")
+    tally.send(100, "kick", tier="1")
+    assert len(tally.intake.openBatches) == 2
+    assert sorted(baseMsFor(unit, tally.cfg) for unit in tally.drained()) == [45000, 90000]
+
+
+def testAnonymousKickGiftsShareOneLane():
+    tally = Tally()
+    tally.send(0, "kick", count=3, user="anonymous")
+    assert tally.send(100, "kick", user="anonymous") == "suppressed"
