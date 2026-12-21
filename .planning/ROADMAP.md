@@ -61,7 +61,17 @@ Plans:
   3. Against real OBS with password auth, a result updates a text source (GDI+ and FreeType), restarts a media source and broadcasts a custom event; a wrong password or a wrong source name shows a readable error, a wrong password stops the retry loop, and the app recovers after OBS restarts
   4. A sub sent from a real Streamer.bot action drops a ball, and the result arrives in a Streamer.bot action with the right seconds; the variable names in the README match what Streamer.bot actually provides
   5. After the app is upgraded to a new version, OBS shows the new overlay without the streamer using "Refresh cache of current page"
-**Plans**: TBD
+**Plans:** 3 plans
+
+Plans:
+**Wave 1**
+- [ ] 02-01-PLAN.md: OBS client order, memory, refused login and missing sources, no-cache files and the overlay's own reload (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 02-02-PLAN.md: tests/checkObs.py and the runs on OBS 30.2.3 and 33.0.3 (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 02-03-PLAN.md: Records, guide pages, owner queue and the phase gate (wave 3)
 
 ### Phase 3: Slot effects and sound packs
 **Goal**: A streamer can make the board sound and look their own: audio files replace the synthesized sounds, and each slot can land with its own sound, confetti and floating number color
