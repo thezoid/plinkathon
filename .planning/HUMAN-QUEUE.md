@@ -6,7 +6,7 @@ UAT board: https://claude.ai/artifact/AkzaxCMUC5dgSKriAF2f6w
 Autonomous run started 2026-12-20 on branch `worktree-auto-20261220-171904` (stacked on gsd/phase-06-native-twitch-intake).
 Phase 6 (native Twitch intake) is built, reviewed and verified 6/6 against fakes: 582 passed, 2 skipped, frozen exe smoke 62 ok in PowerShell 5.1 and 7. Nothing ran against real Twitch. Phase 7 (Kick through Streamer.bot) is built: Kick events price at their own base time and a mass gift counts once, and the README has the recipe with `examples/streamerbotKick.cs`. It was tested through the API only, with no Streamer.bot run and no live Kick event, and it has no import string yet, so roadmap criterion 1 is partial until you build, test and export the action (two items below).
 Phases 1, 3, 4 and 5 are built and wait on the owner items below. Phase 2 waits on real OBS and Streamer.bot runs.
-Phase 07.1 (setup guide) is built: `docs/guide/` has an index, eleven numbered pages and the Twitch page, six dashboard pictures from a script that masks secrets, and a test that fails when a bold dashboard name is no longer on screen. The README and START-HERE.txt link it. Every Plinkathon-side step was walked in headless Chromium. No OBS, Streamer.bot, Twitch, Kick, Windows warning or Docker step was run, and nobody new has read it yet: the two 07.1 items below are those checks.
+Phase 07.1 (setup guide) is built: `docs/guide/` has an index, eleven numbered pages and the Twitch page, six dashboard pictures from a script that masks secrets, and a test that fails when a bold dashboard name is no longer on screen. The README and START-HERE.txt link it. The dashboard steps were walked in headless Chromium, except pressing Connect Twitch. No OBS, Streamer.bot, Twitch, Kick, Windows warning or Docker step was run, and nobody new has read it yet: the two 07.1 items below are those checks.
 Nothing is pushed to main, merged or published.
 
 ### Release: open the phase 1 pull request to main
@@ -188,6 +188,9 @@ Nothing is pushed to main, merged or published.
 - Type: verify
 - Why it waits for Zoid: only someone who has never used Plinkathon can show where the pages lose a new reader.
 - Step: Find one person who has never used Plinkathon and sit them at a PC with OBS. Tell them only: "start at the guide index and get a ball falling in OBS". Do not help.
+- Step: Before they start, download the build that matches the guide on their PC, because the project page still offers the older one from main. Hand them this ZIP at the download step.
+  - Run: `start https://github.com/thezoid/plinkathon/archive/refs/heads/worktree-auto-20261220-171904.zip`
+  - Expect: a ZIP whose folder holds run.bat and docs\guide.
 - Step: Open the guide index for them on GitHub, on this session's branch, because main does not have it yet.
   - Run: `start https://github.com/thezoid/plinkathon/blob/worktree-auto-20261220-171904/docs/guide/README.md`
   - Expect: the guide index opens in the browser, and its pages show their pictures.
@@ -199,7 +202,7 @@ Nothing is pushed to main, merged or published.
 
 ### 07.1: Follow the third-party steps in the real apps
 - Type: verify
-- Why it waits for Zoid: the guide's steps in other products come from their documentation, read on 2026-12-20. None was run, and each page says so under What was checked. Note any name or label that differs from the page.
+- Why it waits for Zoid: the guide's steps in other products come from their documentation, read on 2026-12-20 (the timers on 2026-12-09). None was run, and each page says so under What was checked. Note any name or label that differs from the page.
 - Step: OBS source, page 03. In OBS press the + under Sources, choose Browser, paste the Board and list address, set Width 640 and Height 900, tick Control audio via OBS, leave Shutdown source when not visible off, and confirm.
   - Expect: the source looks empty, the top bar of the dashboard says 1 overlay open, and Sub under Try it drops a ball in OBS.
 - Step: OBS audio, page 03. Open the audio mixer in OBS after adding the source.
@@ -214,8 +217,8 @@ Nothing is pushed to main, merged or published.
   - Expect: a message about a refused login. Tell me whether it reads `OBS rejected the login` or a line with 4009 in it.
 - Step: Streamer.bot subs, page 04. Build the Subscription and Gift Bomb actions from the page: the Twitch trigger, then Core, Network, Fetch URL, with the address in URL and any word in Variable Name.
   - Expect: the test option on each trigger drops a ball in Plinkathon and adds a row under Recent results.
-- Step: Streamer.bot variables, page 04. In a real Subscription and a real Gift Bomb, read what `%user%`, `%tier%`, `%gifts%` and `%fromGiftBomb%` came through as.
-  - Expect: no empty value in the Plinkathon row.
+- Step: Streamer.bot variables, page 04. Build the Gift Subscription action from the page too. After a real Subscription, a real Gift Subscription and a real Gift Bomb, open Streamer.bot's action history and read what `%user%`, `%tier%`, `%gifts%` and `%fromGiftBomb%` came through as.
+  - Expect: every variable the page uses for that trigger has a value.
 - Step: Streamer.bot results, page 06. In Streamer.bot open Servers/Clients, then HTTP Server, start it and turn on Auto Start. Make the action `Plinko Result` that adds `%resultSeconds%` to your timer.
   - Expect: the server shows as started, and the action is in the list.
 - Step: Streamer.bot results, page 06. In the dashboard add the Streamer.bot action output on Send results and press Send test.
@@ -226,23 +229,29 @@ Nothing is pushed to main, merged or published.
   - Expect: see that item.
 - Step: Timers, page 06. These are the existing item "5: Replay timer presets against the real apps". Stagetimer needs a paid plan, so skip it unless you have one.
   - Expect: see that item.
-- Step: Windows warning, pages 01 and 11. When a Windows zip exists, or from a copy you build with packaging\build.ps1, open plinkathon.exe on a PC with Smart App Control or SmartScreen on.
+- Step: Windows warning, pages 01 and 11. Download the Windows zip in a browser on a PC with Smart App Control or SmartScreen on, then open plinkathon.exe. A zip you built yourself has to be uploaded somewhere private and downloaded first, because Windows checks files that came from the web.
   - Expect: the page's words match what Windows shows (More info, Run anyway), or a block with no way past that the page tells the reader to get around with the Python route.
 - Step: Python install, page 01. On a PC with no Python, install it as the page says and double-click run.bat from the downloaded source ZIP.
   - Expect: the first start takes about half a minute, prints the dashboard line, and the browser opens by itself.
 - Step: Downloaded script, page 11. If run.ps1 from a downloaded ZIP is refused, run the unblock command from the page.
   - Run: `Unblock-File .\run.ps1`
   - Expect: run.ps1 then starts.
-- Step: Docker, page 01. In the source folder start the container.
+- Step: Docker, page 01. Close any running copy of Plinkathon first, because the container uses port 8777. Then start the container in the source folder.
   - Run: `docker compose up -d`
   - Expect: Docker builds the image and starts a container named plinkathon.
-- Step: Docker token, page 01 and the README. Open http://127.0.0.1:8777/dashboard when no other copy uses 8777. Do this when you are not streaming.
+- Step: Docker token, page 01 and the README. Open http://127.0.0.1:8777/dashboard. Do this when you are not streaming.
   - Expect: a box titled Paste your API token.
 - Step: Docker token, page 01 and the README. Print only the token.
   - Run: `docker compose exec plinkathon python -c "import json; print(json.load(open('/data/settings.json'))['access']['apiToken'])"`
-  - Expect: one line of about 32 letters and digits. Paste it, press Use token, and the dashboard loads.
-- Step: Docker upgrade, page 10. Rename the project folder, run docker compose up -d again, and look at the data.
-  - Expect: your settings are still there. Tell me if the volume came up empty.
+  - Expect: one line of 32 characters: letters, digits, and sometimes hyphens or underscores. Paste the whole line, press Use token, and the dashboard loads.
+- Step: Docker backup, page 09. Run the three backup commands from the page in the source folder.
+  - Expect: a folder plinkathon-backup next to the source folder, with settings.json in it.
+- Step: Docker upgrade, page 10. Stop the container from the old folder name first, because the old container keeps the name plinkathon.
+  - Run: `docker compose down`
+  - Expect: the container is removed. The volume with your data stays.
+- Step: Docker upgrade, page 10. Rename the source folder, open a terminal in it and start the container again.
+  - Run: `docker compose up -d`
+  - Expect: either your settings or a fresh board. Tell me which. If it is a fresh board, run docker compose down, give the folder its old name and start again to get your settings back.
 - Step: A real move, page 09. Copy a stopped Plinkathon data folder to a second PC and start Plinkathon there.
   - Expect: your settings, results and API token carry over. Tell me whether Connect Twitch has to be pressed again.
 - Step: macOS or Linux, page 01. If you have one, run ./run.sh from the source folder.
