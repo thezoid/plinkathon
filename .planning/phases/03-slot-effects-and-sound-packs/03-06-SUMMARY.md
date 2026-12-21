@@ -134,8 +134,8 @@ all checks passed
 
 Screenshots from the last run (full page, rows 1 and 2 open, slot 1 landing sound tick.wav; in the scratchpad, not the repo):
 
-- `C:\Users\brand\AppData\Local\Temp\claude\s\820066815443\scratchpad\s06\shots\boardSlots1280.png`
-- `C:\Users\brand\AppData\Local\Temp\claude\s\820066815443\scratchpad\s06\shots\boardSlots560.png`
+- `%TEMP%\claude\s\820066815443\scratchpad\s06\shots\boardSlots1280.png`
+- `%TEMP%\claude\s\820066815443\scratchpad\s06\shots\boardSlots560.png`
 
 To regenerate: `python tests/checkSlotTable.py --shots <folder>`. Things only a person can judge: the look of the plum inset against the table, that Play sound sounds right for a slot, the 560 px layout (the table scrolls sideways; the detail grid sits inside that scroll), and the hint wording.
 

@@ -153,8 +153,8 @@ all checks passed
 
 Screenshots of `/overlay?bg` with the floating number showing (the script does not judge them; the owner should confirm the pale and the dark number stay readable on the board):
 
-- `C:\Users\brand\AppData\Local\Temp\claude\s\820066815443\scratchpad\shots\floaterPale.png` (`#FFF4E0`)
-- `C:\Users\brand\AppData\Local\Temp\claude\s\820066815443\scratchpad\shots\floaterDark.png` (`#1E1433`)
+- `%TEMP%\claude\s\820066815443\scratchpad\shots\floaterPale.png` (`#FFF4E0`)
+- `%TEMP%\claude\s\820066815443\scratchpad\shots\floaterDark.png` (`#1E1433`)
 
 These live in the session scratchpad, which a reboot or cleanup can clear; re-create them with `python tests/checkSlotEffects.py --shots <folder>`. Also for UAT in real OBS: slot sound and confetti feel, and a raid of instant jackpots on the stream PC.
 

@@ -93,7 +93,7 @@ Tracer gate: the task 1 `<verify>` (a fresh `-Build` run in Windows PowerShell 5
 
 ## Phase gate
 
-All steps ran from the repo root at commit `67a60b0` with a clean tree (`git status --short` printed nothing before them). The code at the final commit is the same as at `67a60b0`, only docs and planning files differ. Scratch files and screenshots were in `C:\Users\brand\AppData\Local\Temp\claude\s\820066815443\scratchpad\s07` (`TEMP` pointed at its `tmp` folder).
+All steps ran from the repo root at commit `67a60b0` with a clean tree (`git status --short` printed nothing before them). The code at the final commit is the same as at `67a60b0`, only docs and planning files differ. Scratch files and screenshots were in `%TEMP%\claude\s\820066815443\scratchpad\s07` (`TEMP` pointed at its `tmp` folder).
 
 | Step | Command | Exit | Result |
 | :-- | :-- | :-- | :-- |
@@ -147,7 +147,7 @@ None. No file other than the smoke test script and docs changed; no new endpoint
 
 ## For UAT
 
-Do these in a terminal at `E:\repos\plinkathon`. Screenshots are in `C:\Users\brand\AppData\Local\Temp\claude\s\820066815443\scratchpad\s07\shots`. They live in a session scratchpad that a reboot can clear, so step 1 can remake them.
+Do these in a terminal at `E:\repos\plinkathon`. Screenshots are in `%TEMP%\claude\s\820066815443\scratchpad\s07\shots`. They live in a session scratchpad that a reboot can clear, so step 1 can remake them.
 
 1. Make the screenshots again if the folder is gone (about 1 minute, starts and stops its own server on a free port, never port 8777):
    `mkdir $env:TEMP\plinkShots; python tests\checkSlotEffects.py --shots $env:TEMP\plinkShots; python tests\checkSoundsDashboard.py --shots $env:TEMP\plinkShots; python tests\checkSlotTable.py --shots $env:TEMP\plinkShots; explorer $env:TEMP\plinkShots`

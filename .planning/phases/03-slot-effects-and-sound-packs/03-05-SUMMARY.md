@@ -139,8 +139,8 @@ all checks passed
 
 Screenshots from the last run (full page, name typed is 64 characters, in the scratchpad, not the repo):
 
-- `C:\Users\brand\AppData\Local\Temp\claude\s\820066815443\scratchpad\s05\shots\lookTab1280.png`
-- `C:\Users\brand\AppData\Local\Temp\claude\s\820066815443\scratchpad\s05\shots\lookTab560.png`
+- `%TEMP%\claude\s\820066815443\scratchpad\s05\shots\lookTab1280.png`
+- `%TEMP%\claude\s\820066815443\scratchpad\s05\shots\lookTab560.png`
 
 To regenerate: `python tests/checkSoundsDashboard.py --shots <folder>`. Things only a person can judge: that Play sound sounds right at the chosen volumes, the dot and text alignment of the status line, and the 560 px layout.
 
