@@ -25,6 +25,10 @@ This page connects Plinkathon to OBS's built-in WebSocket server, so each landin
 
 ## In Plinkathon
 
+The **OBS** tab looks like this before you turn anything on:
+
+![The OBS tab of the dashboard with Connect to OBS off, the host and port, the password field and the Fetch OBS sources button.](images/settings-obs.png)
+
 1. In the dashboard, open the **OBS** tab. Turn on **Connect to OBS**. Leave **Host** at `127.0.0.1` and **Port** at `4455`. Paste the password into **Password** (press **Show** to check it), then press **Save changes**.
 
    You should see **Settings saved**, and within a few seconds the label at the top change from **OBS off** to `OBS connected`, with the *OBS* version after it when Plinkathon has read it. The `Status:` line under **Pick sources from OBS** reads `Status: connected`. If *OBS* is closed, Plinkathon tries again about every five seconds, so it connects by itself once *OBS* is up.

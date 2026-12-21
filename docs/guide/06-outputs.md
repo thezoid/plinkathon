@@ -27,6 +27,8 @@ This is the way for any timer that *Streamer.bot* can drive.
 
    You should see a card named `Streamer.bot` with **Not tested yet** on it.
 
+   ![The new Streamer.bot card on the Send results tab, with its address, headers and the start of its body.](images/settings-outputs.png)
+
 4. Press **Send test** on the card.
 
    You should see `Worked: HTTP 204` followed by the time it took, and the test seconds arrive in your timer.

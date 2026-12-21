@@ -16,6 +16,8 @@ The steps below use `http://127.0.0.1:8777`. If your Plinkathon window prints a 
 
    You should see **Copied** appear for a moment.
 
+   ![The Widget panel of the dashboard with the board preview, the Show on stream for 10 s button and the four links, each with a Copy button.](images/widget-links.png)
+
 2. In *OBS*, find the *Sources* box and press the + under it. Choose *Browser*. If *OBS* asks for a name, any name works.
 
    You should see a window with fields named *URL*, *Width* and *Height*, among others.

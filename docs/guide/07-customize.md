@@ -14,6 +14,10 @@ The **Widget** preview shows your look, text, animation and slot changes before 
 
 Every slot says what one ball does to the time: **Mode** `multiply` makes the base time that many times longer or shorter, and `add seconds` adds or takes away a fixed number of seconds. The README's [The board](../../README.md#the-board) has the math and the default odds.
 
+This is the **Board** tab with the default nine slots, before you change anything:
+
+![The Board tab with the nine default slots, their chances and colors, the odds bar, the slot buttons and the line that gives the average result.](images/settings-board.png)
+
 1. Open the **Board** tab. Below the slot list, open the dropdown that starts with **Load a preset** and pick **Even odds 7**.
 
    You should see the rows change to seven slots, the **Chance** column fill in, and a line under the table that starts `A tier 1 sub is worth` and gives the average, best and worst result. **Unsaved changes** appears at the bottom. A preset replaces every slot, including any sound, confetti or number color you chose for them.

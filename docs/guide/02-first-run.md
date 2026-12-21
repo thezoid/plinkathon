@@ -29,6 +29,8 @@ This page gets you from a running Plinkathon to a test ball falling in the dashb
 
    You should see the line **Queued. Watch the preview.** under the buttons. A ball falls through the pegs in **Widget** and lands in one slot. A few seconds later a row appears under **Recent results** with the viewer name, the multiplier of the slot it landed in and the time it added. The board decides the multiplier, so your numbers will differ from anyone else's. **So far** now counts one drop. A test counts like a real event: once you set up outputs, they receive it too.
 
+   ![The dashboard after four test events from made-up viewers: the stats, the Try it buttons, four rows under Recent results and the board in the Widget preview.](images/dashboard-first-run.png)
+
 4. Press **Gift 5**.
 
    You should see the line under the buttons say the gift was queued, or grouped with other gifts. Plinkathon waits a moment for more gifts from the same person, so one bigger ball drops after a second or two, and a row that says the viewer gifted 5 appears under **Recent results**.
