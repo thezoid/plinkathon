@@ -109,6 +109,14 @@ def anchorsIn(path):
     return {slugOf(found.group(2)) for found in heading.finditer(text)}
 
 
+def nextLineIsIndented(lines, index):
+    """Whether the first line with text after lines[index] starts with a space or a tab."""
+    for line in lines[index + 1:]:
+        if line.strip():
+            return line.startswith((" ", "\t"))
+    return False
+
+
 def stepsOf(text):
     """Each ordered step on a page as one string: its line plus the lines that belong to it."""
     lines = fencedBlock.sub("    ", text).splitlines()
@@ -121,9 +129,7 @@ def stepsOf(text):
         step = [lines[index]]
         index += 1
         while index < len(lines) and not orderedStep.match(lines[index]) and not lines[index].startswith("#"):
-            isBlank = not lines[index].strip()
-            nextIsIndented = index + 1 < len(lines) and lines[index + 1].startswith((" ", "\t"))
-            if isBlank and not nextIsIndented:
+            if not lines[index].strip() and not nextLineIsIndented(lines, index):
                 break
             step.append(lines[index])
             index += 1

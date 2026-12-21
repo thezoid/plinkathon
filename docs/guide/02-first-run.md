@@ -4,7 +4,7 @@ This page gets you from a running Plinkathon to a test ball falling in the dashb
 
 ## What you need
 
-* Plinkathon started. If it is not running yet, follow the steps on the install page first.
+* Plinkathon started. If it is not running yet, follow [Install Plinkathon](01-install.md) first.
 * A browser on the same PC.
 * About ten minutes. Nothing here touches OBS, Twitch or your stream.
 

@@ -16,6 +16,7 @@ Nothing else is bold, so a bold word is always safe to look for on your screen.
 
 ### Get started
 
+* [Install Plinkathon](01-install.md): get it running on Windows with Python and a double-click today, plus the Windows zip, pip and Docker.
 * [First run](02-first-run.md): start Plinkathon, send a test sub, watch the ball drop in the preview, save a setting and find your data folder.
 
 ### Send events in
