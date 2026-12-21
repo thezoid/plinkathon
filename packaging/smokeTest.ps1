@@ -62,7 +62,9 @@ function setEnvironment {
   $saved = @{}
   foreach ($name in $values.Keys) {
     $saved[$name] = [System.Environment]::GetEnvironmentVariable($name, "Process")
-    [System.Environment]::SetEnvironmentVariable($name, $values[$name], "Process")
+    # PowerShell 7 hands on $null as an empty text, and .NET 9 and later then keep the variable instead of removing it
+    $value = if ($null -eq $values[$name]) { [NullString]::Value } else { $values[$name] }
+    [System.Environment]::SetEnvironmentVariable($name, $value, "Process")
   }
   return $saved
 }
@@ -468,6 +470,8 @@ function checkFirstStart {
   if ($null -eq $process) { return }
   try {
     check "exe starts and answers /api/health without Python on PATH" $true
+    $addresses = @(Get-NetTCPConnection -OwningProcess $process.Id -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $_.LocalAddress } | Sort-Object -Unique)
+    check "the exe listens on 127.0.0.1 only" (($addresses -join ", ") -eq "127.0.0.1") "it listens on: $($addresses -join ', ')"
     checkPages "http://127.0.0.1:$port" $version $exeFolder $dataFolder
     checkSoundFiles "http://127.0.0.1:$port" $dataFolder
     checkMomentFiles "http://127.0.0.1:$port"

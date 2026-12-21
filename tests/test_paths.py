@@ -11,7 +11,7 @@ import httpx
 import pytest
 
 from plinkathon import paths
-from plinkathon.__main__ import claimPort, main
+from plinkathon.__main__ import claimPort, main, serve
 from plinkathon.config import SettingsStore
 from plinkathon.engine import Engine
 
@@ -147,6 +147,20 @@ def testOnlyTheWildcardIPv6HostAsksForDualStack(monkeypatch, host, wantsDualStac
     listener.close()
     assert problem is None
     assert asked["dualstack_ipv6"] == (wantsDualStack and sys.platform != "win32" and socket.has_dualstack_ipv6())
+
+
+@pytest.mark.parametrize("value, expected", [(None, "127.0.0.1"), ("", "127.0.0.1"), (" ", "127.0.0.1"), ("0.0.0.0", "0.0.0.0")])
+def testAnEmptyHostNeverOpensTheAppToTheNetwork(monkeypatch, tmp_path, value, expected):
+    """An empty host would bind every interface. PowerShell 7 leaves one behind when a script sets the variable to $null."""
+    monkeypatch.setenv("PLINKATHON_DATA", str(tmp_path / "data"))
+    monkeypatch.delenv("PLINKATHON_HOST", raising=False)
+    if value is not None:
+        monkeypatch.setenv("PLINKATHON_HOST", value)
+    asked = []
+    monkeypatch.setattr("plinkathon.__main__.claimPort", lambda host, port: (asked.append(host), (None, "stopped by the test"))[1])
+    with pytest.raises(SystemExit):
+        serve()
+    assert asked == [expected]
 
 
 @pytest.mark.skipif(sys.platform == "win32" or not socket.has_dualstack_ipv6(), reason="dual-stack is only asked for off Windows")

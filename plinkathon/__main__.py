@@ -49,7 +49,7 @@ def portFromEnvironment() -> int | None:
 
 
 def serve() -> None:
-    host = os.environ.get("PLINKATHON_HOST", "127.0.0.1")
+    host = os.environ.get("PLINKATHON_HOST", "").strip() or "127.0.0.1"  # an empty host would bind every interface
     port = portFromEnvironment()
     if port is None:
         print("[plinkathon] PLINKATHON_PORT must be a number from 1 to 65535.")

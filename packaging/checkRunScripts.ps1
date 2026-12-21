@@ -42,7 +42,9 @@ function setEnvironment {
   $saved = @{}
   foreach ($name in $values.Keys) {
     $saved[$name] = [System.Environment]::GetEnvironmentVariable($name, "Process")
-    [System.Environment]::SetEnvironmentVariable($name, $values[$name], "Process")
+    # PowerShell 7 hands on $null as an empty text, and .NET 9 and later then keep the variable instead of removing it
+    $value = if ($null -eq $values[$name]) { [NullString]::Value } else { $values[$name] }
+    [System.Environment]::SetEnvironmentVariable($name, $value, "Process")
   }
   return $saved
 }
