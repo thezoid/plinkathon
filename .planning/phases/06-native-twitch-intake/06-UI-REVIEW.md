@@ -75,4 +75,4 @@ Further, lower priority:
 - plinkathon/static/dashboard.html (pill, script and stylesheet tags)
 - plinkathon/static/dashboard.js (grep of Twitch hooks)
 - .planning/phases/06-native-twitch-intake/06-UI-SPEC.md
-- Screenshots: twitchCode1280, twitchConnectedGap560, twitchNeedsLogin1280, twitchDisconnectDialog1280, twitchNotSet560 (under C:/Users/brand/.claude/jobs/30f9b353/tmp/shots/checkTwitchCard)
+- Screenshots: twitchCode1280, twitchConnectedGap560, twitchNeedsLogin1280, twitchDisconnectDialog1280, twitchNotSet560 (under a scratch folder outside the repo)
