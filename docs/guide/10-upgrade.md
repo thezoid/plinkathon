@@ -74,6 +74,14 @@ Docker Compose names a project after the folder it runs from, and your data volu
 
    You should see the `data folder:` line name `/data`, and your settings in the dashboard.
 
+## The board in OBS
+
+You do not have to touch the browser source. When the new version starts, the board in *OBS* connects again, sees that the version changed and loads itself once.
+
+There is one exception: the first upgrade from version 0.2.0 or older, because that version's board does not know how. After that upgrade, open the source's settings in *OBS* and press *Refresh cache of current page* once. You should see the board work as before after the next **Sub** under **Try it**.
+
+A dashboard that was open during the upgrade does not load itself, so nothing you typed is lost. Reload that page yourself.
+
 ## What happens to your data
 
 * Balls that were waiting when you closed the old copy drop again in the new one, with the same results they had before.

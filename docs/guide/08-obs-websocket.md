@@ -31,7 +31,7 @@ The **OBS** tab looks like this before you turn anything on:
 
 1. In the dashboard, open the **OBS** tab. Turn on **Connect to OBS**. Leave **Host** at `127.0.0.1` and **Port** at `4455`. Paste the password into **Password** (press **Show** to check it), then press **Save changes**.
 
-   You should see **Settings saved**, and within a few seconds the label at the top change from **OBS off** to `OBS connected`, with the *OBS* version after it when Plinkathon has read it. The `Status:` line under **Pick sources from OBS** reads `Status: connected`. If *OBS* is closed, Plinkathon tries again about every five seconds, so it connects by itself once *OBS* is up.
+   You should see **Settings saved**, and within a few seconds the label at the top change from **OBS off** to `OBS connected`, with the *OBS* version after it when Plinkathon has read it. The `Status:` line under **Pick sources from OBS** reads `Status: connected`. If *OBS* is closed, Plinkathon tries again about every five seconds, so it connects by itself once *OBS* is up. A wrong password is tried once, and then again when you save or press **Fetch OBS sources**.
 
 2. Under **Pick sources from OBS**, press **Fetch OBS sources**.
 
@@ -54,12 +54,12 @@ If something looks wrong:
 | You see | What it means | What to do |
 | :-- | :-- | :-- |
 | **OBS not reachable** in the top bar, and `error: can't reach OBS. Is it open with the WebSocket server on?` in the `Status:` line | *OBS* is closed, its WebSocket server is off, or **Host** or **Port** does not match | Open *OBS*, check *Enable WebSocket server* under *Tools*, and make **Port** the same number in both places |
-| `error: OBS wants a password` | Authentication is on in *OBS* and **Password** is empty | Copy the password from *Show Connect Info* and paste it into **Password** |
-| `error: OBS rejected the login`, or a line with `Authentication failed` in it | The password is wrong | Copy the password again from *Show Connect Info*, and save |
+| **Check the OBS password** in the top bar, and a `Status:` line that starts `error: OBS wants a password.` | Authentication is on in *OBS* and **Password** is empty | Copy the password from *Show Connect Info*, paste it into **Password** and save |
+| **Check the OBS password** in the top bar, and a `Status:` line that starts `error: OBS refused the password.` | The password is wrong | Copy the password again from *Show Connect Info*, paste it into **Password** and save |
 | `OBS isn't connected` when you press **Fetch OBS sources** | Plinkathon is not connected yet | Save with **Connect to OBS** on and wait for `OBS connected`, then press it again |
-| Connected, but the text does not change | The name in **Text source for the last drop** does not match a source | Press **Fetch OBS sources** and pick the name from the list |
+| `OBS has no source named "Last drop".` under the `Status:` line, with the name you typed | A name in step 3 does not match a source in *OBS* | Press **Fetch OBS sources**, pick the name from the list and save |
 
-The top bar says **OBS not reachable** for every one of the errors above. Point at it, or read the `Status:` line, for the exact words.
+Point at the label in the top bar, or read the `Status:` line, for the exact words.
 
 ## What was checked
 
