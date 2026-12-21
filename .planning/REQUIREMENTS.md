@@ -71,7 +71,7 @@
 
 ### Kick
 
-- [ ] **KICK-01**: Streamer can follow a README recipe that sends Kick subs, resubs and gifts from Streamer.bot to the board
+- [x] **KICK-01**: Streamer can follow a README recipe that sends Kick subs, resubs and gifts from Streamer.bot to the board
 - [x] **KICK-02**: Kick events, which carry no tier, get a base time the streamer can set
 - [x] **KICK-03**: A Kick mass gift counts once
 
@@ -137,7 +137,7 @@ Each v1 requirement maps to exactly one phase.
 | TWI-04 | Phase 6 | Complete |
 | TWI-05 | Phase 6 | Complete |
 | TWI-06 | Phase 6 | Complete |
-| KICK-01 | Phase 7 | Pending |
+| KICK-01 | Phase 7 | Complete |
 | KICK-02 | Phase 7 | Complete |
 | KICK-03 | Phase 7 | Complete |
 

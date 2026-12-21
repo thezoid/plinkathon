@@ -198,14 +198,14 @@ Plans:
   2. Kick events carry no tier, so the dashboard has a base time for Kick events, and an event from Kick with no tier drops with exactly that time (test)
   3. A Kick mass gift of N counts once, as one batch worth N subs and not 2N when per-recipient triggers also fire (test with a mass gift plus recipient events); a live Kick gift is not claimed unless it was actually run
   4. The README states the known Kick limits plainly: no native receiver in v1, and a gift whose card payment failed may still add balls and time, so the streamer can correct the timer by hand
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans executed
 
 Plans:
 **Wave 1**
 - [x] 07-01-PLAN.md: A Kick event with no tier drops with its own base time, and a mass gift counts once (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 07-02-PLAN.md: Streamer.bot action, README recipe, decision 24, handoff, owner queue and the phase gate (wave 2)
+- [x] 07-02-PLAN.md: Streamer.bot action, README recipe, decision 24, handoff, owner queue and the phase gate (wave 2)
 
 ### Phase 07.1: Setup guide (INSERTED)
 **Goal**: A streamer who has never seen Plinkathon can follow a written guide from download to the first ball on stream, and set up every v1 feature, without reading code or asking anyone
@@ -246,5 +246,5 @@ Phase 2 needs the owner to have installed OBS and Streamer.bot, and no later pha
 | 4. Bigger moments | 7/7 | In Progress | - |
 | 5. Timer presets | 5/5 | In Progress | - |
 | 6. Native Twitch intake | 7/7 | In Progress | - |
-| 7. Kick through Streamer.bot | 1/2 | In Progress | - |
+| 7. Kick through Streamer.bot | 2/2 | In Progress | - |
 | 8. Public repo and release | 0/0 | Not started | - |
