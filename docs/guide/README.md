@@ -25,3 +25,7 @@ Nothing else is bold, so a bold word is always safe to look for on your screen.
 * [Send subs in](04-send-subs-in.md): pick one source per platform, then connect *Streamer.bot* or anything that can send an HTTP request.
 * [Connect Twitch](twitch.md): let Plinkathon listen to your Twitch channel itself, with no bot in between.
 * [Kick, through Streamer.bot](05-kick.md): build one *Streamer.bot* action that passes Kick subs, resubs and gifts to Plinkathon.
+
+### Send results out
+
+* [Send results to your timer](06-outputs.md): point results at *Streamer.bot*, *Subathon Manager*, *Mix It Up* or *Stagetimer*, and find out why one did not arrive.
