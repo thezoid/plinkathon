@@ -63,6 +63,7 @@ class TwitchSource(TokenUpkeep):
         self.store = TokenStore(root / "tokens.json")
         self.tokens: TokenSet | None = None
         self.loginLost = False  # a login existed and is gone, so the status asks for a new one
+        self.fileStuck = False  # tokens.json could not be deleted, so the run loop must not reload it
         self.mapper = TwitchMapper(getSettings)
         self.wake = asyncio.Event()
         self.httpClient: httpx.AsyncClient | None = None
@@ -102,12 +103,23 @@ class TwitchSource(TokenUpkeep):
         """Tokens belong to the Client ID that issued them: a different one signs Twitch out."""
         hadLogin = self.tokens is not None or self.store.path.exists()
         self.stopLogin()
-        self.store.clear()
+        self.clearStore()  # a file that stays is discarded by the next load: it holds the old Client ID
         self.tokens = None
         self.loginLost = hadLogin
         self.gap = self.gapStart = None
         self.setStatus("needsLogin" if hadLogin and newId else "off")
         self.wake.set()
+
+    def clearStore(self) -> bool:
+        """Deletes tokens.json. A locked file is logged with a fixed line, never raised; True when it is gone."""
+        try:
+            self.store.clear()
+        except OSError:
+            print("[plinkathon] Twitch: tokens.json could not be deleted. Close any program using it, or delete it by hand.")
+            self.fileStuck = True
+            return False
+        self.fileStuck = False
+        return True
 
     def stopLogin(self) -> asyncio.Task | None:
         """Cancels a waiting login and returns its task so a caller can wait for it to end."""
@@ -147,6 +159,7 @@ class TwitchSource(TokenUpkeep):
                 self.setStatus("error")
                 return
             self.tokens = result
+            self.fileStuck = False  # the save replaced whatever was left
             self.loginLost = False
             self.wake.set()
         elif self.tokens is None:
@@ -157,8 +170,9 @@ class TwitchSource(TokenUpkeep):
         task = self.stopLogin()
         if task is not None:
             await asyncio.gather(task, return_exceptions=True)
+        if not self.clearStore():  # still signed in: nothing changed, so pressing Disconnect again can finish the job
+            raise OSError("tokens.json could not be deleted")
         dropped, self.tokens = self.tokens, None
-        self.store.clear()
         self.loginLost = False
         self.gap = self.gapStart = None
         self.setStatus("off")
@@ -185,7 +199,7 @@ class TwitchSource(TokenUpkeep):
 
     async def cycle(self) -> None:
         clientId = self.getSettings().twitch.clientId
-        if self.tokens is None:
+        if self.tokens is None and not self.fileStuck:
             self.tokens = self.store.load(clientId)
             self.loginLost = self.loginLost or self.store.discarded
         if self.tokens is None:
@@ -223,7 +237,7 @@ class TwitchSource(TokenUpkeep):
 
     def endLogin(self) -> None:
         """The login is dead: delete it and ask for a new one. The run loop then waits for a login, not a retry."""
-        self.store.clear()
+        self.clearStore()  # a file that stays is not reloaded (fileStuck) and is replaced by the next login
         self.tokens = None
         self.loginLost = True
         self.setStatus("needsLogin")

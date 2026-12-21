@@ -172,3 +172,45 @@ def testALoginThatCannotBeSavedLeavesConnectingAndSaysSoInTheLog(twitchClient, c
     assert twitchClient.engine.twitch.tokens is None
     out = capsys.readouterr().out
     assert "the login could not be saved" in out and "fake-access-sentinel" not in out
+
+
+def lockTokenFile(client):
+    """Makes deleting tokens.json fail like a file another program holds open. Returns the real delete."""
+    store = client.engine.twitch.store
+    realClear = store.clear
+
+    def locked():
+        raise PermissionError("locked")
+
+    store.clear = locked
+    return realClear
+
+
+def testADisconnectThatCannotDeleteTheFileFailsCleanlyAndCanBeRepeated(twitchClient, capsys):
+    connected(twitchClient)
+    realClear = lockTokenFile(twitchClient)
+    resp = twitchClient.post(disconnectPath, headers=twitchClient.authHeaders)
+    assert (resp.status_code, resp.json()["detail"]) == (500, {"code": "deleteFailed"})
+    assert statusOf(twitchClient)["status"] == "connected" and twitchClient.engine.twitch.tokens is not None
+    assert (twitchClient.dataDir / "tokens.json").exists() and "tokens.json could not be deleted" in capsys.readouterr().out
+    twitchClient.engine.twitch.store.clear = realClear
+    assert twitchClient.post(disconnectPath, headers=twitchClient.authHeaders).json()["status"] == "off"
+    assert not (twitchClient.dataDir / "tokens.json").exists()
+
+
+def testSavingANewClientIdStillSignsOutWhenTheFileIsLocked(twitchClient):
+    connected(twitchClient)
+    lockTokenFile(twitchClient)
+    saveClientId(twitchClient, "anotherappsclientid")  # asserts a 200
+    assert waitUntil(lambda: statusOf(twitchClient)["status"] == "needsLogin")
+    assert twitchClient.engine.twitch.tokens is None
+
+
+def testADeadLoginWithALockedFileIsNotReloadedByTheRunLoop(twitchClient):
+    connected(twitchClient)
+    lockTokenFile(twitchClient)
+    twitchClient.engine.twitch.endLogin()
+    assert waitUntil(lambda: statusOf(twitchClient)["status"] == "needsLogin")
+    time.sleep(0.15)
+    assert twitchClient.engine.twitch.tokens is None and statusOf(twitchClient)["status"] == "needsLogin"
+    assert len(twitchClient.api.requestsTo("validate")) <= 2

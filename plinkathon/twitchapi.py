@@ -38,7 +38,10 @@ async def connectTwitch(request: Request):
 async def disconnectTwitch(request: Request):
     """Stop a waiting login or sign out: tokens deleted, socket closed, status off. Safe to call twice."""
     twitch = twitchOf(request)
-    await twitch.disconnect()
+    try:
+        await twitch.disconnect()
+    except OSError:  # the saved login could not be deleted; the card tells the user what to do
+        raise HTTPException(500, detail={"code": "deleteFailed"})
     return twitch.statusView()
 
 
