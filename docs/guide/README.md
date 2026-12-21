@@ -29,3 +29,8 @@ Nothing else is bold, so a bold word is always safe to look for on your screen.
 ### Send results out
 
 * [Send results to your timer](06-outputs.md): point results at *Streamer.bot*, *Subathon Manager*, *Mix It Up* or *Stagetimer*, and find out why one did not arrive.
+
+### Make it yours
+
+* [Make the board yours](07-customize.md): change slots and odds, add your own sounds, set effects per slot, set up bigger moments and pick a look.
+* [Let Plinkathon change things in OBS](08-obs-websocket.md): connect to *OBS*'s WebSocket server to write the last drop into a text source and play a sound or video on a landing.
