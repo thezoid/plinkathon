@@ -4,16 +4,16 @@ milestone: v1.0
 current_phase: 7
 current_phase_name: Kick through Streamer.bot
 status: verifying
-stopped_at: Completed 07-02-PLAN.md
-last_updated: "2026-12-21T01:59:36.253Z"
+stopped_at: Completed 07.1-01-PLAN.md
+last_updated: "2026-12-21T03:56:35.652Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 7 execution started
-state_head: 08d3c28965f8ca85e7edbdfe031b7f4313284305
+state_head: 22dbf13ff0fcd1ee33cc34ff47d3fbe114fcbf95
 progress:
   total_phases: 9
   completed_phases: 0
-  total_plans: 33
-  completed_plans: 33
+  total_plans: 37
+  completed_plans: 34
 ---
 
 # Project State
@@ -89,6 +89,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 06 P07 | 55min | 3 tasks | 5 files |
 | Phase 07 P01 | 25min | 3 tasks | 3 files |
 | Phase 07 P02 | 40min | 3 tasks | 8 files |
+| Phase 07.1 P01 | 30min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -150,6 +151,8 @@ Recent decisions affecting current work:
 - [Phase 07]: 07-01: stored tier of a tierless Kick event stays 1; Kick has its own lane in batch and bomb keys and never enters the cross-source ledger
 - [Phase 07]: Kick recipe ships as a C# file and README steps, with no import string until a real export supplies the Kick trigger numbers
 - [Phase 07]: The Kick action sends no id: Streamer.bot does not expose Kick's message id, so a duplicate delivery counts twice and the README says so
+- [Phase 07.1]: [07.1-01] Dashboard literals come from .js (whole quoted strings) and .html (whole tag text) only; an HTML attribute is not a name
+- [Phase 07.1]: [07.1-01] Install page leads with Python and run.bat; one release comment marks the paragraph phase 8 changes
 
 ### Pending Todos
 
@@ -195,6 +198,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-21T01:59:30.980Z
-Stopped at: Completed 07-02-PLAN.md
+Last session: 2026-12-21T03:56:32.768Z
+Stopped at: Completed 07.1-01-PLAN.md
 Resume file: None
