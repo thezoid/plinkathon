@@ -34,3 +34,8 @@ Nothing else is bold, so a bold word is always safe to look for on your screen.
 
 * [Make the board yours](07-customize.md): change slots and odds, add your own sounds, set effects per slot, set up bigger moments and pick a look.
 * [Let Plinkathon change things in OBS](08-obs-websocket.md): connect to *OBS*'s WebSocket server to write the last drop into a text source and play a sound or video on a landing.
+
+### Keep it running
+
+* [Back up, and move to another PC](09-backup-and-move.md): copy your data folder, set up a new PC and share a setup without sharing your passwords.
+* [Upgrade Plinkathon](10-upgrade.md): move to a new version from a ZIP, the Windows zip, pip or Docker and keep your settings.
