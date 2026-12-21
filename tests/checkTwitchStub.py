@@ -20,6 +20,7 @@ class TwitchStub:
         self.answer = None
         self.holdStatus = False
         self.holdConnect = False
+        self.failStatus = False
         self.parkedStatus = []
         self.parkedConnect = []
         self.posts = []
@@ -45,7 +46,9 @@ class TwitchStub:
 
     def onStatus(self, route):
         self.statusTimes.append(time.time())
-        if self.holdStatus:
+        if self.failStatus:
+            self.send(route, 500, "Internal Server Error")
+        elif self.holdStatus:
             self.parkedStatus.append(route)
         else:
             self.replyStatus(route)

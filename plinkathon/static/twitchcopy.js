@@ -8,6 +8,7 @@ const twitchCopy = {
   heading: "Twitch connection",
   status: {
     checking: "Checking Twitch",
+    checkFailed: "Couldn't check Twitch",
     notSetUp: "Not set up",
     off: "Not connected",
     waiting: "Waiting for you to approve it on Twitch",
@@ -25,6 +26,7 @@ const twitchCopy = {
       "Twitch setup guide",
       " to register one (about five minutes), paste the Client ID below and save. Or send subs in from Streamer.bot (see API access).",
     ],
+    checkFailed: "The dashboard couldn't read the Twitch status. Make sure Plinkathon is still running, then press Check again.",
     off: "Connect your Twitch account to drop a ball for every sub, resub and gift, with no bot. Plinkathon only asks to see your subscriptions, and never stores a password.",
     waiting: "Open the Twitch approval page, sign in as the channel owner, and approve Plinkathon.",
     connecting: "This usually takes a few seconds. If it lasts more than a minute, press Cancel login and connect again.",
@@ -40,6 +42,7 @@ const twitchCopy = {
     disconnect: "Disconnect Twitch",
     cancel: "Cancel login",
     copy: "Copy code",
+    checkAgain: "Check again",
     hideGap: "Hide gap note",
   },
   toast: {
@@ -51,9 +54,8 @@ const twitchCopy = {
     otherConnect: "Couldn't start the Twitch login. Wait a moment and press Connect Twitch again.",
     disconnectFailed: "Couldn't disconnect Twitch. Press Disconnect Twitch again, or delete tokens.json in the data folder.",
     disconnected: "Twitch disconnected. The saved login is deleted from this PC.",
-    // Not in the UI-SPEC table (Tier 2): a cancel that failed, and a first status check that failed.
+    // Not in the UI-SPEC table (Tier 2): a cancel that failed.
     cancelFailed: "Couldn't cancel the Twitch login. Press Cancel login again, or wait for the code to expire.",
-    checkFailed: "Couldn't check Twitch. Reload this page to try again.",
   },
   dialog: {
     title: "Disconnect Twitch?",

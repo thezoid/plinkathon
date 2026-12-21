@@ -7,19 +7,19 @@
 // ui.twitch.login (page memory): never in the URL, the title, browser storage or a data attribute.
 
 const twitchStatusRoute = "/api/sources/twitch";
-const twitchDots = { connected: "ok", needsLogin: "problem", error: "problem" };
-const twitchButtonKinds = { waiting: "cancel", connecting: "cancel", connected: "disconnect", error: "disconnect" };
+const twitchDots = { connected: "ok", needsLogin: "problem", error: "problem", checkFailed: "problem" };
+const twitchButtonKinds = { checkFailed: "check", waiting: "cancel", connecting: "cancel", connected: "disconnect", error: "disconnect" };
 
 function twitchState() {
   if (!ui.twitch) {
-    ui.twitch = { view: null, login: null, busy: "", expired: false, declined: false, dismissedGap: null, lastActionAt: 0, timer: null, poll: null, checking: false, lastWord: undefined, refocus: "", sig: "" };
+    ui.twitch = { view: null, login: null, busy: "", expired: false, declined: false, dismissedGap: null, lastActionAt: 0, timer: null, poll: null, checking: false, checkFailed: false, lastWord: undefined, refocus: "", sig: "" };
   }
   return ui.twitch;
 }
 
-// Which of the ten states the card is in. view is the last status answer (null before the first), local is ui.twitch.
+// Which of the eleven states the card is in. view is the last status answer (null before the first), local is ui.twitch.
 function twitchStateKey(view, local) {
-  if (!view) return "checking";
+  if (!view) return local.checkFailed ? "checkFailed" : "checking";
   if (!view.configured) return "notSetUp";
   const word = view.status;
   if (word === "connected" || word === "needsLogin" || word === "error") return word;
@@ -56,6 +56,7 @@ function twitchBody(key) {
 function twitchButtons(key, local) {
   const kind = twitchButtonKinds[key];
   const copy = twitchCopy.button;
+  if (kind === "check") return [el("button", { type: "button", id: "twitchCheckBtn", text: copy.checkAgain, onclick: twitchCheckAgain })];
   if (kind === "cancel") return [el("button", { type: "button", id: "twitchCancelBtn", text: copy.cancel, disabled: Boolean(local.busy), onclick: twitchCancel })];
   if (kind === "disconnect") return [el("button", { type: "button", class: "ghost", id: "twitchDisconnectBtn", text: copy.disconnect, disabled: Boolean(local.busy), onclick: twitchDisconnect })];
   const blocked = key === "checking" || key === "notSetUp" || Boolean(local.busy) || twitchClientIdUnsaved();
@@ -104,7 +105,7 @@ const twitchNotes = () => el("div", { class: "twitchNotes" }, twitchCopy.notes.m
 
 function twitchCard() {
   const local = twitchState();
-  if (!local.view) twitchRefresh();
+  if (!local.view && !local.checkFailed) twitchRefresh();
   const key = twitchStateKey(local.view, local);
   local.sig = twitchSignature(key, local);
   const hasConnect = twitchButtonKinds[key] === undefined;
@@ -191,10 +192,19 @@ async function twitchRefresh() {
     twitchApply(answer);
     updateTwitchCard();
   } catch {
-    if (!local.view) toast(twitchCopy.toast.checkFailed, true);  // with an answer on screen the next poll or socket change tries again
+    if (!local.view) {  // with an answer on screen the next poll or socket change tries again
+      local.checkFailed = true;
+      updateTwitchCard();
+    }
   } finally {
     local.checking = false;
   }
+}
+
+// Drawing the card without an answer sends the request, so clearing the flag is all it takes.
+function twitchCheckAgain() {
+  twitchState().checkFailed = false;
+  updateTwitchCard();
 }
 
 // busy is "" or the action in flight (connect, signOut). The button that was focused keeps focus when the request ends.

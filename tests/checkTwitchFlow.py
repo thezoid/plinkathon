@@ -22,6 +22,23 @@ def checkChecking(page, port, stub):
     report("the answer that was held back then shows Not connected", showsStatus(page, "Not connected"))
 
 
+def checkFirstCheckFails(page, port, stub):
+    """The first status check fails: the card says so and offers a way on, and asks once per press, not in a loop."""
+    stub.answer = offAnswer
+    stub.failStatus = True
+    asked = len(stub.statusTimes)
+    openTwitch(page, port)
+    shown = showsStatus(page, "Couldn't check Twitch")
+    page.wait_for_timeout(500)
+    report("a failed first check shows Couldn't check Twitch with Check again, after one request", shown and page.locator("#twitchCheckBtn").is_enabled() and len(stub.statusTimes) == asked + 1, f"{statusWords(page)} requests={len(stub.statusTimes) - asked}")
+    page.click("#twitchCheckBtn")
+    page.wait_for_timeout(500)
+    report("Check again that fails too leaves the button in place", showsStatus(page, "Couldn't check Twitch") and len(stub.statusTimes) == asked + 2, f"requests={len(stub.statusTimes) - asked}")
+    stub.failStatus = False
+    page.click("#twitchCheckBtn")
+    report("Check again that works shows the real state", showsStatus(page, "Not connected") and connectButton(page).is_enabled(), statusWords(page))
+
+
 def checkStarting(page, port, stub):
     load(page, port, stub, offAnswer)
     stub.holdConnect = True
@@ -142,6 +159,7 @@ def checkStale(page, port, stub):
 
 def checkLoginFlow(page, port, stub):
     checkChecking(page, port, stub)
+    checkFirstCheckFails(page, port, stub)
     checkStarting(page, port, stub)
     checkConnectFlow(page, port, stub)
     checkPlainAddress(page, port, stub)

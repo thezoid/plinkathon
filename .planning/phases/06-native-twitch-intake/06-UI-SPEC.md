@@ -87,7 +87,7 @@ Declared values (all multiples of 4, standard set only):
 | Token | Value | Usage in this phase |
 |-------|-------|---------------------|
 | xs | 4px | Gap between note lines (`gap: 4px`), gap between a hint and the text above it |
-| sm | 8px | Status dot to text gap, status dot top offset (`margin-top: 8px`, centers an 8px dot on a 24px line), gap inside the code box, notes block top margin |
+| sm | 8px | Status dot to text gap, status dot top offset (`margin-top: 8px`, centers an 8px dot on a 24px line; the gap note's dot uses 6px, because its line is 21px), gap inside the code box, notes block top margin |
 | md | 16px | Code box padding, gap between the card's rows (`.twitchCard { gap: 16px }`) |
 | lg | 24px | Card bottom margin above the fields (`margin: 0 0 24px`) |
 | xl | 32px | Not used by new rules |
@@ -187,6 +187,7 @@ State table. "Dot" is the `.statusDot` modifier. Button label is the exact text.
 | State | When | Dot | Status words | Body | Buttons |
 |-------|------|-----|--------------|------|---------|
 | Checking | First draw, before the first status answer | lilac | "Checking Twitch" | none | "Connect Twitch" disabled |
+| Check failed | The first status request failed | candy | "Couldn't check Twitch" | "The dashboard couldn't read the Twitch status. Make sure Plinkathon is still running, then press Check again." | "Check again" (default look) |
 | Not set up | `configured` is false | lilac | "Not set up" | See copy table | "Connect Twitch" disabled, `aria-describedby` points at the body |
 | Off | `configured`, status `off`, no recent login attempt | lilac | "Not connected" | See copy table | "Connect Twitch" (primary) |
 | Connecting with a code | Status `connecting` and `ui.twitch.login` holds an unexpired code | lilac | "Waiting for you to approve it on Twitch" | See copy table, plus the code box | "Cancel login" (default look) |
