@@ -216,7 +216,7 @@ Plans:
   2. Every page is a numbered list of steps with the exact button, field or menu names the app and the third-party products show, and each step says what the streamer should see when it worked; dashboard names are checked against the running app (a test fails if a page names a settings title that the schema no longer has)
   3. The Twitch page walks through registering the streamer's own Public Twitch app (Plinkathon ships no Client ID): console address, each form field, Client Type Public, copying the Client ID into the dashboard, and the first Connect; third-party steps record the product version or the date they were checked against
   4. Screenshots of the dashboard steps come from the finished build and are kept local to the repo (no hotlinks); pages follow the project copy rules (sentence case, plain verbs, no em dashes, no horizontal rules)
-**Plans:** 4/4 plans executed
+**Plans:** 5/5 plans executed
 
 Plans:
 **Wave 1**
@@ -230,6 +230,9 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [x] 07.1-04-PLAN.md: Dashboard pictures, README and START-HERE links, handoff, owner queue and the phase gate (wave 4)
+
+**Wave 5** *(gap closure)*
+- [x] 07.1-05-PLAN.md: The missing steps on page 07, the Twitch page in Twitch's words, and the Windows network question (wave 5)
 
 **UI hint**: no
 

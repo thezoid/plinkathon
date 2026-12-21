@@ -6,7 +6,7 @@ UAT board: https://claude.ai/artifact/AkzaxCMUC5dgSKriAF2f6w
 Autonomous run started 2026-12-20 on branch `worktree-auto-20261220-171904` (stacked on gsd/phase-06-native-twitch-intake).
 Phase 6 (native Twitch intake) is built, reviewed and verified 6/6 against fakes: 582 passed, 2 skipped, frozen exe smoke 62 ok in PowerShell 5.1 and 7. Nothing ran against real Twitch. Phase 7 (Kick through Streamer.bot) is built: Kick events price at their own base time and a mass gift counts once, and the README has the recipe with `examples/streamerbotKick.cs`. It was tested through the API only, with no Streamer.bot run and no live Kick event, and it has no import string yet, so roadmap criterion 1 is partial until you build, test and export the action (two items below).
 Phases 1, 3, 4 and 5 are built and wait on the owner items below. Phase 2 waits on real OBS and Streamer.bot runs.
-Phase 07.1 (setup guide) is built: `docs/guide/` has an index, eleven numbered pages and the Twitch page, six dashboard pictures from a script that masks secrets, and a test that fails when a bold dashboard name is no longer on screen. The README and START-HERE.txt link it. The dashboard steps were walked in headless Chromium, except pressing Connect Twitch. No OBS, Streamer.bot, Twitch, Kick, Windows warning or Docker step was run, and nobody new has read it yet: the two 07.1 items below are those checks.
+Phase 07.1 (setup guide) is built: `docs/guide/` has an index, eleven numbered pages and the Twitch page, six dashboard pictures from a script that masks secrets, and a test that fails when a bold dashboard name is no longer on screen. The README and START-HERE.txt link it. The dashboard steps were walked in headless Chromium, except pressing Connect Twitch. No OBS, Streamer.bot, Twitch, Kick, Windows warning or Docker step was run, and nobody new has read it yet: the two 07.1 items below are those checks. A check found three features without steps and a Twitch page that differed from Twitch's own; both are fixed.
 Nothing is pushed to main, merged or published.
 
 ### Release: open the phase 1 pull request to main
@@ -81,6 +81,26 @@ Nothing is pushed to main, merged or published.
 - Why it waits for Zoid: real OBS 30 playback, idle cost and Streamer.bot hand-offs need the desktop apps (phase 2).
 - Step: Run `/gsd-autonomous --only 2` in a session on this PC with OBS 30 portable (`local\obs30`) and Streamer.bot 1.0.7 installed.
   - Expect: the phase 2 plan runs the real-product checks and records versions.
+- Status: later
+
+### 2: OBS 33 with its WebSocket server on
+- Type: decision
+- Why it waits for Zoid: text sources, clips and custom events are proven against OBS 30.2.3 only. OBS's WebSocket server always listens on every network interface, so starting the test copy of OBS 33.0.3 with it on makes Windows ask about the firewall and add two rules that block that copy. The test copy is in the gitignored `local\obs33`, with a made-up password. Your installed OBS is not touched.
+- Step: Pick one option below.
+- Options: run it | leave it
+- My recommendation: run it (about 10 minutes for me, one Windows question for you to refuse, and the claim then covers current OBS too. Leaving it means the docs say 30.2.3 only).
+
+### 2: Clean up after the test runs in Windows Firewall
+- Type: verify
+- Why it waits for Zoid: test runs of `plinkathon.exe` and the test copy of OBS made Windows ask about the firewall, and 58 rules for those test copies are left (56 for programs that no longer exist). They do no harm. Removing them needs an administrator window, and changing the firewall is your call. Two of the questions may still be open on your desktop.
+- Step: If a Windows Security question about plinkathon.exe or OBS Studio is open on this PC, refuse it.
+  - Expect: it closes. Nothing else changes, because the app only listens on this PC.
+- Step: List the leftover rules in PowerShell opened as administrator. This changes nothing.
+  - Run: `$old = Get-NetFirewallApplicationFilter | Where-Object { $_.Program -match 'plinkathon-smoke-.+\\plinkathon\.exe$|\\auto-20261220-171904\\local\\obs30\\' }; $old.Program | Sort-Object -Unique; $old.Count`
+  - Expect: only paths with `plinkathon-smoke-` or `local\obs30` in them, and a count of about 58. Your installed OBS is not in the list.
+- Step: Remove them, in the same window.
+  - Run: `$old | Get-NetFirewallRule | Remove-NetFirewallRule`
+  - Expect: no output. The list command then prints a count of 0.
 - Status: later
 
 ### 6: Live Twitch login and events
