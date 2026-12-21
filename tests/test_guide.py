@@ -94,8 +94,9 @@ def guidePages():
     return sorted(guideDir.glob("*.md"))
 
 
-def numberedPages():
-    return [page for page in guidePages() if re.match(r"\d\d-", page.name)]
+def stepPages():
+    """The numbered pages and the Twitch page: pages with steps, results and a closing 'What was checked'."""
+    return [page for page in guidePages() if re.match(r"\d\d-", page.name) or page.name == "twitch.md"]
 
 
 def slugOf(headingText):
@@ -185,8 +186,8 @@ def testLinksAndImagesResolve():
 
 
 def testEveryPageHasStepsResultsAndACheckedDate():
-    pages = numberedPages()
-    assert pages, "no numbered pages in docs/guide"
+    pages = stepPages()
+    assert pages, "no step pages in docs/guide"
     problems = []
     for page in pages:
         text = page.read_text(encoding="utf-8")

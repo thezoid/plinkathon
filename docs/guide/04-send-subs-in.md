@@ -14,6 +14,7 @@ The steps below use `http://127.0.0.1:8777`. If your Plinkathon window prints a 
 
 * Twitch, with no bot: [Connect Twitch](twitch.md).
 * Twitch, through *Streamer.bot*: "From Streamer.bot" below.
+* Kick, through *Streamer.bot*: [Kick, through Streamer.bot](05-kick.md).
 * Anything that can send an HTTP request, such as a script or another bot: "From anything else" below.
 
 Use one source per platform, so a sub is not counted twice. Plinkathon does match a sub that a bot and Twitch itself both report within a minute, but two cases still count twice, and it is simpler not to rely on it. The README explains how in [Twitch, without a bot](../../README.md#twitch-without-a-bot).
