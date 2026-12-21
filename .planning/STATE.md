@@ -4,16 +4,16 @@ milestone: v1.0
 current_phase: 7
 current_phase_name: Kick through Streamer.bot
 status: executing
-stopped_at: Completed 06-07-PLAN.md
-last_updated: "2026-12-21T01:28:24.113Z"
+stopped_at: Completed 07-01-PLAN.md
+last_updated: "2026-12-21T01:40:53.968Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 7 execution started
-state_head: e1ff49cccef87fb71c9de53e6b60c2737eacab96
+state_head: de80214617b87c127421d3205446516783926d0a
 progress:
   total_phases: 9
   completed_phases: 0
   total_plans: 33
-  completed_plans: 31
+  completed_plans: 32
 ---
 
 # Project State
@@ -28,8 +28,8 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 7 (Kick through Streamer.bot) — EXECUTING
-Plan: 1 of 2
-Status: Executing Phase 7
+Plan: 2 of 2
+Status: Ready to execute
 Last activity: 2026-12-20 — Phase 7 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -87,6 +87,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 6 P05 | 55min | 3 tasks | 11 files |
 | Phase 06 P06 | 45min | 3 tasks | 5 files |
 | Phase 06 P07 | 55min | 3 tasks | 5 files |
+| Phase 07 P01 | 25min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -145,6 +146,7 @@ Recent decisions affecting current work:
 - [Phase 06]: Decisions 21 and 22 recorded in docs/decisions.md: Twitch tokens live in tokens.json outside Settings, and each streamer brings their own Public Twitch app (owner decided 2026-12-09)
 - [Phase 06]: Decision 23 recorded (provisional): a sub counts once in three layers with a 10 minute same-viewer window and a 60 second cross-source window; the owner confirms via the 06-07 SUMMARY list
 - [Phase 06]: The phase 6 gate ran once at commit 4fdc82a against fakes and stubs; every live Twitch check is Not verified yet item 11 and the 06-07 For UAT list
+- [Phase 07]: 07-01: stored tier of a tierless Kick event stays 1; Kick has its own lane in batch and bomb keys and never enters the cross-source ledger
 
 ### Pending Todos
 
@@ -189,6 +191,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-20T23:29:29.686Z
-Stopped at: Completed 06-07-PLAN.md
+Last session: 2026-12-21T01:40:48.653Z
+Stopped at: Completed 07-01-PLAN.md
 Resume file: None
