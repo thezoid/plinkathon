@@ -32,7 +32,7 @@ The Client ID is a string of letters and digits. It is not a secret, so you can 
 5. Check that the code Twitch shows is the same as the code on the card. You should see the same code in both places.
 6. Approve it. Twitch shows what Plinkathon is asking for, which is only to view your subscriptions. You should see Twitch show that one request only, and then the dashboard change as described next.
 
-Within a few seconds the card says **Connected** and the Twitch pill in the top bar reads **Twitch connected**. From now on a sub, resub or gift on your channel drops a ball. Try one with a test sub from the Twitch side, or see the README for how Plinkathon counts them.
+Within a few seconds the card says **Connected** and the Twitch pill in the top bar reads **Twitch connected**. From now on a sub, resub or gift on your channel drops a ball. Your first real sub, resub or gift is the proof that it works end to end. To see a ball before that, press **Sub** under **Try it**, which tests the board but does not go through Twitch. The [README](../../README.md#twitch-without-a-bot) says how Plinkathon counts each kind.
 
 ## Only approve a code Plinkathon showed you
 
@@ -52,6 +52,7 @@ The card at the top of the **Twitch** tab names the state. Here is what each one
 | The card says | What it means | What to do |
 | :-- | :-- | :-- |
 | **Not set up** | No Client ID is saved | Follow this guide, paste the Client ID and press **Save changes** |
+| **Couldn't check Twitch** | The dashboard could not read the status from Plinkathon | Make sure the Plinkathon window is still open, then press **Check again** |
 | **Needs login** | Twitch no longer accepts the saved login. This also happens after you change the Client ID, or if you removed Plinkathon in your Twitch connections | Press **Connect Twitch** and approve a new code. New subs are not reaching the board until you do |
 | **Can't reach Twitch** | Plinkathon can't get a connection to Twitch right now and keeps trying by itself | Check your internet connection. If it lasts, press **Disconnect Twitch** and connect again |
 | **The code expired** | You did not approve the code in time | Press **Connect Twitch** to get a new one |
