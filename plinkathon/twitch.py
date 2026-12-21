@@ -170,8 +170,8 @@ class TwitchSource(TokenUpkeep):
         task = self.stopLogin()
         if task is not None:
             await asyncio.gather(task, return_exceptions=True)
-        if not self.clearStore():  # still signed in: nothing changed, so pressing Disconnect again can finish the job
-            raise OSError("tokens.json could not be deleted")
+        if not self.clearStore() and self.tokens is not None:  # still signed in: nothing changed, so Disconnect can be pressed again
+            raise OSError("tokens.json could not be deleted")  # with no tokens the stale file is covered by fileStuck, so finish in memory
         dropped, self.tokens = self.tokens, None
         self.loginLost = False
         self.gap = self.gapStart = None

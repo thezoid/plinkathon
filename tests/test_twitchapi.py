@@ -198,6 +198,20 @@ def testADisconnectThatCannotDeleteTheFileFailsCleanlyAndCanBeRepeated(twitchCli
     assert not (twitchClient.dataDir / "tokens.json").exists()
 
 
+def testCancellingALoginWithALockedStaleFileGoesOffInsteadOfSticking(twitchClient):
+    connected(twitchClient)
+    lockTokenFile(twitchClient)
+    twitchClient.engine.twitch.endLogin()  # signed out in memory, the locked file stays (fileStuck)
+    assert waitUntil(lambda: statusOf(twitchClient)["status"] == "needsLogin")
+    twitchClient.api.pollAnswers = [pending]
+    assert twitchClient.post(connectPath, headers=twitchClient.authHeaders).status_code == 200
+    assert statusOf(twitchClient)["status"] == "connecting"
+    resp = twitchClient.post(disconnectPath, headers=twitchClient.authHeaders)
+    assert resp.status_code == 200 and resp.json()["status"] == "off"
+    assert statusOf(twitchClient)["status"] == "off" and twitchClient.engine.twitch.tokens is None
+    assert twitchClient.engine.twitch.fileStuck is True
+
+
 def testSavingANewClientIdStillSignsOutWhenTheFileIsLocked(twitchClient):
     connected(twitchClient)
     lockTokenFile(twitchClient)
