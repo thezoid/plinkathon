@@ -4,16 +4,16 @@ milestone: v1.0
 current_phase: 7
 current_phase_name: Kick through Streamer.bot
 status: verifying
-stopped_at: Completed 07.1-03-PLAN.md
-last_updated: "2026-12-21T05:10:51.917Z"
+stopped_at: Completed 07.1-04-PLAN.md
+last_updated: "2026-12-21T11:24:57.857Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 7 execution started
-state_head: 9226d4d0973881b62ebab1b095fd8c57ed8fcdbb
+state_head: a87f6e0987f0d08e827f92a3295c4da2a9ed8476
 progress:
   total_phases: 9
   completed_phases: 0
   total_plans: 37
-  completed_plans: 36
+  completed_plans: 37
 ---
 
 # Project State
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 07.1 (Setup guide) — EXECUTING
-Plan: 4 of 4
-Status: Ready to execute plan 04
-Last activity: 2026-12-20 — Plan 07.1-03 complete
+Plan: 4 of 4 done
+Status: All plans done, phase review and verification next
+Last activity: 2026-12-21, plan 07.1-04 complete
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -92,6 +92,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 07.1 P01 | 30min | 2 tasks | 5 files |
 | Phase 07.1 P02 | 28min | 3 tasks | 9 files |
 | Phase 07.1 P03 | 75min | 3 tasks | 12 files |
+| Phase 07.1 P04 | about 6 h elapsed | 3 tasks | 30 files |
 
 ## Accumulated Context
 
@@ -159,6 +160,8 @@ Recent decisions affecting current work:
 - [Phase 07.1]: [07.1-02] Sending subs in is one hub page linking twitch.md and 05-kick.md; What was checked is a date and three bullets everywhere
 - [Phase 07.1]: [07.1-03] Troubleshooting is grouped by where the problem is, after three checks that tell front, inside and after Plinkathon apart
 - [Phase 07.1]: [07.1-03] A base time of 0 drops nothing and says nothing: documented as a troubleshooting row and queued as a backlog candidate, the app is unchanged
+- [Phase 07.1]: A Tier 2 fix on twitch.md against the plan's lock: two false sentences corrected, the path stays — 07.1-CONTEXT.md only fixes the page's path; restore it from 3c79c20 to reverse
+- [Phase 07.1]: Tests that start a real process wait up to 90 seconds (startLimitS), a ceiling and not a target — This PC took 6 to 24 seconds to import the packages on 2026-12-21
 
 ### Pending Todos
 
@@ -204,6 +207,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-21T05:10:49.471Z
-Stopped at: Completed 07.1-03-PLAN.md
+Last session: 2026-12-21T11:23:46.666Z
+Stopped at: Completed 07.1-04-PLAN.md
 Resume file: None
