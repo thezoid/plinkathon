@@ -16,6 +16,7 @@ if ($PSVersionTable.PSEdition -eq "Desktop") {
 }
 
 $lockMarker = "# build tools, not in the zip"
+$startLimitS = 90  # a ceiling, not a target: see startLimitS in tests/conftest.py
 $script:failed = $false
 $script:scratch = ""
 $script:startedIds = @()
@@ -142,7 +143,7 @@ function postJson {
 
 function waitForHealth {
   param([int]$port, $process)
-  $deadline = (Get-Date).AddSeconds(30)
+  $deadline = (Get-Date).AddSeconds($startLimitS)
   while ((Get-Date) -lt $deadline) {
     if ($process.HasExited) { return $false }
     if ((getStatus "http://127.0.0.1:$port/api/health") -eq 200) { return $true }
@@ -298,7 +299,7 @@ function startAndWait {
   $process = startExe (Join-Path $exeFolder "plinkathon.exe") (Join-Path $script:scratch "start") $variables $label
   if (waitForHealth ([int]$variables["PLINKATHON_PORT"]) $process) { return $process }
   stopExe $process
-  check "exe $label start answers /api/health" $false "no answer within 30 seconds"
+  check "exe $label start answers /api/health" $false "no answer within $startLimitS seconds"
   return $null
 }
 
@@ -449,10 +450,10 @@ function checkSecondCopy {
   $port = [int]$variables["PLINKATHON_PORT"]
   $before = fingerprint $dataFolder
   $second = startExe (Join-Path $exeFolder "plinkathon.exe") (Join-Path $script:scratch "start") $variables "second"
-  $hasExited = $second.WaitForExit(20000)
+  $hasExited = $second.WaitForExit($startLimitS * 1000)
   if (-not $hasExited) { stopExe $second }
   $exitCode = if ($hasExited) { $second.ExitCode } else { "still running" }
-  check "second copy exits with code 1 within 20 seconds" ($hasExited -and $exitCode -eq 1) "exit code: $exitCode"
+  check "second copy exits with code 1 within $startLimitS seconds" ($hasExited -and $exitCode -eq 1) "exit code: $exitCode"
   check "second copy output says the port is in use" ((readLogs "second").Contains("Port $port is already in use")) "no 'Port $port is already in use' in its output"
   check "second copy leaves the data folder as it was" ((fingerprint $dataFolder) -eq $before) "files in the data folder changed"
   check "second copy leaves the first copy running" ((getStatus "http://127.0.0.1:$port/api/health") -eq 200) "first copy does not answer"

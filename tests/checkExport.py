@@ -28,6 +28,7 @@ repoRoot = Path(__file__).resolve().parent.parent
 marker = "fake-header-value-7431"
 obsPassword = "fake-obs-password-5521"
 outputUrl = "http://127.0.0.1:9/hook?key=fake-url-key"
+startLimitS = 90  # a ceiling, not a target: see startLimitS in conftest.py
 failures = []
 
 
@@ -58,20 +59,25 @@ def call(port, method, path, body=None):
         return json.loads(resp.read())
 
 
+def logTail(logFile):
+    """The end of the server's output, because the scratch folder that holds the log is gone once the script exits."""
+    return Path(logFile.name).read_text(encoding="utf-8", errors="replace")[-2000:]
+
+
 def startServer(dataDir, port, logFile):
     env = {**os.environ, "PYTHONPATH": str(repoRoot), "PLINKATHON_DATA": str(dataDir), "PLINKATHON_PORT": str(port), "PLINKATHON_HOST": "127.0.0.1", "PLINKATHON_OPEN_BROWSER": "0"}
     process = subprocess.Popen([venvPython(), "-m", "plinkathon"], cwd=str(dataDir), env=env, stdout=logFile, stderr=subprocess.STDOUT)
-    end = time.time() + 20
+    end = time.time() + startLimitS
     while time.time() < end:
         if process.poll() is not None:
-            raise SystemExit("server exited early, see its log")
+            raise SystemExit("server exited early:\n" + logTail(logFile))
         try:
             call(port, "GET", "/api/health")
             return process
         except OSError:
             time.sleep(0.2)
     stopServer(process)
-    raise SystemExit("server did not answer /api/health in 20 seconds")
+    raise SystemExit(f"server did not answer /api/health in {startLimitS} seconds:\n" + logTail(logFile))
 
 
 def stopServer(process):

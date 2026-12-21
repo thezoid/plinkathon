@@ -123,7 +123,12 @@ def twitchClient(twitchClientFactory):
     return twitchClientFactory()
 
 
-def waitForHealth(process, port, logPath, seconds=20.0):
+# How long a real process may take to start. Only a ceiling: a start that works ends the wait at once. On 2026-12-21 the
+# test PC needed over 20 seconds just to import the packages, and starts that worked were reported as failures.
+startLimitS = 90.0
+
+
+def waitForHealth(process, port, logPath, seconds=startLimitS):
     end = time.time() + seconds
     while time.time() < end:
         if process.poll() is not None:

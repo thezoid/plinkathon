@@ -5,8 +5,8 @@ The scripts start their own server on a scratch data folder and a free port, dri
 local API and a Playwright browser, and always stop the server through the process handle they
 started. Playwright is not a project dependency: it comes from the Python that runs the script.
 
-The server runs under the checkout's .venv. In a checkout with no .venv (a git worktree, for example), set
-PLINKATHON_PYTHON to the path of a Python that has the project's packages and the server runs under that instead.
+The server runs under the Python named by PLINKATHON_PYTHON when that is set, and otherwise under the checkout's .venv.
+In a checkout with no .venv (a git worktree, for example), set it to a Python that has the project's packages.
 """
 
 import json
@@ -22,6 +22,7 @@ import wave
 from pathlib import Path
 
 repoRoot = Path(__file__).resolve().parent.parent
+startLimitS = 90  # a ceiling, not a target: see startLimitS in conftest.py
 failures = []
 
 
@@ -61,20 +62,25 @@ def call(port, method, path, body=None):
         return json.loads(resp.read())
 
 
+def logTail(logFile):
+    """The end of the server's output, because the scratch folder that holds the log is gone once the script exits."""
+    return Path(logFile.name).read_text(encoding="utf-8", errors="replace")[-2000:]
+
+
 def startServer(dataDir, port, logFile):
     env = {**os.environ, "PYTHONPATH": str(repoRoot), "PLINKATHON_DATA": str(dataDir), "PLINKATHON_PORT": str(port), "PLINKATHON_HOST": "127.0.0.1", "PLINKATHON_OPEN_BROWSER": "0"}
     process = subprocess.Popen([venvPython(), "-m", "plinkathon"], cwd=str(dataDir), env=env, stdout=logFile, stderr=subprocess.STDOUT)
-    end = time.time() + 20
+    end = time.time() + startLimitS
     while time.time() < end:
         if process.poll() is not None:
-            raise SystemExit("server exited early, see its log")
+            raise SystemExit("server exited early:\n" + logTail(logFile))
         try:
             call(port, "GET", "/api/health")
             return process
         except OSError:
             time.sleep(0.2)
     stopServer(process)
-    raise SystemExit("server did not answer /api/health in 20 seconds")
+    raise SystemExit(f"server did not answer /api/health in {startLimitS} seconds:\n" + logTail(logFile))
 
 
 def stopServer(process):

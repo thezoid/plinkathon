@@ -15,7 +15,7 @@ from plinkathon.__main__ import claimPort, main
 from plinkathon.config import SettingsStore
 from plinkathon.engine import Engine
 
-from conftest import freePort, repoRoot, waitForHealth
+from conftest import freePort, repoRoot, startLimitS, waitForHealth
 
 
 def resolve(env, frozen, exeFolder, cwd):
@@ -176,7 +176,7 @@ def testSecondCopyStopsBeforeTouchingTheFirstCopysFiles(startServer, tmp_path):
     queueFile.write_text("[ ]", encoding="utf-8")  # valid but unusual: any rewrite changes the bytes
     before = {name: (dataFolder / name).read_bytes() for name in ("settings.json", "queue.json")}
     environment = {**os.environ, "PYTHONPATH": str(repoRoot), "PLINKATHON_DATA": str(dataFolder), "PLINKATHON_PORT": str(port), "PLINKATHON_HOST": "127.0.0.1", "PLINKATHON_OPEN_BROWSER": "0"}
-    second = subprocess.run([sys.executable, "-m", "plinkathon"], cwd=str(tmp_path), env=environment, capture_output=True, text=True, timeout=20)
+    second = subprocess.run([sys.executable, "-m", "plinkathon"], cwd=str(tmp_path), env=environment, capture_output=True, text=True, timeout=startLimitS)
     assert {name: (dataFolder / name).read_bytes() for name in before} == before
     assert httpx.get(f"http://127.0.0.1:{port}/api/health").status_code == 200
     assert second.returncode == 1
@@ -222,7 +222,7 @@ main()
     logFiles = [open(logPath, "wb") for logPath in logPaths]
     copies = [subprocess.Popen([sys.executable, str(wrapper)], cwd=str(tmp_path), env=environment, stdout=logFile, stderr=subprocess.STDOUT) for logFile in logFiles]
     try:
-        end = time.time() + 20
+        end = time.time() + startLimitS
         while time.time() < end and all(copy.poll() is None for copy in copies):
             time.sleep(0.05)
         running = [index for index, copy in enumerate(copies) if copy.poll() is None]
