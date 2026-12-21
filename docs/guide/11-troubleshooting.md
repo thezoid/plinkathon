@@ -69,7 +69,7 @@ These tell you whether the problem is in front of Plinkathon (events are not arr
 
 | You see | Why | What to do |
 | :-- | :-- | :-- |
-| Balls drop, but your timer gets nothing | The output failed (its name and `failing` at the top, a red badge in **Recent results**), the receiving program is not running, or the result was 0 seconds and skipped | Press **Send test** on the output's card to see the error, start the receiving program, and read the badge. [Send results to your timer](06-outputs.md) |
+| Balls drop, but your timer gets nothing | The output failed (its name and `failing` at the top, a red badge in **Recent results**), the receiving program is not running, or the result was 0 seconds and skipped | Press **Send test** on the output's card to see the error (it uses the card as it is on screen, saved or not, with your saved base time), start the receiving program, and read the badge. [Send results to your timer](06-outputs.md) |
 | *Streamer.bot* receives nothing | Its HTTP server is off after a restart (*Auto Start* is off by default), or the action is not named `Plinko Result` | Turn on *Auto Start* and match the name. [Send results to your timer](06-outputs.md) |
 | A name followed by `skipped` | The ball landed on 0 seconds and **Skip results of 0 seconds** is on | Nothing to fix. [Send results to your timer](06-outputs.md) |
 
