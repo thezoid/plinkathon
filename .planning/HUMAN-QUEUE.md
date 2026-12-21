@@ -185,7 +185,7 @@ Nothing is pushed to main, merged or published.
 
 ### 8: Windows profile name in branch history
 - Type: decision
-- Why it waits for Zoid: five old versions of planning notes (phases 3 and 6) contain your Windows profile folder name. Current files are clean and `main` never had it, but the repo is public and the phase branches are pushed, so it can be read there today. No secret, email or real name was found. Changing pushed history needs your yes.
+- Why it waits for Zoid: five old versions of planning notes (phases 3 and 6) contain your Windows profile folder name. Current files are clean and `main` never had it, but the repo is public and the phase branches are pushed, so it can be read there today. gitleaks found no secrets and a search for your work email found nothing; other real names have not been searched for yet. Changing pushed history needs your yes.
 - Step: Pick one option below.
 - Options: squash merge | rewrite | leave
 - My recommendation: squash merge (merge each phase branch as one commit and delete the branch after, so main stays clean with no force push; a rewrite gives the same result sooner but force pushes every stacked branch).
