@@ -1,0 +1,73 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-12-21T17:59:32.770Z",
+  "phase": "2",
+  "phase_name": "Real-world verification",
+  "phase_dir": ".planning/phases/02-real-world-verification",
+  "plan": 2,
+  "task": 2,
+  "total_tasks": 2,
+  "status": "paused",
+  "completed_tasks": [
+    {
+      "id": 1,
+      "name": "The OBS scripts",
+      "status": "done",
+      "commit": "01595a6"
+    },
+    {
+      "id": 2,
+      "name": "The runs",
+      "status": "in_progress",
+      "progress": "Both versions ran in full before the audio fix: 30.2.3 with 3 failed, 33.0.3 with 1 failed and 3 not checked. The audio fix is in 23fa57b with 1 failing check in tests/checkSounds.py and no OBS run yet."
+    }
+  ],
+  "remaining_tasks": [
+    {
+      "id": 3,
+      "name": "Plan 02-03 docs and queue (guide pages 08, 10 and 11 done in d8fefec)",
+      "status": "in_progress"
+    },
+    {
+      "id": 4,
+      "name": "Plan 02-03 phase gate, then review, security audit and verification of phase 2",
+      "status": "not_started"
+    },
+    {
+      "id": 5,
+      "name": "Phase 8, without the steps that need Zoid",
+      "status": "not_started"
+    }
+  ],
+  "blockers": [],
+  "async_jobs": [],
+  "human_actions_pending": [
+    {
+      "action": "Decide whether OBS 33 may run with its WebSocket server on",
+      "context": "Queue item 2: OBS 33 with its WebSocket server on",
+      "blocking": false
+    },
+    {
+      "action": "Clean up the leftover firewall rules",
+      "context": "Queue item 2: Clean up after the test runs in Windows Firewall",
+      "blocking": false
+    },
+    {
+      "action": "Streamer.bot checks",
+      "context": "VER-04 needs the real app",
+      "blocking": false
+    }
+  ],
+  "decisions": [
+    {
+      "decision": "Open the audio device on load, asleep, and let it sleep 20 s after the last sound started",
+      "rationale": "Opening it stops the page, and an open one costs about 2% of a core",
+      "phase": "2"
+    }
+  ],
+  "uncommitted_files": [
+    "?? .planning/phases/02-real-world-verification/.continue-here.md"
+  ],
+  "next_action": "Run python tests/checkSounds.py with PLINKATHON_PYTHON set and settle the one failing line in checkDevice, then follow .planning/phases/02-real-world-verification/.continue-here.md",
+  "context_notes": "Details, numbers and the full list are in .planning/phases/02-real-world-verification/.continue-here.md. The uncommitted files listed here are the handoff itself and go in the same commit."
+}

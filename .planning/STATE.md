@@ -4,7 +4,7 @@ milestone: v1.0
 current_phase: 2
 current_phase_name: Real-world verification
 status: executing
-stopped_at: Plan 02-01 done, plan 02-02 in progress
+stopped_at: Paused in plan 02-02, see .planning/HANDOFF.json
 last_updated: "2026-12-21T11:24:57.857Z"
 last_activity: 2026-12-21
 last_activity_desc: Phase 02 execution started
@@ -29,8 +29,8 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 Phase: 02 (Real-world verification), executing
 Plan: 2 of 3
-Status: Plan 02-01 done, plan 02-02 (the OBS runs) in progress
-Last activity: 2026-12-21, plan 02-01 closed
+Status: Paused in plan 02-02, the audio fix is unfinished (see .planning/HANDOFF.json)
+Last activity: 2026-12-21, OBS runs on 30.2.3 and 33.0.3
 
 Progress: [░░░░░░░░░░] 0%
 
