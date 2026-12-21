@@ -1,0 +1,23 @@
+# Plinkathon guide
+
+These pages take you from starting Plinkathon to a ball dropping on your stream, one step at a time. Each step says what you should see, so you know it worked before you go on.
+
+The reference tables (template variables, every setting, the API) stay in the [main README](../../README.md). The guide links to them instead of copying them.
+
+## How to read these pages
+
+* Bold text is the exact name of something on a Plinkathon screen: a button, a tab, a field or a message. If a page says press **Save changes**, look for those words.
+* Italic text is a name in another product, such as *OBS*, *Streamer.bot*, *Windows* or *Twitch*. Those screens can change without Plinkathon knowing, so each page says when its steps were checked and whether they were run or only read in the product's own documentation.
+* Code style is text to type, an address, a file or a folder, or text a window prints.
+
+Nothing else is bold, so a bold word is always safe to look for on your screen.
+
+## Pages
+
+### Get started
+
+* [First run](02-first-run.md): start Plinkathon, send a test sub, watch the ball drop in the preview, save a setting and find your data folder.
+
+### Send events in
+
+* [Connect Twitch](twitch.md): let Plinkathon listen to your Twitch channel itself, with no bot in between.

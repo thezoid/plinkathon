@@ -4,6 +4,9 @@
 The scripts start their own server on a scratch data folder and a free port, drive it with the
 local API and a Playwright browser, and always stop the server through the process handle they
 started. Playwright is not a project dependency: it comes from the Python that runs the script.
+
+The server runs under the checkout's .venv. In a checkout with no .venv (a git worktree, for example), set
+PLINKATHON_PYTHON to the path of a Python that has the project's packages and the server runs under that instead.
 """
 
 import json
@@ -35,11 +38,14 @@ def finish():
 
 
 def venvPython():
+    override = os.environ.get("PLINKATHON_PYTHON", "").strip()
+    if override:
+        return override
     for relative in ("Scripts/python.exe", "bin/python"):
         path = repoRoot / ".venv" / relative
         if path.exists():
             return str(path)
-    raise SystemExit("No .venv found. Create it first: py -3.13 -m venv .venv, then pip install -r requirements-dev.txt")
+    raise SystemExit("No .venv found. Create it first: py -3.13 -m venv .venv, then pip install -r requirements-dev.txt (or set PLINKATHON_PYTHON to a Python that has the project's packages)")
 
 
 def freePort():
