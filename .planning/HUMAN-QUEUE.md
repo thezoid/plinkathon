@@ -183,6 +183,13 @@ Nothing is pushed to main, merged or published.
 - Options: all recommended | answer each
 - My recommendation: all recommended (yes, keep, keep, dashboard, link).
 
+### 8: Windows profile name in branch history
+- Type: decision
+- Why it waits for Zoid: five old versions of planning notes (phases 3 and 6) contain your Windows profile folder name. Current files are clean and `main` never had it, but the repo is public and the phase branches are pushed, so it can be read there today. No secret, email or real name was found. Changing pushed history needs your yes.
+- Step: Pick one option below.
+- Options: squash merge | rewrite | leave
+- My recommendation: squash merge (merge each phase branch as one commit and delete the branch after, so main stays clean with no force push; a rewrite gives the same result sooner but force pushes every stacked branch).
+
 ### 8: GitHub files bundle for the repo root
 - Type: dependency
 - Why it waits for Zoid: phase 8 needs `plinkathon-github-files.zip`, which is not to be recreated from memory.
