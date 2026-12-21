@@ -1,6 +1,6 @@
 # Human queue
 
-UAT board: pending
+UAT board: https://claude.ai/artifact/AkzaxCMUC5dgSKriAF2f6w
 
 ## Run summary
 Autonomous run started 2026-12-20 on branch `worktree-auto-20261220-171904` (stacked on gsd/phase-06-native-twitch-intake).
