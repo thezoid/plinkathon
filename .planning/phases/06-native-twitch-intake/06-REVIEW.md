@@ -2,133 +2,66 @@
 phase: 06-native-twitch-intake
 reviewed: 2026-12-20T00:00:00Z
 depth: standard
-files_reviewed: 41
+iteration: 2
+files_reviewed: 10
 files_reviewed_list:
-  - README.md
-  - docs/architecture.md
-  - docs/decisions.md
-  - docs/guide/twitch.md
-  - docs/handoff.md
-  - packaging/smokeTest.ps1
-  - plinkathon/app.py
-  - plinkathon/config.py
-  - plinkathon/engine.py
-  - plinkathon/events.py
-  - plinkathon/eventsub.py
-  - plinkathon/static/dashboard.css
-  - plinkathon/static/dashboard.html
-  - plinkathon/static/dashboard.js
-  - plinkathon/static/twitchcard.css
-  - plinkathon/static/twitchcard.js
-  - plinkathon/static/twitchcopy.js
-  - plinkathon/tokens.py
   - plinkathon/twitch.py
   - plinkathon/twitchapi.py
-  - plinkathon/twitchauth.py
-  - plinkathon/twitchmap.py
+  - plinkathon/tokens.py
   - plinkathon/twitchtokens.py
-  - tests/checkTwitchCard.py
-  - tests/checkTwitchFlow.py
-  - tests/checkTwitchShots.py
-  - tests/checkTwitchStates.py
-  - tests/checkTwitchStub.py
-  - tests/conftest.py
-  - tests/fakeeventsub.py
-  - tests/faketwitch.py
-  - tests/fixtures/README.md
-  - tests/test_eventsub.py
-  - tests/test_ledger.py
+  - plinkathon/eventsub.py
+  - plinkathon/twitchauth.py
+  - plinkathon/engine.py
   - tests/test_refresh.py
-  - tests/test_secrets.py
-  - tests/test_tokens.py
-  - tests/test_twitch.py
   - tests/test_twitchapi.py
-  - tests/test_twitchauth.py
-  - tests/test_twitchmap.py
+  - tests/test_tokens.py
 findings:
   critical: 0
-  warning: 4
-  info: 6
-  total: 10
+  warning: 1
+  info: 8
+  total: 9
   necessity: 0
 status: issues_found
 ---
 
-# Phase 6: Code Review Report
+# Phase 6: Code Review Report (iteration 2)
 
 **Reviewed:** 2026-12-20
 **Depth:** standard
-**Files Reviewed:** 41
+**Files Reviewed:** 10
 **Status:** issues_found
 
 ## Summary
 
-Phase 6 is in good shape on the security questions the brief singled out. Every new route sits behind the router-level `requireAuth` (invariant 5), the connect answer carries only `userCode`, `verificationUri` and `expiresIn`, and `/ws` and `/api/public` carry one of five status words. I found no path that sends a token, a device code, a login name or Twitch error text to `/ws`, the status route, settings, exports or the log. The dashboard builds every node with `el()` and only draws the approval link for an `https://` URL. The ledger and `SubMemory` behave correctly in the bot-first, Twitch-first and partial-gift orders I traced by hand. The full suite passes in the project venv (574 passed, 2 skipped).
+Re-review of the four fix commits (f1eb8c9, d6f96ab, daa570b, ed3f30a) against the iteration 1 findings. WR-01, WR-02 and WR-04 are resolved and I found no regression in them. WR-03 is resolved for the cases the review named, but the new `disconnect()` ordering introduces one new defect: when a login is waiting and the saved file cannot be deleted, Disconnect or Cancel login cancels the task, then fails with a 500 and leaves the status stuck on `connecting` with no task behind it (WR-05).
 
-The defects are all in failure handling around the token file and the login task: a user who has just approved can lose the login silently, and a transient read error can delete a good login. None is a security hole, and none corrupts a result (invariants 1 to 3 are unaffected). The `tests/check*.py` Playwright scripts were not read line by line. The pytest files were exercised through the suite rather than audited for assertion quality. No necessity findings were raised.
+Checks on the points the caller asked about:
+
+- State ordering: `disconnect` now deletes the file before touching `tokens`, `loginLost`, `gap` or status, and there is no `await` between the delete and the state drops, so a signed-in source is left untouched on failure (correct). `endLogin` and `clientIdChanged` still sign out in memory and set `fileStuck`. `rotate` now returns before acting on any refresh answer when `self.tokens is not current`, which also covers the `ok` branch (the rotated token is dropped on purpose after a Disconnect).
+- `fileStuck`: set only by `clearStore`, cleared by a successful delete or a saved login. It cannot hide a valid file for long: it is only ever True with `tokens` set (a failed Disconnect, which a retry clears) or after `endLogin` or `clientIdChanged`, where the stale file is dead or holds the old Client ID. It is in memory only, so a restart reloads the file, and a dead login is then ended again by the normal 401 path.
+- 500 `deleteFailed`: the body is the fixed code only. The route catches `OSError` around the whole `disconnect()`, which is fine because `revokeQuietly` swallows everything and `gather(..., return_exceptions=True)` returns the cancel.
+- Outputs never raise: the fixes touch the login and token paths only; `OutputDispatcher` is not involved.
+- No Twitch text to the page or log: every new `print` is a fixed line (checked `twitch.py:118`, `:158`, `tokens.py:70`) and the tests assert no token sentinel in the output. `/ws` still carries only the five status words.
+- The full suite passes in the project venv (581 passed, 2 skipped).
 
 ## Warnings
 
-### WR-01: A failed token save after approval leaves the card stuck on "connecting" with the login lost
+### WR-05: Cancel login or Disconnect with a locked file cancels the login, then returns 500 and leaves the status on "connecting"
 
-**File:** `plinkathon/twitch.py:142-146`
-**Issue:** `completeLogin` promises "Never raises into the loop", but only `finishLogin` sits inside the `try`. `self.store.save(result)` can raise `OSError` (read-only or full data folder, antivirus lock, permissions). When it does, the task dies with an unretrieved exception. The status stays at `connecting` (set by `startLogin`), `self.tokens` is never assigned, and `wake` is never set. The streamer approved on Twitch and sees "Connecting to Twitch" forever, with nothing in the log. `TokenUpkeep.keep` already handles this same `OSError` for refreshes, so the two save sites are inconsistent.
-**Fix:**
+**File:** `plinkathon/twitch.py:168-175` (with `plinkathon/twitchapi.py:41-44`, `plinkathon/static/twitchcard.js:274`)
+**Issue:** `disconnect()` calls `stopLogin()` and awaits the cancelled task first, and only then calls `clearStore()`. `completeLogin` re-raises `CancelledError` without setting a status, so cancelling a waiting login leaves the status at `connecting`. If `clearStore()` then fails, `disconnect` raises, the route answers 500, and nothing resets the status. This is reachable in the exact state the `fileStuck` flag creates: a dead login whose file could not be deleted (`endLogin`, status `needsLogin`, `tokens is None`, `fileStuck` True), the streamer presses Connect (status `connecting`, a login task is waiting), then presses Cancel login. The task is gone, the answer is 500 (the card shows the `cancelFailed` toast), and the status stays `connecting` on the card, `/ws` and `/api/public` while there is no login task. Every further Cancel returns 500 again (no task to cancel, delete still fails) until the file unlocks or the app restarts. The "nothing changed, so pressing Disconnect again can finish the job" comment is wrong for this path, because the cancel did change state.
+**Fix:** Only a signed-in source needs the file-first, fail-loudly rule. When there are no tokens, there is nothing to protect, so finish the sign-out in memory and let the stale file be handled by `fileStuck`:
 ```python
-if isinstance(result, TokenSet):
-    try:
-        self.store.save(result)
-    except OSError:
-        print("[plinkathon] Twitch: the login could not be saved")
-        self.setStatus("error")
-        return
-    self.tokens = result
-    self.loginLost = False
-    self.wake.set()
+task = self.stopLogin()
+if task is not None:
+    await asyncio.gather(task, return_exceptions=True)
+deleted = self.clearStore()
+if not deleted and self.tokens is not None:
+    raise OSError("tokens.json could not be deleted")
+dropped, self.tokens = self.tokens, None
+...
 ```
-Add a test with a store whose `save` raises, and assert the status leaves `connecting`.
-
-### WR-02: Any `OSError` while reading `tokens.json` deletes the saved login
-
-**File:** `plinkathon/tokens.py:66-70`
-**Issue:** `except (OSError, ValueError, KeyError, TypeError)` routes a read failure into `discard()`, which deletes the file and logs "unreadable and was removed". A transient `PermissionError` or sharing violation (an antivirus scanner or backup tool holding the file open, common on Windows, the daily driver) therefore destroys a valid login and forces a new device approval. The deletion is only justified for content that cannot be parsed.
-**Fix:** Delete only on `ValueError`, `KeyError` or `TypeError`. On `OSError`, return `None` without deleting, print a fixed line, and let the run loop treat it as an error so the next cycle retries:
-```python
-try:
-    text = self.path.read_text(encoding="utf-8")
-except OSError:
-    print("[plinkathon] tokens.json could not be read. Trying again shortly.")
-    raise  # cycle's generic handler sets "error" and backs off
-try:
-    tokens = TokenSet.fromJson(json.loads(text))
-except (ValueError, KeyError, TypeError):
-    ...discard as today
-```
-
-### WR-03: `store.clear()` failures are unhandled in Disconnect, endLogin and clientIdChanged and leave the source half signed out
-
-**File:** `plinkathon/twitch.py:105`, `plinkathon/twitch.py:156`, `plinkathon/twitch.py:221`
-**Issue:** `TokenStore.clear` is `unlink(missing_ok=True)`, which raises `PermissionError` when the file is locked. In `disconnect()` the order is `self.tokens = None`, then `self.store.clear()`, then `setStatus("off")` and `wake.set()`. If `clear()` raises, the route returns 500 after tokens are dropped in memory but before the run loop is told. The EventSub session keeps running and `onNotification` does not check `self.tokens`, so balls keep dropping while the dashboard says the disconnect failed, and the file stays on disk. In `clientIdChanged` the exception escapes `Engine.updateSettings` after `store.save`, so the PUT returns 500 and skips the `config` broadcast although the settings were saved. `endLogin` is called from `afterSession` and `rotate` and would end the run loop iteration.
-**Fix:** Do the file delete first inside a `try/except OSError`, and only on success (or after a fixed log line) drop in-memory tokens, set the status and wake the loop. For `disconnect` that gives a clean failure the dashboard's "delete tokens.json in the data folder" toast already describes. For `clientIdChanged` and `endLogin`, catch, log a fixed line, and carry on with the in-memory sign-out so the stale file is at worst discarded on the next `load` (it holds the old Client ID).
-
-### WR-04: A refresh answer that lands after Disconnect or a new login is acted on as if it were current
-
-**File:** `plinkathon/twitchtokens.py:32-40`
-**Issue:** `rotate` checks `self.tokens is current` only for the `ok` branch. The `rejected` branch calls `self.endLogin()` unconditionally, and the `unreachable` branch can set status `error`, both after an `await` during which the login may have changed. A Twitch 400 or 401 for the old refresh token arriving after the streamer pressed Disconnect and then completed a new login would delete the new `tokens.json`, null the new tokens and show `needsLogin`. After a plain Disconnect it flips the status from `off` to `needsLogin` and sets `loginLost`, which contradicts the user's explicit choice. The window is a single in-flight refresh (up to 4 s), so it is narrow, but the guard is one line.
-**Fix:**
-```python
-state, fresh = await refreshTokens(...)
-if self.tokens is not current:   # Disconnect, Client ID change or a new login landed meanwhile
-    return None
-if state == "ok":
-    self.keep(fresh)
-    return fresh
-if state == "rejected":
-    self.endLogin()
-elif self.status != "connected":
-    self.setStatus("error")
-return None
-```
+Alternatively set the status back (`needsLogin` if `loginLost` and a Client ID is saved, else `off`) before raising. Add a test: locked file, `endLogin()`, Connect, then Disconnect, and assert the status leaves `connecting`.
 
 ## Info
 
@@ -136,7 +69,7 @@ return None
 
 **File:** `plinkathon/eventsub.py:25`
 **Issue:** `409: "ok"` is right after a `session_reconnect` hand-off (subscriptions carry over, and the code correctly does not re-subscribe there). It is less certain after a watchdog loss: if Twitch still has the previous socket's subscription enabled when the new session subscribes, a 409 means the subscription is attached to the old session, and the new session would sit "connected" on keepalives only until Twitch disables the old one. I could not prove this against Twitch; the research note (06-RESEARCH.md:295) chose "409: already exists, treat as success". It is cheap to guard.
-**Fix:** Consider a canary: if no notification and only keepalives arrive, nothing can be inferred, so instead on a 409 during a fresh (non hand-off) session either list `GET /helix/eventsub/subscriptions` and check `transport.session_id`, or reconnect after a short delay. At minimum record the assumption in decision 23's known limits.
+**Fix:** On a 409 during a fresh (non hand-off) session, either list `GET /helix/eventsub/subscriptions` and check `transport.session_id`, or reconnect after a short delay. At minimum record the assumption in decision 23's known limits.
 
 ### IN-02: A revocation with any other status is silently ignored
 
@@ -147,12 +80,12 @@ return None
 ### IN-03: `statusWords` is dead
 
 **File:** `plinkathon/twitch.py:27`
-**Issue:** `statusWords` is defined and never referenced in `plinkathon/` (the `statusWords` hits in `tests/check*.py` are an unrelated local helper). Meanwhile the "one of five words" guarantee on `/ws` is only enforced by convention, since `setStatus` accepts any string.
-**Fix:** Either delete it, or use it: `assert word in statusWords` in `setStatus` (or a test over every `setStatus` call) so invariant 4's "fixed words" claim has a guard.
+**Issue:** `statusWords` is defined and never referenced in `plinkathon/` (re-checked after the fixes). The "one of five words" guarantee on `/ws` is only enforced by convention, since `setStatus` accepts any string.
+**Fix:** Delete it, or use it: `assert word in statusWords` in `setStatus` so invariant 4's "fixed words" claim has a guard.
 
 ### IN-04: `Engine.stop()` does not cancel a waiting login task
 
-**File:** `plinkathon/engine.py:99-107`, `plinkathon/twitch.py:112-118`
+**File:** `plinkathon/engine.py:99-107`, `plinkathon/twitch.py:97-102`
 **Issue:** `stop()` cancels `self.tasks` and in-flight drops, then `twitch.close()` closes the HTTP client. A device-login task (`loginTask`) that is mid-poll is left running against a closed client. It ends harmlessly through the broad `except Exception` in `completeLogin`, but it can log "Task was destroyed but it is pending" on shutdown.
 **Fix:** In `TwitchSource.close`, call `task = self.stopLogin()` and await it with `asyncio.gather(task, return_exceptions=True)` before closing the client.
 
@@ -164,9 +97,21 @@ return None
 
 ### IN-06: `tokens.json` is written world-readable on POSIX, and a failed write leaves the secret in `tokens.json.tmp`
 
-**File:** `plinkathon/tokens.py:81-89`
-**Issue:** `open(tmp, "w")` uses the process umask, so on Linux, macOS or the Docker image the refresh token is created 0644. This matches how `settings.json` holds the API token, and decision 21 documents "protected the way settings.json is", so it is consistent. The refresh token is the more valuable secret, though. Separately, if `json.dump` or `fsync` raises, the `.tmp` file with both tokens is not removed.
+**File:** `plinkathon/tokens.py:87-95`
+**Issue:** `open(tmp, "w")` uses the process umask, so on Linux, macOS or the Docker image the refresh token is created 0644. This matches how `settings.json` holds the API token, and decision 21 documents "protected the way settings.json is", so it is consistent. The refresh token is the more valuable secret, though. Separately, if `json.dump` or `fsync` raises, the `.tmp` file with both tokens is not removed. The WR-01 and WR-02 fixes make a failed save more visible, but not cleaner: the leftover temp file remains.
 **Fix:** Create the temp file with `os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)` (ignored on Windows), and wrap the write in `try/except` that unlinks `tmp` before re-raising.
+
+### IN-07: A failed save sets `error` even when a session is live
+
+**File:** `plinkathon/twitch.py:154-160`
+**Issue:** The new save-failure branch calls `setStatus("error")` unconditionally, while the neighbouring `elif self.tokens is None` guards on there being no login. `startLogin` leaves the status alone when `self.tokens` is set, so a second login (possible through the API; the card only offers Cancel or Disconnect while connected) that fails to save flips a healthy `connected` source to `error` on `/ws` while old tokens keep delivering events. The status stays wrong until the next reconnect.
+**Fix:** `if self.tokens is None: self.setStatus("error")` before the `return`, and keep the log line either way.
+
+### IN-08: A locked `tokens.json` that `load` must discard raises, logs "was removed" untruthfully and bypasses `fileStuck`
+
+**File:** `plinkathon/tokens.py:72-79`, `plinkathon/tokens.py:81-85`
+**Issue:** After the WR-02 change `load` can still raise an `OSError` from `discard()` (corrupt content or a Client ID mismatch, with the delete refused). For corrupt content the fixed line "was unreadable and was removed" is printed before the delete is attempted, so it is printed again on every backoff retry while the file is still there. The raise goes to the run loop's generic handler, which reports `error` and retries, instead of the `needsLogin` state `endLogin` and `clientIdChanged` reach for the same locked file, because `discard()` calls `self.clear()` directly and not `TwitchSource.clearStore`. Reachable after a restart with a stuck file from an earlier session; never a data loss.
+**Fix:** Print the "removed" line after the delete succeeds, and let `discard()` swallow the `OSError` (return `None` with `discarded = True`), so the source lands on `needsLogin` and the stale file is replaced by the next save.
 
 ---
 
