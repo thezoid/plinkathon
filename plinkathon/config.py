@@ -196,6 +196,13 @@ class EventSettings(BaseModel):
     tier2Multiplier: float = Field(2, ge=0, title="Tier 2 multiplier")
     tier3Multiplier: float = Field(5, ge=0, title="Tier 3 multiplier")
     primeMultiplier: float = Field(1, ge=0, title="Prime multiplier")
+    kickSecondsPerSub: float = Field(
+        60,
+        ge=0,
+        title="Base time per Kick sub",
+        description="Kick sends no tier. A Kick sub, resub or gift with no tier is worth this, times its count.",
+        json_schema_extra=widget("duration"),
+    )
     resubsCount: bool = Field(True, title="Resubs drop a ball")
     globalMultiplier: float = Field(
         1, ge=0, title="Happy hour multiplier", description="Applied to every event. Set to 2 for double time."

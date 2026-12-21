@@ -31,6 +31,11 @@ class InboundEvent(BaseModel):
 
     model_config = {"populate_by_name": True}
 
+    @property
+    def isTierless(self) -> bool:
+        """A Kick event that did not send a tier. Kick has no tiers, so it is priced by its own base time."""
+        return isKickSource(self.source) and "tier" not in self.model_fields_set
+
     @field_validator("tier", mode="before")
     @classmethod
     def normalizeTier(cls, value) -> str:
@@ -63,6 +68,10 @@ class InboundEvent(BaseModel):
         return bool(value)
 
 
+def isKickSource(source: str) -> bool:
+    return source.strip().lower() == "kick"
+
+
 def encodable(text: str) -> str:
     """Drops what UTF-8 cannot hold (a lone surrogate), so the name is safe for the log, /api/results, /ws and every output."""
     return text.encode("utf-8", "ignore").decode("utf-8")
@@ -90,6 +99,8 @@ def tierMultiplier(tier: str, cfg: EventSettings) -> float:
 def baseMsFor(unit: dict, cfg: EventSettings) -> int:
     if unit["type"] == "custom":
         return int((unit.get("seconds") or 0) * cfg.globalMultiplier * 1000)
+    if unit.get("tierless"):
+        return int(cfg.kickSecondsPerSub * unit["count"] * cfg.globalMultiplier * 1000)
     return int(cfg.secondsPerSub * tierMultiplier(unit["tier"], cfg) * unit["count"] * cfg.globalMultiplier * 1000)
 
 
@@ -189,6 +200,7 @@ class EventIntake:
             "seconds": event.seconds,
             "message": event.message,
             "source": encodable(event.source),
+            "tierless": event.isTierless,
         }
         key = (unit["user"].lower(), unit["tier"])
         if event.type == "gift":
