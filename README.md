@@ -91,7 +91,7 @@ You need Streamer.bot 1.0.5 or later, because that version added the count to th
 2. On the **Actions** tab, add an action named `Plinkathon Kick`.
 3. Add four triggers from **Kick > Subscriptions**: Subscription, Resubscription, Gift Subscription and Mass Gift Subscription.
 4. Add the sub-action **Core > C# > Execute C# Code**. Paste the whole of [examples/streamerbotKick.cs](examples/streamerbotKick.cs), press **Find Refs**, then **Save and Compile**. If Find Refs misses them, add `System.Net.Http.dll` and `Newtonsoft.Json.dll` under References.
-5. Use each trigger's test option once. The Streamer.bot log should show one Plinkathon line per trigger, and **Recent results** in the dashboard should show the balls.
+5. Use each trigger's test option once, before you go live: a test drops a real ball and sends real time to your outputs. The Streamer.bot log should show one Plinkathon line with 200 per trigger, and **Recent results** in the dashboard should show the balls. A line that says refused means that event did not count: 401 means the token is missing or wrong.
 6. Set **Base time per Kick sub** on the **Subs and gifts** tab. Kick sends no tier, so every Kick sub, resub and gift is worth this, times its count.
 
 | Trigger | Sends | Reads |
@@ -103,13 +103,15 @@ You need Streamer.bot 1.0.5 or later, because that version added the count to th
 
 Each post also carries `source` set to `kick`, which is how Plinkathon knows to use the Kick base time. A missing name, or an anonymous gift, is sent as `anonymous`. The action builds its JSON with a serializer, so a name with quotes or an ampersand cannot break it.
 
+The action posts to port 8777. If you run Plinkathon on another port, change it in the `url` line of the file.
+
 On the same PC no token is needed while **Trust this PC** is on. Otherwise paste your API token into the `token` line of the file. Keep that line empty before you export or share the action, because an export carries it.
 
 What to expect:
 
 * Kick sends no tier, so the Kick base time is multiplied by the count. The happy hour multiplier and the **Resubs drop a ball** switch apply as usual.
 * A viewer with the same name on Twitch and Kick counts as two viewers. Kick never merges with Twitch.
-* A mass gift is one batch of its size. Recipient gifts add nothing when they arrive after it, or inside the gift grouping window before it.
+* A mass gift is one batch of its size. While **Ignore per-recipient gifts after a bomb** is on, recipient gifts add nothing when they arrive after it, or inside the gift grouping window before it.
 * For the bomb follow-up window after a mass gift, single gifts from that gifter count as its recipients, so a real extra gift in that time is missed. A single gift from that gifter just before a mass gift, inside the grouping window, is taken as part of it.
 * Streamer.bot's documentation does not say which triggers fire together. If a recipient also fires Subscription, or a gift of one fires both gift triggers, those count extra. Check the log on your first real gift.
 * Anonymous gifters share one name, so they share one gift lane.

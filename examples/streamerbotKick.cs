@@ -10,6 +10,7 @@ public class CPHInline
 {
     // Leave empty for Plinkathon on this PC. Paste the API token here only if "Trust this PC" is off.
     private static readonly string token = "";
+    // 8777 is the default port. Change it here if you run Plinkathon on another port, or on another PC (then the token is needed).
     private static readonly string url = "http://127.0.0.1:8777/api/events";
     private static readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
 
@@ -30,22 +31,32 @@ public class CPHInline
                 CPH.LogWarn("Plinkathon: this action only handles the four Kick subscription triggers");
                 return false;
         }
+        count = Math.Min(count, 10000);
 
         CPH.TryGetArg("user", out string user);
         CPH.TryGetArg("isAnonymous", out bool isAnonymous);
         if (isAnonymous || string.IsNullOrWhiteSpace(user)) user = "anonymous";
 
         string json = JsonConvert.SerializeObject(new { type, user, count, source = "kick" });
-        var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
-        request.Headers.ExpectContinue = false;
-        if (token != "") request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
-
         try
         {
-            HttpResponseMessage response = client.SendAsync(request).GetAwaiter().GetResult();
-            string body = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
-            CPH.LogInfo("Plinkathon: " + type + " x" + count + " from " + user + " -> " + (int)response.StatusCode + " " + body);
-            return response.IsSuccessStatusCode;
+            using (var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = new StringContent(json, Encoding.UTF8, "application/json") })
+            {
+                request.Headers.ExpectContinue = false;
+                if (token != "") request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
+                using (HttpResponseMessage response = client.SendAsync(request).GetAwaiter().GetResult())
+                {
+                    int status = (int)response.StatusCode;
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        CPH.LogError("Plinkathon: " + type + " x" + count + " was refused with status " + status + " and did not count");
+                        return false;
+                    }
+                    string body = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                    CPH.LogInfo("Plinkathon: " + type + " x" + count + " from " + user + " -> " + status + " " + body);
+                    return true;
+                }
+            }
         }
         catch (Exception error)
         {
