@@ -216,7 +216,7 @@ Plans:
   2. Every page is a numbered list of steps with the exact button, field or menu names the app and the third-party products show, and each step says what the streamer should see when it worked; dashboard names are checked against the running app (a test fails if a page names a settings title that the schema no longer has)
   3. The Twitch page walks through registering the streamer's own Public Twitch app (Plinkathon ships no Client ID): console address, each form field, Client Type Public, copying the Client ID into the dashboard, and the first Connect; third-party steps record the product version or the date they were checked against
   4. Screenshots of the dashboard steps come from the finished build and are kept local to the repo (no hotlinks); pages follow the project copy rules (sentence case, plain verbs, no em dashes, no horizontal rules)
-**Plans:** 2/4 plans executed
+**Plans:** 3/4 plans executed
 
 Plans:
 **Wave 1**
@@ -226,7 +226,7 @@ Plans:
 - [x] 07.1-02-PLAN.md: OBS, sending subs in, Twitch, Kick and outputs pages (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 07.1-03-PLAN.md: Customizing, OBS websocket, backup and moving, upgrading and troubleshooting pages (wave 3)
+- [x] 07.1-03-PLAN.md: Customizing, OBS websocket, backup and moving, upgrading and troubleshooting pages (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 07.1-04-PLAN.md: Dashboard pictures, README and START-HERE links, handoff, owner queue and the phase gate (wave 4)

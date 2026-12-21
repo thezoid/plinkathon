@@ -4,16 +4,16 @@ milestone: v1.0
 current_phase: 7
 current_phase_name: Kick through Streamer.bot
 status: verifying
-stopped_at: Completed 07.1-02-PLAN.md
-last_updated: "2026-12-21T04:29:18.333Z"
+stopped_at: Completed 07.1-03-PLAN.md
+last_updated: "2026-12-21T05:10:51.917Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 7 execution started
-state_head: 6f791cf710998d320d82d5cd3e767a098a58bae9
+state_head: 9226d4d0973881b62ebab1b095fd8c57ed8fcdbb
 progress:
   total_phases: 9
   completed_phases: 0
   total_plans: 37
-  completed_plans: 35
+  completed_plans: 36
 ---
 
 # Project State
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 07.1 (Setup guide) — EXECUTING
-Plan: 3 of 4
-Status: Ready to execute plan 03
-Last activity: 2026-12-20 — Plan 07.1-02 complete
+Plan: 4 of 4
+Status: Ready to execute plan 04
+Last activity: 2026-12-20 — Plan 07.1-03 complete
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -91,6 +91,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 07 P02 | 40min | 3 tasks | 8 files |
 | Phase 07.1 P01 | 30min | 2 tasks | 5 files |
 | Phase 07.1 P02 | 28min | 3 tasks | 9 files |
+| Phase 07.1 P03 | 75min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -156,6 +157,8 @@ Recent decisions affecting current work:
 - [Phase 07.1]: [07.1-01] Install page leads with Python and run.bat; one release comment marks the paragraph phase 8 changes
 - [Phase 07.1]: [07.1-02] twitch.md keeps every instruction word: only marks, Save changes, a result per step and the closing section changed
 - [Phase 07.1]: [07.1-02] Sending subs in is one hub page linking twitch.md and 05-kick.md; What was checked is a date and three bullets everywhere
+- [Phase 07.1]: [07.1-03] Troubleshooting is grouped by where the problem is, after three checks that tell front, inside and after Plinkathon apart
+- [Phase 07.1]: [07.1-03] A base time of 0 drops nothing and says nothing: documented as a troubleshooting row and queued as a backlog candidate, the app is unchanged
 
 ### Pending Todos
 
@@ -201,6 +204,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-21T04:29:14.972Z
-Stopped at: Completed 07.1-02-PLAN.md
+Last session: 2026-12-21T05:10:49.471Z
+Stopped at: Completed 07.1-03-PLAN.md
 Resume file: None
