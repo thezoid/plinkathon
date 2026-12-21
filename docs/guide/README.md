@@ -18,7 +18,9 @@ Nothing else is bold, so a bold word is always safe to look for on your screen.
 
 * [Install Plinkathon](01-install.md): get it running on Windows with Python and a double-click today, plus the Windows zip, pip and Docker.
 * [First run](02-first-run.md): start Plinkathon, send a test sub, watch the ball drop in the preview, save a setting and find your data folder.
+* [Put the board in OBS](03-obs.md): add the overlay as a browser source and see your first ball on stream.
 
 ### Send events in
 
+* [Send subs in](04-send-subs-in.md): pick one source per platform, then connect *Streamer.bot* or anything that can send an HTTP request.
 * [Connect Twitch](twitch.md): let Plinkathon listen to your Twitch channel itself, with no bot in between.
