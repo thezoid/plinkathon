@@ -73,4 +73,8 @@ Do not share or show `settings.json` on stream. It holds your API token, which l
 
 ## What was checked
 
-Checked on 2026-12-20 against this version (0.2.0). Run: every step on this page, in a Chromium browser driven by a script, against a copy of Plinkathon started on a spare port with a scratch data folder, including closing it and starting it again. The two printed lines come from that run. Read, not run: that a browser opens by itself on a double-click start, which the code describes but nobody has tried on a clean PC; that the board is gone from OBS between events, which comes from the README and was not tried in OBS; and the Windows zip and Docker starts, which were not part of this check.
+Checked on 2026-12-20, against version 0.2.0.
+
+* Run: every step on this page, in a Chromium browser driven by a script, against a copy of Plinkathon on a spare port with a scratch data folder, including closing it and starting it again.
+* Read but not run: that the board is gone from OBS between events (from the README).
+* Not run: a browser opening by itself after a double-click start, and the Windows zip and Docker starts.
