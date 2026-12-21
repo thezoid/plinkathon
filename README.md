@@ -31,7 +31,7 @@ On Windows you can start it without Python, and Docker does not need Python on y
 | Any, with pip | `pip install .` then `plinkathon` |
 | Docker | `docker compose up -d` |
 
-The first Windows zip is published with the first release. Until then, `powershell -ExecutionPolicy RemoteSigned -File packaging\build.ps1` makes one in `dist\` (it needs git and a git clone of this repository, not the source ZIP, and exactly Python 3.13.13 with the py launcher, which the python.org installer adds). If you download the source as a ZIP, use `run.bat`. Windows refuses PowerShell scripts that came from the web, and many PCs refuse all of them until you change the execution policy.
+The first Windows zip is published with the first release. Until then, `powershell -ExecutionPolicy RemoteSigned -File packaging\build.ps1` makes one in `dist\` (it needs git and a git clone of this repository, not the source ZIP, and exactly Python 3.13.13 with the py launcher, which the python.org installer adds). If you download the source as a ZIP, use `run.bat`. Windows refuses PowerShell scripts that came from the web, and many PCs refuse all of them by default. `run.bat` works on both, so leave the execution policy as it is.
 
 The dashboard opens in your browser by itself at <http://127.0.0.1:8777/dashboard>. With Docker no browser opens, so open that address yourself. Press **Sub** under **Try it** and watch the preview.
 
@@ -99,7 +99,7 @@ You need Streamer.bot 1.0.5 or later, because that version added the count to th
 2. On the **Actions** tab, add an action named `Plinkathon Kick`.
 3. Add four triggers from **Kick > Subscriptions**: Subscription, Resubscription, Gift Subscription and Mass Gift Subscription.
 4. Add the sub-action **Core > C# > Execute C# Code**. Paste the whole of [examples/streamerbotKick.cs](examples/streamerbotKick.cs), press **Find Refs**, then **Save and Compile**. If Find Refs misses them, add `System.Net.Http.dll` and `Newtonsoft.Json.dll` under References.
-5. Use each trigger's test option once, before you go live: a test drops a real ball and sends real time to your outputs. The Streamer.bot log should show one Plinkathon line with 200 per trigger, and **Recent results** in the dashboard should show the balls. A line that says refused means that event did not count: 401 means the token is missing or wrong.
+5. Use each trigger's test option once, before you go live: a test drops a real ball and sends real time to your outputs. Test Mass Gift Subscription last: for 60 seconds after it, a single gift from the same name counts as part of it and drops no ball. The Streamer.bot log should show one Plinkathon line with 200 per trigger, and **Recent results** in the dashboard should show the balls. A line that says refused means that event did not count: 401 means the token is missing or wrong.
 6. Set **Base time per Kick sub** on the **Subs and gifts** tab. Kick sends no tier, so every Kick sub, resub and gift is worth this, times its count.
 
 | Trigger | Sends | Reads |

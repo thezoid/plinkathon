@@ -64,7 +64,7 @@ The data folder is a `data` folder in whichever folder you start Plinkathon from
 
 ## Docker
 
-Docker Compose names a project after the folder it runs from, and your data volume belongs to that project. Keep running compose from a folder with the same name, or the new copy may start with an empty volume. If the folder name does change, run `docker compose down` in the old folder first, because the old container keeps the name `plinkathon` and the new one cannot start beside it.
+Docker Compose names a project after the folder it runs from, and your data volume belongs to that project. Keep running compose from a folder with the same name, or the new copy may start with an empty volume. If the new folder has another name, run `docker compose down` in the old folder, rename the old folder, and give the new folder the old one's name before you start it. The volume with your data stays, and the container name `plinkathon` is free again.
 
 1. In the source folder, which you have updated, run `docker compose build`, then `docker compose up -d`.
 
@@ -78,7 +78,7 @@ Docker Compose names a project after the folder it runs from, and your data volu
 
 * Balls that were waiting when you closed the old copy drop again in the new one, with the same results they had before.
 * New settings that did not exist in your old version take their defaults. A file name, slot number color, keyframe text or Twitch **Client ID** the new version does not accept is cleared, and the window prints a line with `settings.json:` and `was cleared` in it, naming the setting.
-* If `settings.json` cannot be read, or any other value in it is not accepted, Plinkathon moves the file to `settings.broken.json` in the same folder, prints a line with `settings.json was invalid` in it, and starts with defaults and a new API token. Nothing is deleted: the old file is still there to look at, or to copy back after a fix.
+* If `settings.json` cannot be read, or any other value in it is not accepted, Plinkathon moves the file to `settings.broken.json` in the same folder, prints a line with `settings.json was invalid` in it, and starts with defaults and a new API token. The old file is still there to look at, or to copy back after a fix. Keep a second copy of it before you try a fix, because the next file that is not accepted replaces `settings.broken.json`.
 
 ## What was checked
 

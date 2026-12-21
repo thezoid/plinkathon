@@ -89,7 +89,7 @@ Nothing on this page asks you to turn off *SmartScreen*, *Smart App Control* or 
 | *Windows* says it protected your PC when you start `plinkathon.exe` | The exe is not signed yet, so *Windows* has no history for it | Choose *More info*, then *Run anyway*, but only if the zip came from the project page. `SOURCE.txt` in the zip has the link. [Install Plinkathon](01-install.md) |
 | The exe is blocked and there is no *Run anyway* | *Smart App Control* blocks unsigned programs it does not know, or a policy on a work PC does. The *Microsoft* page read for this guide gives no way past it for one program | Use the Python route, which runs from source files. [Install Plinkathon](01-install.md). Whether *Smart App Control* blocks this exe has not been tried |
 | If your antivirus removes `plinkathon.exe` or a file next to it | An unsigned program it does not know can look suspicious to it. This was not seen | Do not turn the antivirus off. Download the zip again from the project page, or use the Python route. [Install Plinkathon](01-install.md) |
-| *PowerShell* refuses to run `run.ps1` | *Windows* refuses scripts that came from the web, and many PCs refuse every script until the execution policy is changed | Double-click `run.bat` instead, which works either way. `Unblock-File .\run.ps1` helps only on a PC that already allows local scripts, and only use it for a file you downloaded from the project page. [Install Plinkathon](01-install.md) |
+| *PowerShell* refuses to run `run.ps1` | *Windows* refuses scripts that came from the web, and many PCs refuse every script by default | Double-click `run.bat` instead. It works either way, so leave the execution policy as it is. `Unblock-File .\run.ps1` helps only on a PC that already allows local scripts, and only use it for a file you downloaded from the project page. [Install Plinkathon](01-install.md) |
 | `run.ps1` prints an error that names `.venv\Scripts\python.exe` | *Windows* has the `py` command or its placeholder for Python, but no working Python, so the environment was not made, and the script does not check | Install Python, delete the `.venv` folder if there is one, and double-click `run.bat`. [Install Plinkathon](01-install.md) |
 
 ## Still stuck
@@ -97,10 +97,10 @@ Nothing on this page asks you to turn off *SmartScreen*, *Smart App Control* or 
 Open an issue on the project page, `https://github.com/thezoid/plinkathon/issues`. Write down:
 
 * What you did and what you expected.
-* The text of the Plinkathon window, copied from it. Take out your Windows user name wherever a folder path shows it (the `data folder:` line, the line that says `ready` and any error text), and anything after `token=`.
+* The text of the Plinkathon window, copied from it. Read it before you post it. Take out your Windows user name wherever a folder path shows it (the `data folder:` line, the line that says `ready` and any error text), and anything after `token=`. If it says `settings.json was invalid`, also take out everything after `input_value=`, because that can quote a password or a token. In lines that start with `[plinkathon] output`, take out viewer names and anything that looks like a key.
 * The version, from the dashboard footer or from `http://127.0.0.1:8777/api/health` (use your own port if it is not 8777).
 
-Never post `settings.json`, `tokens.json`, your API token or an *OBS* password.
+Never post `settings.json`, `settings.broken.json` (an older copy with the same secrets), `tokens.json`, `results.jsonl` (it names your viewers), your API token, an *OBS* password, or an address or header that holds a key.
 
 ## What was checked
 

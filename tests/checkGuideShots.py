@@ -13,7 +13,8 @@ the server it started. Nothing reaches a real port: the output it saves points a
 Pictures: dashboard-first-run, widget-links, settings-board, settings-outputs, settings-twitch and settings-obs, written
 to docs/guide/images or to the folder given with --out. Right before each one, every text node, field value, placeholder
 and title on the page is rewritten (the token becomes YOUR_TOKEN, this server's port becomes 8777, the scratch folder
-becomes data), and the script fails when the token, the port, the scratch folder or the home folder is still in the page.
+becomes data), and the script fails when the token, the port, the scratch folder, the home folder or the user name is
+still in the page. The user name is searched for inside any text, so an account called "user" fails on `{user}`.
 """
 
 import argparse

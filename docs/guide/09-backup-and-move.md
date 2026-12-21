@@ -18,11 +18,11 @@ Everything Plinkathon remembers is in one folder, your data folder. The `data fo
 * `tokens.json`: your Twitch login. It is only there while Twitch is connected.
 * `themes` and `sounds`: your own files.
 
-Treat `settings.json` and `tokens.json` like passwords. Anyone who has your API token can control Plinkathon, and `tokens.json` holds your Twitch login. Never share them, post them or show them on stream. The README's [Your data](../../README.md#your-data) has the full table.
+Treat `settings.json`, `settings.broken.json` (the old copy Plinkathon keeps when it cannot read the file) and `tokens.json` like passwords. Anyone who has your API token can control Plinkathon, and `tokens.json` holds your Twitch login. Never share them, post them or show them on stream. The README's [Your data](../../README.md#your-data) has the full table.
 
 ## Back up
 
-With Docker there is no window to close and no folder to open, because your data is in a Docker volume. In the project folder run `docker compose stop`, then `docker compose cp plinkathon:/data ../plinkathon-backup`, then `docker compose start`. You should see a new folder `plinkathon-backup` next to the project folder, with `settings.json` in it. Use a new folder name for each backup. Putting a backup into a new Docker volume is not covered here.
+With Docker there is no window to close and no folder to open, because your data is in a Docker volume. In the project folder run `docker compose stop`, then `docker compose cp plinkathon:/data ../plinkathon-backup`, then `docker compose start`. You should see a new folder `plinkathon-backup` next to the project folder, with `settings.json` in it, and `tokens.json` if Twitch is connected. Treat the whole folder like a password: move it to your backup place, and do not leave it inside a git repository or in a folder other people can open. Use a new folder name for each backup. Putting a backup into a new Docker volume is not covered here.
 
 For every other install:
 

@@ -159,7 +159,7 @@ Nothing is pushed to main, merged or published.
   - Expect: Settings saved.
 - Step: In Streamer.bot 1.0.5 or later, build the action from the README section "Kick, through Streamer.bot". Note any menu label or variable name that differs from the page.
   - Expect: Save and Compile shows no error.
-- Step: Use the test option of each of the four triggers once.
+- Step: In Streamer.bot, use the test option of each of the four triggers once, Mass Gift Subscription last. For 60 seconds after it, a single gift from the same name drops no ball.
   - Expect: one Plinkathon line with 200 per trigger in the Streamer.bot log, and Recent results in the dashboard shows a base of 1:30 per sub.
 - Step: With the token line in the C# still empty, export the action to the clipboard with a generic author name, and send the string back in this session.
   - Expect: text that a later run can decode, test and ship as the import string.
@@ -244,8 +244,15 @@ Nothing is pushed to main, merged or published.
 - Step: Docker token, page 01 and the README. Print only the token.
   - Run: `docker compose exec plinkathon python -c "import json; print(json.load(open('/data/settings.json'))['access']['apiToken'])"`
   - Expect: one line of 32 characters: letters, digits, and sometimes hyphens or underscores. Paste the whole line, press Use token, and the dashboard loads.
-- Step: Docker backup, page 09. Run the three backup commands from the page in the source folder.
+- Step: Docker backup, page 09. In the source folder, stop the container.
+  - Run: `docker compose stop`
+  - Expect: the container plinkathon is stopped.
+- Step: Docker backup, page 09. Copy the data out.
+  - Run: `docker compose cp plinkathon:/data ../plinkathon-backup`
   - Expect: a folder plinkathon-backup next to the source folder, with settings.json in it.
+- Step: Docker backup, page 09. Start the container again.
+  - Run: `docker compose start`
+  - Expect: the dashboard loads with your settings.
 - Step: Docker upgrade, page 10. Stop the container from the old folder name first, because the old container keeps the name plinkathon.
   - Run: `docker compose down`
   - Expect: the container is removed. The volume with your data stays.
