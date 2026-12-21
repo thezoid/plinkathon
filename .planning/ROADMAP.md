@@ -242,7 +242,7 @@ Plans:
 - [x] 07.1-04-PLAN.md: Dashboard pictures, README and START-HERE links, handoff, owner queue and the phase gate (wave 4)
 
 **Wave 5** *(gap closure)*
-- [x] 07.1-05-PLAN.md: The missing steps on page 07, the Twitch page in Twitch's words, and the Windows network question (wave 5)
+- [x] 07.1-05-PLAN.md: The missing steps on page 07 and the Twitch page in Twitch's words (wave 5)
 
 **UI hint**: no
 

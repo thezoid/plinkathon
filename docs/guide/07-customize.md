@@ -82,7 +82,7 @@ Out of the box the tick, landing and jackpot sounds are made by Plinkathon itsel
 
    You should see no error message, and you should hear your file at the volume you have set.
 
-5. Set **Landing volume**. It is a share of **Sound volume**, so with both at 50 the file plays at a quarter of full volume. Then press **Save changes**.
+5. Set **Landing volume**. It is a share of **Sound volume**, so with both at 50 the file plays at a quarter of full volume. **Peg tick volume** and **Jackpot volume** do the same for the other two sounds. Then press **Save changes**.
 
    You should see **Settings saved**. From the next landing on stream, your file replaces the built-in chime, as long as the browser source's sound reaches OBS ([Put the board in OBS](03-obs.md) covers that).
 

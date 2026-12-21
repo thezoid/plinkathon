@@ -43,7 +43,7 @@ Approve only the code that your own dashboard just showed you. If a stranger sen
 * Plinkathon asks for one permission, `channel:read:subscriptions`. It cannot post in chat, change your channel, read your email or see your password.
 * The login stays on this PC, in a file called `tokens.json` in the Plinkathon data folder (the folder is printed when Plinkathon starts, and the README lists it under Your data). It is plain text, protected the same way as `settings.json` by your user profile's folder permissions. Do not share it.
 * The login is never part of a settings export, never sent to the overlay, and never written to the log.
-* **Disconnect Twitch** deletes `tokens.json` and asks Twitch to forget the login. Changing the **Client ID** also deletes `tokens.json`, because a login only works with the app that issued it, but it does not tell Twitch. To have Twitch forget the login too, press **Disconnect Twitch** before you change it.
+* **Disconnect Twitch** deletes `tokens.json` and asks Twitch to forget the login. You should see `Twitch disconnected. The saved login is deleted from this PC.` Changing the **Client ID** also deletes `tokens.json`, because a login only works with the app that issued it, but it does not tell Twitch. To have Twitch forget the login too, press **Disconnect Twitch** before you change it.
 
 ## If something goes wrong
 

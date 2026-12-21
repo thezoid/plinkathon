@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.0
-current_phase: 7
-current_phase_name: Kick through Streamer.bot
-status: verifying
-stopped_at: Completed 07.1-04-PLAN.md
+current_phase: 2
+current_phase_name: Real-world verification
+status: executing
+stopped_at: Phase 07.1 verified (human_needed), phase 02 planned
 last_updated: "2026-12-21T11:24:57.857Z"
-last_activity: 2026-12-20
-last_activity_desc: Phase 7 execution started
+last_activity: 2026-12-21
+last_activity_desc: Phase 02 execution started
 state_head: a87f6e0987f0d08e827f92a3295c4da2a9ed8476
 progress:
   total_phases: 9
   completed_phases: 0
-  total_plans: 37
-  completed_plans: 37
+  total_plans: 41
+  completed_plans: 38
 ---
 
 # Project State
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-08)
 
 **Core value:** A streamer can make the board their own without touching code, and every sub reliably becomes a ball on stream and the right number of seconds in their timer.
-**Current focus:** Phase 7 — Kick through Streamer.bot
+**Current focus:** Phase 2, real-world verification
 
 ## Current Position
 
-Phase: 07.1 (Setup guide) — EXECUTING
-Plan: 4 of 4 done
-Status: All plans done, phase review and verification next
-Last activity: 2026-12-21, plan 07.1-04 complete
+Phase: 02 (Real-world verification), executing
+Plan: 1 of 3
+Status: Plans checked, plan 02-01 in progress
+Last activity: 2026-12-21, phase 07.1 verified and phase 02 planned
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -190,12 +190,13 @@ None.
 | Phase | State | Resume |
 |-------|-------|--------|
 | 01 | verification_deferred_human: waits on the owner's settings import choice (protect, ask or leave) and the real-PC checks in 01-VERIFICATION.md | /gsd-verify-work 1 |
-| 02 | waiting_on_installs: needs OBS 30, current OBS and Streamer.bot on the test PC; roadmap lets phases 3 to 7 run first | /gsd-autonomous --only 2 |
+| 02 | executing: portable OBS 30.2.3 and 33.0.3 run on the test PC; Streamer.bot (VER-04) and OBS 33 with its WebSocket server on wait for the owner | /gsd-autonomous --only 2 |
 | 03 | human_needed: code, review, security, validation and smoke done at 01481d3; waits on owner question 1 (token-free /sounds/{name}), the fallback order answer, the provisional design picks and real OBS playback (phase 2) | /gsd-verify-work 3 |
 | 04 | human_needed: 4/4 criteria verified in headless Chromium and the full suite; waits on OBS 30 playback and idle cost (phase 2), the owner's looks-and-feel UAT, a frozen-exe smoke rerun at the current head and the five owner questions in 04-07-SUMMARY.md | /gsd-verify-work 4 |
 | 05 | human_needed: 4/4 criteria verified at b3d4442 (423 passed, all check scripts, frozen exe smoke 54 ok in 5.1 and 7); waits on real-product replays of Subathon Manager and Mix It Up, the owner's looks-and-copy pass, the five owner questions in 05-05-SUMMARY.md and OBS 30 (phase 2) | /gsd-verify-work 5 |
 | 06 | human_needed: 6/6 criteria verified against fakes at 6577193 (582 passed, Twitch card check, frozen exe smoke 62 ok in 5.1 and 7); waits on the live Twitch login, the 4 hour refresh, real payloads, certificates from the exe, the card look and the eight owner questions in 06-07-SUMMARY.md | /gsd-verify-work 6 |
 | 07 | human_needed: 3/4 criteria verified at 207b56f (611 passed, frozen exe smoke 62 ok in 5.1 and 7); criterion 1 waits on the owner's real Streamer.bot build, test and export (no import string can be made without it), one real Kick gift and the four Kick questions | /gsd-verify-work 7 |
+| 07.1 | human_needed: 25/33 must-haves verified at 581e5df, none failed; waits on the cold read, the third-party steps in the real apps, five guide choices and one secret-in-error-text decision (07.1-UAT.md) | /gsd-verify-work 07.1 |
 
 ## Deferred Items
 
@@ -208,5 +209,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-21T11:23:46.666Z
-Stopped at: Completed 07.1-04-PLAN.md
+Stopped at: Phase 07.1 verified (human_needed), phase 02 planned
 Resume file: None
