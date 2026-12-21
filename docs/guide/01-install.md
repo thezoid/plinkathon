@@ -52,7 +52,7 @@ Use this when a Windows zip exists, or if you build one yourself with `packaging
 
 2. Double-click `plinkathon.exe`. If Windows shows *Windows protected your PC*, choose *More info*, then *Run anyway*, but only for a zip you downloaded from the project page.
 
-   You should see a window open with the dashboard line and the data folder line, and your browser open the dashboard. The first time, *Windows* may also ask whether `plinkathon.exe` may be reached over your network. You can say no: Plinkathon and OBS on this PC work either way.
+   You should see a window open with the dashboard line and the data folder line, and your browser open the dashboard.
 
 3. Keep the window open while you stream. If it looks stuck after you clicked inside it, press Enter.
 
@@ -94,6 +94,6 @@ Docker starts Plinkathon in a container. Because requests reach the container fr
 
 Checked on 2026-12-20.
 
-* Run: `run.bat` and `run.ps1`, each from a fresh copy of the project, in Windows PowerShell 5.1 with Python 3.14.4. Both started and served the dashboard in about 28 seconds. The token command's Python part also ran, against a scratch settings file, and printed one 32 character line. The Windows zip passed its smoke test earlier, as recorded in `docs/handoff.md`. On 2026-12-21 it passed again while *Windows* had its network question open and was already blocking `plinkathon.exe` from the network.
+* Run: `run.bat` and `run.ps1`, each from a fresh copy of the project, in Windows PowerShell 5.1 with Python 3.14.4. Both started and served the dashboard in about 28 seconds. The token command's Python part also ran, against a scratch settings file, and printed one 32 character line. The Windows zip passed its smoke test earlier, as recorded in `docs/handoff.md`.
 * Read but not run: the pages for the *Python install manager* and the *Windows installer (64-bit)*, *GitHub*'s steps for *Code* and *Download ZIP*, and Microsoft's pages on SmartScreen and Smart App Control.
 * Not run: `docker compose up` (the image itself was started in WSL on 2026-12-08), extracting a ZIP in *File Explorer*, the *More info* and *Run anyway* buttons (their names come from the project's own `START-HERE.txt` and user reports), `run.sh`, `pip install .`, the project page address, and the token box appearing in Docker.

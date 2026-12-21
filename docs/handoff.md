@@ -109,7 +109,7 @@ Things the phase left. The app was not changed, so each of the first four is a f
 * **The guide's project address is `sourceUrl` plus a path and was never opened**, because opening it sends the project name to an outside service. That includes the issue address on the troubleshooting page and the START-HERE.txt line.
 * **No lint tool ran in the phase.** `ruff` is not installed in the shared virtual environment.
 * **`git status` can list a file as modified with an empty diff** after a tool writes it with Windows line endings. `git add <file>` by name refreshes it.
-* **Windows asks about its firewall.** Windows shows its firewall question the first time `plinkathon.exe` runs from a new folder, and adds two rules for that path. The app binds `127.0.0.1` only (every bind was logged on 2026-12-21, and `netstat` showed the same), so why it asks is not known. The guide and START-HERE.txt say it is safe to say no. `packaging/smokeTest.ps1` unzips into a new folder on each run, so each run asks again and leaves its rules behind.
+* **An empty `PLINKATHON_HOST` used to open the app to the network.** Found on 2026-12-21: `create_server` with an empty host binds `0.0.0.0`. PowerShell 7 keeps a variable that a script sets to `$null` as an empty one, so every smoke run in PowerShell 7 started the exe that way, and Windows asked about its firewall and added two rules per run. The app now treats an empty value as the default `127.0.0.1`, and the two scripts in `packaging/` remove the variable.
 
 ### From phase 7
 

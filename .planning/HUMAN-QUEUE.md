@@ -92,9 +92,9 @@ Nothing is pushed to main, merged or published.
 
 ### 2: Clean up after the test runs in Windows Firewall
 - Type: verify
-- Why it waits for Zoid: test runs of `plinkathon.exe` and the test copy of OBS made Windows ask about the firewall, and 58 rules for those test copies are left (56 for programs that no longer exist). They do no harm. Removing them needs an administrator window, and changing the firewall is your call. Two of the questions may still be open on your desktop.
+- Why it waits for Zoid: test runs of `plinkathon.exe` and the test copy of OBS made Windows ask about the firewall, and 58 rules for those test copies are left (56 for programs that no longer exist). They do no harm. For `plinkathon.exe` the cause was the test script, which started it open to the network in PowerShell 7. That is fixed, so new runs should not ask. OBS's WebSocket server always listens on the network. Removing them needs an administrator window, and changing the firewall is your call. Two of the questions may still be open on your desktop.
 - Step: If a Windows Security question about plinkathon.exe or OBS Studio is open on this PC, refuse it.
-  - Expect: it closes. Nothing else changes, because the app only listens on this PC.
+  - Expect: it closes. The programs it asks about are gone, so nothing else changes.
 - Step: List the leftover rules in PowerShell opened as administrator. This changes nothing.
   - Run: `$old = Get-NetFirewallApplicationFilter | Where-Object { $_.Program -match 'plinkathon-smoke-.+\\plinkathon\.exe$|\\auto-20261220-171904\\local\\obs30\\' }; $old.Program | Sort-Object -Unique; $old.Count`
   - Expect: only paths with `plinkathon-smoke-` or `local\obs30` in them, and a count of about 58. Your installed OBS is not in the list.
