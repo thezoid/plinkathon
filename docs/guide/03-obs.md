@@ -54,11 +54,11 @@ If something looks wrong:
 | :-- | :-- | :-- |
 | **No overlay open** in the dashboard after you added the source | Plinkathon sees no page loaded at that address | Check that *URL* matches the address from **Copy**, with the same number after the colon as your Plinkathon window prints, and that the source is in the scene you have on screen |
 | The board is cut off or too small | The source is not 640 by 900 | Open the source's settings and set *Width* to `640` and *Height* to `900` |
-| No sound on stream | The source's audio is not coming through *OBS* | Tick *Control audio via OBS* in the source's settings, then check that the source is not muted in the mixer. A link that ends in `&mute` plays no sound at all |
+| No sound on stream | The source's audio is not coming through *OBS* | Tick *Control audio via OBS* in the source's settings, then check that the source is not muted in the mixer. A link that ends in `?mute` or `&mute` plays no sound at all |
 
 ## Other links and keeping the board on screen
 
-The **Widget** panel has four links. **Board and list** is the one above. **Board only** shows just the board, and **List only** shows just the list of recent drops, so you can place them as two sources. **Demo loop** plays a loop of fake drops in your current look and sends nothing anywhere, which is handy for judging colors. Add `&mute` to the end of any link for no sound. The [README](../../README.md#add-it-to-obs) has the full table.
+The **Widget** panel has four links. **Board and list** is the one above. **Board only** shows just the board, and **List only** shows just the list of recent drops, so you can place them as two sources. **Demo loop** plays a loop of fake drops in your current look and sends nothing anywhere, which is handy for judging colors. For no sound, add `?mute` to the end of **Board and list**, or `&mute` to the end of any of the other three. The [README](../../README.md#add-it-to-obs) has the full table.
 
 If you would rather have the board on screen all the time, open the **Animations** tab, turn off **Hide the widget when nothing is happening** and press **Save changes**. You should see **Settings saved**, and the board stays in your source between balls.
 

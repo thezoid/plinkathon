@@ -23,7 +23,7 @@ There is no ready-made Windows download yet. For now Plinkathon starts from its 
 
 3. Extract the ZIP to a folder you will keep. Do not double-click `run.bat` inside the ZIP window, and do not use your downloads folder if you clear it out now and then. *File Explorer* can extract it from the right-click menu.
 
-   You should see a folder that holds `run.bat`, `run.ps1`, `README.md` and a folder called `plinkathon`.
+   You should see a folder that holds `run.bat`, `run.ps1`, `README.md` and a folder called `plinkathon`. If you see only one folder, open it. *Windows* may hide the ends of file names, so two files are both called `run`: the right one is listed as *Windows Batch File* in the *Type* column.
 
 4. Double-click `run.bat`. Windows may ask before it runs a file that came from the internet. Go on only if the ZIP came from the project page, and do not turn off any Windows protection to get past a warning.
 
@@ -84,7 +84,7 @@ Docker starts Plinkathon in a container. Because requests reach the container fr
    docker compose exec plinkathon python -c "import json; print(json.load(open('/data/settings.json'))['access']['apiToken'])"
    ```
 
-   You should see one line of about 32 letters and digits. That is your token. This prints the token and nothing else, because the whole settings file can hold other passwords.
+   You should see one line of 32 characters: letters, digits, and sometimes `-` or `_`. That is your token, so copy the whole line. This prints the token and nothing else, because the whole settings file can hold other passwords.
 
 4. Paste the token into the box and press **Use token**.
 

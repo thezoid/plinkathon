@@ -22,6 +22,10 @@ Treat `settings.json` and `tokens.json` like passwords. Anyone who has your API 
 
 ## Back up
 
+With Docker there is no window to close and no folder to open, because your data is in a Docker volume. In the project folder run `docker compose stop`, then `docker compose cp plinkathon:/data ../plinkathon-backup`, then `docker compose start`. You should see a new folder `plinkathon-backup` next to the project folder, with `settings.json` in it. Use a new folder name for each backup. Putting a backup into a new Docker volume is not covered here.
+
+For every other install:
+
 1. Look at the Plinkathon window and find the `data folder:` line. Note the folder it names.
 
    You should see a line like `[plinkathon] data folder: ... (from ...)`, with your own folder where the dots are.
@@ -30,7 +34,7 @@ Treat `settings.json` and `tokens.json` like passwords. Anyone who has your API 
 
    You should see the window close, and the dashboard page stop answering.
 
-3. In File Explorer, open the folder from step 1 and copy the whole folder to your backup place.
+3. In *File Explorer*, click the address bar, type the folder you noted in step 1 and press Enter. Typing it matters for the Windows zip, because its folder is inside one that *Windows* hides. For that one you can type `%LOCALAPPDATA%` and look for the `Plinkathon` folder. Go up one level if you are inside your data folder, and copy the whole folder to your backup place.
 
    You should see the same files in the copy: `settings.json`, `queue.json`, `results.jsonl`, and the `sounds` and `themes` folders, plus `tokens.json` if Twitch is connected.
 
@@ -44,13 +48,13 @@ Treat `settings.json` and `tokens.json` like passwords. Anyone who has your API 
 
    You should see the `data folder:` line in its window. Note the folder it names: this is where your old files go.
 
-2. Copy the contents of your backup folder into that folder, and agree to replace the files that are already there. Plinkathon must be closed while you do this.
+2. Open that folder by typing it into the address bar of *File Explorer*, as in the backup steps. Copy the contents of your backup folder into it, and agree to replace the files that are already there. Plinkathon must be closed while you do this.
 
    You should see your old `settings.json` and the other files in the new data folder.
 
 3. Start Plinkathon on the new PC.
 
-   You should see your slots and settings in the dashboard, your earlier results under **Recent results**, and the same `data folder:` line as in step 1. Your API token came along in `settings.json`, so addresses that hold the token, such as the ones in *Streamer.bot*, keep working as long as Plinkathon uses the same port. If the **Twitch** tab says **Twitch needs login**, press **Connect Twitch** again.
+   You should see your slots and settings in the dashboard, your earlier results under **Recent results**, and the same `data folder:` line as in step 1. Your API token came along in `settings.json`, so addresses that hold the token, such as the ones in *Streamer.bot*, keep working as long as Plinkathon uses the same port. If the top bar says **Twitch needs login**, open the **Twitch** tab and press **Connect Twitch** again.
 
 4. In OBS on the new PC, add the browser source again ([Put the board in OBS](03-obs.md)). OBS keeps its sources by itself, not in Plinkathon's folder.
 
@@ -84,6 +88,6 @@ Theme and sound files are not in the export. Copy them by hand into the `themes`
 
 Checked on 2026-12-20, against version 0.2.0.
 
-* Run: a stopped copy of a scratch data folder, started again on a spare port, showed the same settings, API token, **OBS** password and earlier results. **Export** and **Import** ran in a Chromium browser driven by a script: the file had no token, signing secret or **OBS** password, and **Import** ended on **Unsaved changes**. Balls that were waiting when the server was stopped dropped again with the same results after a restart.
+* Run: a stopped copy of a scratch data folder, started again on a spare port, showed the same settings, API token, **OBS** password and earlier results. **Export** and **Import** ran in a Chromium browser driven by a script: the file had no token, signing secret or **OBS** password, and **Import** ended on **Unsaved changes**. Balls that were waiting when the server was stopped dropped again after a restart. All three were 1x before and after, so this shows little about other results.
 * Read but not run: copying in File Explorer, and the README's table of what the folder holds. A Twitch login moved to another PC was not tried, so **Twitch needs login** is what to look for, not something seen.
-* Not run: a real move between two PCs, and *Streamer.bot* with a moved token.
+* Not run: the three `docker compose` backup commands, a real move between two PCs, and *Streamer.bot* with a moved token.

@@ -1,6 +1,6 @@
 # Upgrade Plinkathon
 
-This page moves you to a newer version of Plinkathon and keeps your settings, queue and results. The one rule: read the `data folder:` line in the window before you upgrade and again after. It should name the same folder, because that folder is where your setup lives.
+This page moves you to a newer version of Plinkathon and keeps your settings, queue and results. The one rule: read the `data folder:` line in the window before you upgrade and again after, because that folder is where your setup lives. It should name the same folder, with one exception: if your `data` folder sits inside the Plinkathon folder and you move to a new folder, the line names the `data` folder in the new one, so copy your old `data` there before the first start.
 
 ## What you need
 
@@ -48,7 +48,7 @@ The exe keeps your settings in your Windows profile by default, outside the unzi
 
 3. Double-click `plinkathon.exe` in the new folder.
 
-   You should see the same `data folder:` line as in step 1, and your settings in the dashboard.
+   You should see the same `data folder:` line as in step 1, or the `data` folder beside the new exe if you keep one there, and your settings in the dashboard.
 
 ## pip
 
@@ -64,7 +64,7 @@ The data folder is a `data` folder in whichever folder you start Plinkathon from
 
 ## Docker
 
-Docker Compose names a project after the folder it runs from, and your data volume belongs to that project. Keep running compose from a folder with the same name, or the new copy may start with an empty volume.
+Docker Compose names a project after the folder it runs from, and your data volume belongs to that project. Keep running compose from a folder with the same name, or the new copy may start with an empty volume. If the folder name does change, run `docker compose down` in the old folder first, because the old container keeps the name `plinkathon` and the new one cannot start beside it.
 
 1. In the source folder, which you have updated, run `docker compose build`, then `docker compose up -d`.
 
@@ -77,13 +77,13 @@ Docker Compose names a project after the folder it runs from, and your data volu
 ## What happens to your data
 
 * Balls that were waiting when you closed the old copy drop again in the new one, with the same results they had before.
-* New settings that did not exist in your old version take their defaults. A value the new version no longer accepts is cleared, and the window prints a line with `settings.json:` and `was cleared` in it, naming the setting.
-* If the new version cannot read your `settings.json` at all, it moves the file to `settings.broken.json` in the same folder, prints a line that starts `settings.json was invalid`, and starts with defaults. Nothing is deleted: the old file is still there to look at, or to copy back after a fix.
+* New settings that did not exist in your old version take their defaults. A file name, slot number color, keyframe text or Twitch **Client ID** the new version does not accept is cleared, and the window prints a line with `settings.json:` and `was cleared` in it, naming the setting.
+* If `settings.json` cannot be read, or any other value in it is not accepted, Plinkathon moves the file to `settings.broken.json` in the same folder, prints a line with `settings.json was invalid` in it, and starts with defaults and a new API token. Nothing is deleted: the old file is still there to look at, or to copy back after a fix.
 
 ## What was checked
 
 Checked on 2026-12-20, against version 0.2.0.
 
-* Run: two scratch data folders and two spare ports. A new, empty folder started with a default base time and a new API token. The same folder with the old one copied in before the first start kept the base time, the API token and the **OBS** password. A `settings.json` that was not valid JSON was moved to `settings.broken.json` and Plinkathon started with defaults. Balls waiting at a stop dropped again after a restart with the same results. The run scripts were started from a fresh copy and their data folder read by `packaging/checkRunScripts.ps1` earlier today, and the exe by its smoke test, `packaging/smokeTest.ps1`, in the phase that built it.
+* Run: two scratch data folders and two spare ports. A new, empty folder started with a default base time and a new API token. The same folder with the old one copied in before the first start kept the base time and the API token. A `settings.json` that was not valid JSON was moved to `settings.broken.json` and Plinkathon started with defaults. Three balls waiting at a stop dropped again after a restart. All three were 1x before and after, so this shows little about other results. The run scripts were started from a fresh copy and their data folder read by `packaging/checkRunScripts.ps1` earlier today, and the exe by its smoke test, `packaging/smokeTest.ps1`, in the phase that built it.
 * Read but not run: the folder rules for the exe and for pip (from `plinkathon/paths.py` and the README), what pip prints, and the Docker steps (from `docker-compose.yml`). That Compose ties the volume to the folder name was read in the Compose documentation, and the volume name was not looked at on a running install.
 * Not run: a real upgrade from one published version to the next, since there is no earlier release. The `git pull` route was not run.

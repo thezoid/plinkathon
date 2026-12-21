@@ -35,7 +35,7 @@ A test in these steps drops a real ball and sends real time to your outputs, the
 
    You should see **Settings saved** for a moment.
 
-6. Use each trigger's test option in *Streamer.bot* once, before you go live.
+6. Use each trigger's test option in *Streamer.bot* once, before you go live. Test *Mass Gift Subscription* last: for 60 seconds after a mass gift, a single gift from the same name counts as part of it and drops no ball.
 
    You should see one Plinkathon line per trigger in the *Streamer.bot* log that says 200, and a ball and a row under **Recent results** in the dashboard for each. A line that says refused means that event did not count, and 401 means the token is missing or wrong.
 

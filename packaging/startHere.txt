@@ -25,6 +25,8 @@ If the port is taken
     plinkathon.exe
 
 What else is in this folder
+  _internal                  the parts plinkathon.exe needs. Keep it next to the exe,
+                             and move the whole folder, not the exe alone
   LICENSE                    the license (AGPL-3.0-or-later)
   SOURCE.txt                 where to get the exact source code of this version
   THIRD_PARTY_NOTICES.txt    licenses of the software inside this app

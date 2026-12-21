@@ -33,9 +33,9 @@ This page gets you from a running Plinkathon to a test ball falling in the dashb
 
 4. Press **Gift 5**.
 
-   You should see the line under the buttons say the gift was queued, or grouped with other gifts. Plinkathon waits a moment for more gifts from the same person, so one bigger ball drops after a second or two, and a row that says the viewer gifted 5 appears under **Recent results**.
+   You should see **Queued. Watch the preview.** again. The five gifts arrive as one event, so one bigger ball drops after a second or two, and a row that says the viewer gifted 5 appears under **Recent results**.
 
-5. Under **Settings**, open the **Subs and gifts** tab. Click in **Base time per tier 1 sub** and type `1:30`. It also takes `90s` or a plain number of seconds.
+5. Under **Settings**, open the **Subs and gifts** tab. Clear **Base time per tier 1 sub**, which shows `60`, and type `1:30`. The text under the box should say `1 min 30 s`. It also takes `90s` or a plain number of seconds.
 
    You should see a bar appear with **Unsaved changes**, **Discard** and **Save changes**.
 

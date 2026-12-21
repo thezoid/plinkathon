@@ -56,7 +56,8 @@ If something looks wrong:
 | You see | What it means | What to do |
 | :-- | :-- | :-- |
 | No ball and no row after a test | The address did not reach Plinkathon, or the token is wrong | Check that Plinkathon is running, that the address starts with the same port as your Plinkathon window, and that the token is the one under **API token** |
-| An answer that says GET hooks need a token | The address has no `token=` part, or it is empty | Copy the address again from **API access** |
+| No ball for a single gift tested right after a gift bomb | For 60 seconds after a gift bomb, single gifts from the same name count as part of it, so nothing counts twice | Wait a minute and test the single gift again |
+| An answer that says GET hooks need a token | The token at the end of the address is missing or wrong, or the word `TOKEN` is still there | Copy the address again from **API access**. For *Resubscription* and *Gift Subscription*, copy **API token** again and paste it after `token=` |
 
 ## From anything else
 
@@ -72,7 +73,7 @@ Anything that can send an HTTP request to Plinkathon can send a sub. This takes 
    Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8777/api/events -ContentType "application/json" -Body '{"type":"gift","user":"alice","tier":"1","count":5}'
    ```
 
-   You should see the answer `results` with `{accepted}` under it. A moment later a ball drops in Plinkathon, and a row that says `alice gifted 5` appears under **Recent results**. Plinkathon waits a few seconds for more gifts from the same person before it drops one bigger ball.
+   You should see the answer `results` with `{accepted}` under it. A moment later a ball drops in Plinkathon, and a row that says `alice gifted 5` appears under **Recent results**. This gift drops one ball without waiting, because it already says how many subs it holds. Single gifts from the same person that arrive within 1.5 seconds of each other are joined into one bigger ball.
 
 On macOS and Linux, the **API access** tab has a ready `curl` line under **POST from any tool or script**. Press **Copy** next to it and paste it into a terminal. It is written for those shells, so it does not work as it is in *PowerShell*. You should see `{"results":["accepted"]}` as the answer.
 

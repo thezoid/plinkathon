@@ -45,7 +45,7 @@ The **OBS** tab looks like this before you turn anything on:
 
    You should see the ball land, and your text source change to the line for that drop, for example `test_viewer  0.5x  +0:30`. A media source starts from the beginning.
 
-**Broadcast results to other OBS WebSocket apps** is on by default. Every landing is sent through *OBS* as a custom event named `plinkathon`, which tools such as *Streamer.bot*, *SAMMI* or *Advanced Scene Switcher* can react to. Turn it off if you do not use that. The README's [Other ways](../../README.md#other-ways) section has the details.
+**Broadcast results to other OBS WebSocket apps** is on by default. Every landing is sent through *OBS* as a *CustomEvent* with its `realm` set to `plinkathon`, which tools such as *Streamer.bot*, *SAMMI* or *Advanced Scene Switcher* can react to. Turn it off if you do not use that. The README's [Other ways](../../README.md#other-ways) section has the details.
 
 If Plinkathon runs in Docker, set **Host** to `host.docker.internal`, the name the compose file gives the PC.
 

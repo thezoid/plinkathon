@@ -31,7 +31,7 @@ On Windows you can start it without Python, and Docker does not need Python on y
 | Any, with pip | `pip install .` then `plinkathon` |
 | Docker | `docker compose up -d` |
 
-The first Windows zip is published with the first release. Until then, `powershell -File packaging\build.ps1` makes one in `dist\` (it needs Python 3.13 with the py launcher, which the python.org installer adds, and git). If you download the source as a ZIP, use `run.bat`, or run `Unblock-File .\run.ps1` first, because Windows refuses scripts that came from the web.
+The first Windows zip is published with the first release. Until then, `powershell -ExecutionPolicy RemoteSigned -File packaging\build.ps1` makes one in `dist\` (it needs git and a git clone of this repository, not the source ZIP, and exactly Python 3.13.13 with the py launcher, which the python.org installer adds). If you download the source as a ZIP, use `run.bat`. Windows refuses PowerShell scripts that came from the web, and many PCs refuse all of them until you change the execution policy.
 
 The dashboard opens in your browser by itself at <http://127.0.0.1:8777/dashboard>. With Docker no browser opens, so open that address yourself. Press **Sub** under **Try it** and watch the preview.
 
@@ -54,7 +54,7 @@ docker compose exec plinkathon python -c "import json; print(json.load(open('/da
 | `/overlay?only=board` | Board only |
 | `/overlay?only=feed` | Recent drops only |
 | `/overlay?demo&bg` | A loop of fake drops in your current look. Nothing is sent anywhere |
-| add `&mute` | No sound |
+| add `?mute` to `/overlay`, or `&mute` to a link that already has a `?` | No sound |
 
 ## Send events in
 
@@ -226,7 +226,7 @@ Use `{resultSeconds}` if your timer adds nothing on its own, or `{bonusSeconds}`
 
 ### Other ways
 
-* **Signed webhooks:** every request carries `X-Plinkathon-Signature: sha256=<HMAC of the body>`. See `examples/webhookReceiver.py`.
+* **Signed webhooks:** with **Sign with HMAC** on for an output, each request carries `X-Plinkathon-Signature: sha256=<HMAC of the body>`. It is on in the **Webhook (full JSON)** and **Blank** presets and off in the others. See `examples/webhookReceiver.py`.
 * **OBS:** with **Broadcast results to other OBS WebSocket apps** on, each result goes out as an obs-websocket `CustomEvent` (realm `plinkathon`) that other OBS WebSocket apps can react to.
 * **Live stream:** connect to `ws://127.0.0.1:8777/ws?role=client` and read `landed` messages.
 * **Polling:** `GET /api/results` (token needed from other machines).
@@ -235,7 +235,7 @@ Use `{resultSeconds}` if your timer adds nothing on its own, or `{bonusSeconds}`
 
 The server rolls every result and the overlay only animates it, so every overlay shows the same outcome and results still go out with no overlay open. The result is decided when the ball is queued and saved to disk, so a crash or restart replays the same ball.
 
-Each slot has a mode (multiply, or add seconds), a value, a weight (relative chance) and a color. The default board copies a real 8-row plinko board: the 5x edges hit 0.39% of the time and the average is about 1.07x. The **Board** tab shows each slot's chance and the average, best and worst case as you edit.
+Each slot has a mode (multiply, or add seconds), a value, a weight (relative chance) and a color. The default board copies a real 8-row plinko board: each 5x edge hits 0.39% of the time (about 1 drop in 128 lands on one of the two) and the average is about 1.07x. The **Board** tab shows each slot's chance and the average, best and worst case as you edit.
 
 When a raid queues more balls than you allow (100 by default), the extras roll instantly with the same odds so the board never falls an hour behind.
 
@@ -265,7 +265,7 @@ Set **Subs for a big moment** to the size of event you want to make a fuss about
 
 ### Ghost balls
 
-Turn on **Ghost balls** and a faint ball rolls every so often (**Time between ghost balls**) while the widget is on screen with nothing falling, so it never looks frozen. A ghost has no name, sound, result or output, and it never keeps the widget on screen. The server picks its path with your slot weights. They are off while **Reduce motion** is on. With auto-hide on, a ghost only rolls if it can land before the widget leaves, so **Stay on screen after the last landing** has to be longer than the time between ghost balls plus one fall. With the widget always on screen there is no such limit.
+Turn on **Ghost balls** and a faint ball rolls every so often (**Time between ghost balls**) while the widget is on screen with nothing falling, so it never looks frozen. A ghost has no name, sound, result or output, and it never keeps the widget on screen. The server picks its path with your slot weights. They are off while **Reduce motion** is on. With auto-hide on, a ghost only rolls if it can land before the widget leaves, so **Stay on screen after the last landing** has to be at least a second longer than the time between ghost balls plus one fall, for example 13000 ms with the default times. With the widget always on screen there is no such limit.
 
 ### Jackpot zoom
 
@@ -288,7 +288,7 @@ Out of the box the tick, landing and jackpot sounds are synthesized. To use your
 * **Three sounds, three volumes.** Tick, landing and jackpot each have a file and a volume. The volume sits on top of the master **Sound volume**, so 50 and 50 play at a quarter.
 * **Limits.** A file can be up to 2 MB and 15 seconds long, and only the first 60 files, sorted by name, are listed and played. File names are plain: letters, numbers, spaces, dots, dashes and underscores, like `tick.wav`, and not a name Windows reserves (`NUL`, `CON` and the like).
 * **If a file can't play**, the built-in sound plays instead. The Look tab says why under the field (not found, too big, not a readable WAV or Ogg Vorbis or Opus file, too long, or a name to change). Nothing is shown on stream.
-* **Sound effects** off and `&mute` still silence everything. **Play sound** works either way.
+* **Sound effects** off and `mute` in the link (`?mute` or `&mute`) still silence everything. **Play sound** works either way.
 
 ### Slot effects
 

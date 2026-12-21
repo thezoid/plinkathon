@@ -24,7 +24,7 @@ This is the **Board** tab with the default nine slots, before you change anythin
 
 2. In the first row, change **Label** to `Big`, **Value** to `6` and **Weight** to `0.5`.
 
-   You should see the **Chance** of that row drop to about 8%, the other rows go up, and the best result in the line under the table become `6:00`. The preview shows the new label as you type. **Weight** is a relative chance, so the numbers do not have to add up to 100. A result never goes below 0 seconds.
+   You should see the **Chance** of that row drop to about 8%, the other rows go up, and the best result in the line under the table become `6:00`, which is six times a base time of `1:00` (it is `9:00` if you kept the `1:30` from [First run](02-first-run.md)). The preview shows the new label as you type. **Weight** is a relative chance, so the numbers do not have to add up to 100. A result never goes below 0 seconds.
 
 3. Press **Mirror left half**.
 
@@ -32,7 +32,7 @@ This is the **Board** tab with the default nine slots, before you change anythin
 
 4. Press **Add slot**.
 
-   You should see one more row, a copy of the last slot. A board can have up to 17 slots. **Remove** at the end of a row takes that slot away, and a board keeps at least two.
+   You should see one more row, a copy of the last slot. A board can have up to 17 slots. **Remove** at the end of a row takes that slot away, and a board keeps at least two. Press **Remove** on that new last row to go back to seven slots.
 
 5. If your best slot should be a jackpot, check **Jackpot at**. It is the multiplier a drop has to reach to count as one.
 
@@ -92,7 +92,8 @@ If something looks wrong, the line under the field says what is happening:
 | :-- | :-- | :-- |
 | **Not found in data/sounds, the built-in sound plays** | No file has that name in the `sounds` folder | Check the spelling and the folder, then click the field again |
 | **Not a WAV or Ogg file, so the built-in sound plays. Export it again as .wav or .ogg.** | The file is named `.wav` or `.ogg` but is not one | Export it from your audio program again |
-| **Use a plain file name ending in .wav or .ogg, like tick.wav** | The name has characters Plinkathon does not accept, or the wrong ending | Rename the file |
+| **Use a plain file name ending in .wav or .ogg, like tick.wav** | The name you typed has a character Plinkathon does not accept, or the file is another kind, such as `.mp3` | Export an `.mp3` or other file again as `.wav` or `.ogg`: renaming it is not enough. Otherwise rename the file |
+| **Windows or Plinkathon can't use this file name, so the built-in sound plays. Rename the file, for example to tick.wav.** | The file is in the folder, but its name has a character Plinkathon does not accept, is longer than 64 characters or is a name *Windows* reserves, so the list leaves it out | Rename it to something short that starts with a letter or number and uses only letters, numbers, spaces, dots, dashes and underscores |
 
 The README's [Sounds](../../README.md#sounds) section lists every limit and what happens when a file cannot play.
 
@@ -118,7 +119,7 @@ A big gift or a run of subs can get its own entrance and a banner before the bal
 
 Two more effects on the **Animations** tab are off until you turn them on:
 
-* **Ghost balls** make a faint ball roll every so often while the board is on screen with nothing falling, so it never looks frozen. **Time between ghost balls (ms)** sets how often. A ghost has no name, sound or result.
+* **Ghost balls** make a faint ball roll every so often while the board is on screen with nothing falling, so it never looks frozen. **Time between ghost balls (ms)** sets how often. With **Hide the widget when nothing is happening** on, which is the default, the board leaves before a ghost is due, so you will not see one between events. Turn that setting off, or raise **Stay on screen after the last landing (ms)** to more than the time between ghost balls plus one fall plus a second, for example `13000` with the default times. A ghost has no name, sound or result.
 * **Zoom toward the slot on a jackpot** zooms into the winning slot and back in about a second.
 
 **Reduce motion** on the same tab switches to plain fades. With it on there is no shake, zoom, ghost ball or confetti, and the results do not change.
@@ -129,13 +130,13 @@ Two more effects on the **Animations** tab are off until you turn them on:
 
    You should see the preview change at once, a message that says `Neon applied to the preview. Save to keep it.`, and `neon.css` in **Theme file**. The other looks are **Pachinko plum**, **Daylight** and **Midnight mono**.
 
-2. Change a few of the color fields below, for example **Accent**, **Pegs** and **Board backing**.
+2. Clear the **Theme file** field first, because the colors in a theme file win over the fields on this tab. Then change a few of the color fields below, for example **Pegs**, **Board backing** and **Slot label text**.
 
-   You should see the preview change as you type or pick a color. Type `transparent` in **Board backing** for no backing at all.
+   You should see the preview change as you type or pick a color. Type `transparent` in **Board backing** for no backing at all. **Pachinko plum** and **Midnight mono** use no theme file, so with those there is nothing to clear.
 
-3. To use a style file of your own, copy a `.css` file into the `themes` folder inside your data folder. The line under **Start from a look** names that folder. Then click the **Theme file** field and pick your file.
+3. To use a style file of your own, copy a `.css` file into the `themes` folder inside your data folder. The line under **Start from a look** names that folder. Then replace what is in the **Theme file** field with your file's full name, such as `mytheme.css`.
 
-   You should see your file name in the list and, once you pick it, the preview take on what the file sets. It loads after the colors above, so it wins. [Customizing](../customizing.md#theme-files) lists the variables and class names a theme can change, and [custom keyframes](../customizing.md#custom-keyframes) covers your own entrance and exit.
+   You should see the preview take on what the file sets. It loads after the colors above, so it wins. The list under the field is read when the page opens, so a new file is offered there only after you reload the page. Press **Save changes** before you reload, or your unsaved changes are lost. [Customizing](../customizing.md#theme-files) lists the variables and class names a theme can change, and [custom keyframes](../customizing.md#custom-keyframes) covers your own entrance and exit.
 
 4. Press **Save changes**.
 
@@ -147,6 +148,6 @@ If you try something and want the defaults back, press **Reset this tab**, next 
 
 Checked on 2026-12-20, against version 0.2.0.
 
-* Run: every dashboard step on this page, in a Chromium browser driven by a script, against a copy of Plinkathon on a spare port with a scratch data folder and a made-up sound and theme file. That includes the preview following unsaved slot, text and theme changes, the status lines under a sound field, the effects row, the big gift bomb and **Reset this tab**. **Play sound** was seen to start the file at the right level, and the page was not run on speakers.
-* Read but not run: the README for ghost balls, the jackpot zoom and what happens to a sound that cannot play, and the dashboard code for **Mirror left half** and a preset replacing every slot.
+* Run: every dashboard step on this page, in a Chromium browser driven by a script, against a copy of Plinkathon on a spare port with a scratch data folder and a made-up sound and theme file. That includes the preview following unsaved slot, text and theme changes, the status lines under a sound field, the effects row, the big gift bomb and **Reset this tab**. **Play sound** was seen to start the file at the right level, and the page was not run on speakers. The steps for removing the added slot, changing single colors and typing a theme file name were corrected after a review and walked again on 2026-12-21.
+* Read but not run: the README for ghost balls, the jackpot zoom and what happens to a sound that cannot play, and the dashboard code for a preset clearing each slot's sound, confetti and number color.
 * Not run: anything in OBS, so the sound on stream and the look of a theme in the OBS browser are not seen. The preview played no sound in the walk, so use **Play sound** to hear a file.

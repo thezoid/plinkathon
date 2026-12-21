@@ -43,7 +43,7 @@ Approve only the code that your own dashboard just showed you. If a stranger sen
 * Plinkathon asks for one permission, `channel:read:subscriptions`. It cannot post in chat, change your channel, read your email or see your password.
 * The login stays on this PC, in a file called `tokens.json` in the Plinkathon data folder (the folder is printed when Plinkathon starts, and the README lists it under Your data). It is plain text, protected the same way as `settings.json` by your user profile's folder permissions. Do not share it.
 * The login is never part of a settings export, never sent to the overlay, and never written to the log.
-* **Disconnect Twitch** deletes `tokens.json` and asks Twitch to forget the login. Changing the **Client ID** does the same, because a login only works with the app that issued it.
+* **Disconnect Twitch** deletes `tokens.json` and asks Twitch to forget the login. Changing the **Client ID** also deletes `tokens.json`, because a login only works with the app that issued it, but it does not tell Twitch. To have Twitch forget the login too, press **Disconnect Twitch** before you change it.
 
 ## If something goes wrong
 
@@ -61,7 +61,7 @@ The card at the top of the **Twitch** tab names the state. Here is what each one
 Some other things you may see:
 
 * After you cancel on the Twitch approval page, Twitch may send the tab to `localhost:3000`, and the browser says the page can't be reached. That is expected and harmless: nothing is listening there, and nothing was saved.
-* If the card says **Needs login** soon after you connect, or says **Connected** and no subs ever arrive, you may have approved the code while signed in as an account that is not the channel owner. Press **Disconnect Twitch**, then connect again and sign in as the owner.
+* If the card says **Needs login** soon after you connect, or says **Connected** and no subs ever arrive, you may have approved the code while signed in as an account that is not the channel owner. If the card says **Connected**, press **Disconnect Twitch** first. Then press **Connect Twitch** and sign in as the owner.
 * If Twitch drops the connection, the card may show a note that subs in that time may be missing. Twitch does not send them again, so check your Twitch activity feed and add any that are missing with **Try it**.
 * Twitch sends nothing when a sub renews on its own, so a silent renewal drops no ball. Only a resub the viewer shares in chat does.
 
