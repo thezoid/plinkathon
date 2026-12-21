@@ -1,9 +1,9 @@
 ---
 phase: "07"
 slug: "kick-through-streamer-bot"
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-20"
 ---
 
@@ -30,18 +30,18 @@ created: "2026-12-20"
 
 ## Per-Requirement Verification Map
 
-Task ids are filled in by the validation audit after execution.
+Every task of 07-01 and 07-02 has at least one automated command.
 
 | Requirement | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |-------------|-----------------|-----------|-------------------|-------------|--------|
-| KICK-01 | Viewer names are escaped by the sender; the shipped C# holds no token | unit and API | `pytest -q tests/test_kick.py` | no, Wave 0 | pending |
-| KICK-02 | N/A | unit | `pytest -q tests/test_kick.py` | no, Wave 0 | pending |
-| KICK-03 | Kick events cannot spend another source's gift budget | unit | `pytest -q tests/test_kick.py tests/test_ledger.py tests/test_core.py` | no, Wave 0 | pending |
+| KICK-01 | Viewer names are escaped by the sender; the shipped C# holds no token | unit and API | `pytest -q tests/test_kick.py` | yes | green |
+| KICK-02 | N/A | unit | `pytest -q tests/test_kick.py` | yes | green |
+| KICK-03 | Kick events cannot spend another source's gift budget | unit | `pytest -q tests/test_kick.py tests/test_ledger.py tests/test_core.py` | yes | green |
 
 ## Wave 0 Requirements
 
-- [ ] `tests/test_kick.py`, written with the behaviour it covers
-- [ ] `examples/streamerbotKick.cs`, the source the README test compares against
+- [x] `tests/test_kick.py`, written with the behaviour it covers
+- [x] `examples/streamerbotKick.cs`, the source the README test compares against
 
 ## Manual-Only Verifications
 
@@ -53,9 +53,19 @@ Task ids are filled in by the validation audit after execution.
 
 ## Validation Sign-Off
 
-- [ ] All tasks have an automated verify or a Wave 0 dependency
-- [ ] No 3 consecutive tasks without automated verify
-- [ ] No watch-mode flags
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have an automated verify or a Wave 0 dependency
+- [x] No 3 consecutive tasks without automated verify
+- [x] No watch-mode flags
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** validated 2026-12-20
+
+## Audit Results (2026-12-20, at 207b56f)
+
+| Requirement | Tests | Result |
+|-------------|-------|--------|
+| KICK-01 | `testRecipeShapedKickEventsDropWithTheKickBase`, `testKickActionSendsWhatTheIntakeReads`, `testReadmeKickRecipeNamesRealThings`, and the C# compile check against stand-in classes | green; the action inside Streamer.bot is manual |
+| KICK-02 | `testKickBaseTimesCountAndHappyHour`, `testKickWithATierUsesTierRules`, `testBlankTierCountsAsNotSent`, `testOtherSourcesWithoutATierStayTierOne`, `testRestartKeepsTheKickBaseDecidedAtQueueTime`, `testOldSettingsAndTheSchemaOfferTheKickBase` | green |
+| KICK-03 | `testMassGiftWithRecipientsInAnyOrderCountsOnce`, `testSinglesBeyondTheMassGiftStillCount`, `testTwoMassGiftsInARowKeepBothBudgets`, `testKickNeverMatchesNativeTwitch`, `testKickKeepsItsOwnBudgetsAndBatches` | green; the order of real triggers is manual |
+
+Full suite 611 passed, 2 skipped. Frozen exe smoke 62 ok in PowerShell 5.1 (fresh build) and 7. No gap needed a new test. The three manual checks are in the owner queue.
