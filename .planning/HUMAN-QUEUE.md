@@ -6,6 +6,7 @@ UAT board: https://claude.ai/artifact/AkzaxCMUC5dgSKriAF2f6w
 Autonomous run started 2026-12-20 on branch `worktree-auto-20261220-171904` (stacked on gsd/phase-06-native-twitch-intake).
 Phase 6 (native Twitch intake) is built, reviewed and verified 6/6 against fakes: 582 passed, 2 skipped, frozen exe smoke 62 ok in PowerShell 5.1 and 7. Nothing ran against real Twitch. Phase 7 (Kick through Streamer.bot) is built: Kick events price at their own base time and a mass gift counts once, and the README has the recipe with `examples/streamerbotKick.cs`. It was tested through the API only, with no Streamer.bot run and no live Kick event, and it has no import string yet, so roadmap criterion 1 is partial until you build, test and export the action (two items below).
 Phases 1, 3, 4 and 5 are built and wait on the owner items below. Phase 2 waits on real OBS and Streamer.bot runs.
+Phase 07.1 (setup guide) is built: `docs/guide/` has an index, eleven numbered pages and the Twitch page, six dashboard pictures from a script that masks secrets, and a test that fails when a bold dashboard name is no longer on screen. The README and START-HERE.txt link it. Every Plinkathon-side step was walked in headless Chromium. No OBS, Streamer.bot, Twitch, Kick, Windows warning or Docker step was run, and nobody new has read it yet: the two 07.1 items below are those checks.
 Nothing is pushed to main, merged or published.
 
 ### Release: open the phase 1 pull request to main
@@ -182,6 +183,72 @@ Nothing is pushed to main, merged or published.
 - Step: Q5, link the guide from the Windows zip instead of shipping the pages in it? link | ship
 - Options: all recommended | answer each
 - My recommendation: all recommended (yes, keep, keep, dashboard, link).
+
+### 07.1: Cold read of the guide
+- Type: verify
+- Why it waits for Zoid: only someone who has never used Plinkathon can show where the pages lose a new reader.
+- Step: Find one person who has never used Plinkathon and sit them at a PC with OBS. Tell them only: "start at the guide index and get a ball falling in OBS". Do not help.
+- Step: Open the guide index for them on GitHub, on this session's branch, because main does not have it yet.
+  - Run: `start https://github.com/thezoid/plinkathon/blob/worktree-auto-20261220-171904/docs/guide/README.md`
+  - Expect: the guide index opens in the browser, and its pages show their pictures.
+- Step: Watch without speaking. Write down the first step where they stopped, and any name on a page that they could not find on screen.
+  - Expect: they reach a ball falling in OBS, or you have the step and the name where they got stuck.
+- Step: Send the notes in this session, or paste them on the card.
+- My recommendation: do this before the first release, because the install page is the one place a new reader cannot ask anyone.
+- Status: later
+
+### 07.1: Follow the third-party steps in the real apps
+- Type: verify
+- Why it waits for Zoid: the guide's steps in other products come from their documentation, read on 2026-12-20. None was run, and each page says so under What was checked. Note any name or label that differs from the page.
+- Step: OBS source, page 03. In OBS press the + under Sources, choose Browser, paste the Board and list address, set Width 640 and Height 900, tick Control audio via OBS, leave Shutdown source when not visible off, and confirm.
+  - Expect: the source looks empty, the top bar of the dashboard says 1 overlay open, and Sub under Try it drops a ball in OBS.
+- Step: OBS audio, page 03. Open the audio mixer in OBS after adding the source.
+  - Expect: the source has an entry in the mixer.
+- Step: OBS WebSocket, page 08. In OBS open Tools, then WebSocket Server Settings (or obs-websocket Settings), tick Enable WebSocket server, keep Server Port 4455, keep Enable Authentication on, and press Show Connect Info for the password. Do this while you are not live.
+  - Expect: the names match the page, and the password shows with the warning about streaming it.
+- Step: OBS WebSocket, page 08. In the dashboard OBS tab turn on Connect to OBS, paste the password and save.
+  - Expect: the top bar changes from OBS off to OBS connected, and Status reads connected.
+- Step: OBS WebSocket, page 08. Press Fetch OBS sources, set a text source and a media source, save, then press Sub.
+  - Expect: the text source shows the last drop and the media source plays.
+- Step: OBS WebSocket, page 08. Type a wrong password, save, and read the Status line.
+  - Expect: a message about a refused login. Tell me whether it reads `OBS rejected the login` or a line with 4009 in it.
+- Step: Streamer.bot subs, page 04. Build the Subscription and Gift Bomb actions from the page: the Twitch trigger, then Core, Network, Fetch URL, with the address in URL and any word in Variable Name.
+  - Expect: the test option on each trigger drops a ball in Plinkathon and adds a row under Recent results.
+- Step: Streamer.bot variables, page 04. In a real Subscription and a real Gift Bomb, read what `%user%`, `%tier%`, `%gifts%` and `%fromGiftBomb%` came through as.
+  - Expect: no empty value in the Plinkathon row.
+- Step: Streamer.bot results, page 06. In Streamer.bot open Servers/Clients, then HTTP Server, start it and turn on Auto Start. Make the action `Plinko Result` that adds `%resultSeconds%` to your timer.
+  - Expect: the server shows as started, and the action is in the list.
+- Step: Streamer.bot results, page 06. In the dashboard add the Streamer.bot action output on Send results and press Send test.
+  - Expect: Worked: HTTP 204 and the test seconds arrive in your timer.
+- Step: Twitch console, `docs/guide/twitch.md`. This is the existing item "6: Live Twitch login and events". Do its register-an-app steps from the page.
+  - Expect: the console labels match the page.
+- Step: Kick, page 05. This is the existing item "7: Build and test the Kick action in Streamer.bot".
+  - Expect: see that item.
+- Step: Timers, page 06. These are the existing item "5: Replay timer presets against the real apps". Stagetimer needs a paid plan, so skip it unless you have one.
+  - Expect: see that item.
+- Step: Windows warning, pages 01 and 11. When a Windows zip exists, or from a copy you build with packaging\build.ps1, open plinkathon.exe on a PC with Smart App Control or SmartScreen on.
+  - Expect: the page's words match what Windows shows (More info, Run anyway), or a block with no way past that the page tells the reader to get around with the Python route.
+- Step: Python install, page 01. On a PC with no Python, install it as the page says and double-click run.bat from the downloaded source ZIP.
+  - Expect: the first start takes about half a minute, prints the dashboard line, and the browser opens by itself.
+- Step: Downloaded script, page 11. If run.ps1 from a downloaded ZIP is refused, run the unblock command from the page.
+  - Run: `Unblock-File .\run.ps1`
+  - Expect: run.ps1 then starts.
+- Step: Docker, page 01. In the source folder start the container.
+  - Run: `docker compose up -d`
+  - Expect: Docker builds the image and starts a container named plinkathon.
+- Step: Docker token, page 01 and the README. Open http://127.0.0.1:8777/dashboard when no other copy uses 8777. Do this when you are not streaming.
+  - Expect: a box titled Paste your API token.
+- Step: Docker token, page 01 and the README. Print only the token.
+  - Run: `docker compose exec plinkathon python -c "import json; print(json.load(open('/data/settings.json'))['access']['apiToken'])"`
+  - Expect: one line of about 32 letters and digits. Paste it, press Use token, and the dashboard loads.
+- Step: Docker upgrade, page 10. Rename the project folder, run docker compose up -d again, and look at the data.
+  - Expect: your settings are still there. Tell me if the volume came up empty.
+- Step: A real move, page 09. Copy a stopped Plinkathon data folder to a second PC and start Plinkathon there.
+  - Expect: your settings, results and API token carry over. Tell me whether Connect Twitch has to be pressed again.
+- Step: macOS or Linux, page 01. If you have one, run ./run.sh from the source folder.
+  - Expect: the dashboard line prints and the dashboard opens.
+- My recommendation: do the OBS and Streamer.bot steps first, since every streamer needs them, and the Windows warning once there is a zip.
+- Status: later
 
 ### 8: Windows profile name in branch history
 - Type: decision

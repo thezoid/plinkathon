@@ -19,7 +19,9 @@ Streamer.bot, SAMMI, Firebot, a script   ->   Plinkathon (board on stream)   -> 
 
 ## Quick start
 
-On Windows you can start it without Python. Every other way needs Python 3.10 or newer.
+New here? Follow the [setup guide](docs/guide/README.md). It goes from download to the first ball on stream, with pictures, and covers every feature below.
+
+On Windows you can start it without Python, and Docker does not need Python on your PC either. The other ways need Python 3.10 or newer.
 
 | System | Run |
 | :-- | :-- |
@@ -31,7 +33,13 @@ On Windows you can start it without Python. Every other way needs Python 3.10 or
 
 The first Windows zip is published with the first release. Until then, `powershell -File packaging\build.ps1` makes one in `dist\` (it needs Python 3.13 with the py launcher, which the python.org installer adds, and git). If you download the source as a ZIP, use `run.bat`, or run `Unblock-File .\run.ps1` first, because Windows refuses scripts that came from the web.
 
-The dashboard opens at <http://127.0.0.1:8777/dashboard>. Press **Sub** under **Try it** and watch the preview.
+The dashboard opens in your browser by itself at <http://127.0.0.1:8777/dashboard>. With Docker no browser opens, so open that address yourself. Press **Sub** under **Try it** and watch the preview.
+
+With Docker the dashboard asks for the API token first, because requests reach the container from Docker's network and not from this PC. Print only the token, when you are not streaming and with the output off screen, then paste it into the box and press **Use token**:
+
+```
+docker compose exec plinkathon python -c "import json; print(json.load(open('/data/settings.json'))['access']['apiToken'])"
+```
 
 ## Add it to OBS
 
@@ -52,7 +60,7 @@ The dashboard opens at <http://127.0.0.1:8777/dashboard>. Press **Sub** under **
 
 ### Streamer.bot
 
-Make one action per trigger with a **Network > Fetch URL** sub-action. The dashboard's **API access** tab has these with your token filled in.
+Make one action per trigger with a **Network > Fetch URL** sub-action. Fetch URL also wants a **Variable Name**, and any word will do. The dashboard's **API access** tab has the Subscription and Gift Bomb addresses with your token filled in. For the other two rows, replace `TOKEN` with your token.
 
 | Trigger | URL |
 | :-- | :-- |
@@ -146,7 +154,7 @@ Add outputs under **Send results**. Each one is an HTTP request built from a tem
 
 ### Into Streamer.bot (then into any timer Streamer.bot can drive)
 
-1. In Streamer.bot, turn on the HTTP server (Servers/Clients, HTTP Server). The default port is 7474.
+1. In Streamer.bot, turn on the HTTP server (Servers/Clients, HTTP Server), and turn on **Auto Start** because it is off by default. The default port is 7474.
 2. Make an action called `Plinko Result` that adds `%resultSeconds%` seconds to your timer.
 3. In Plinkathon, **Add output** with the **Streamer.bot action** preset.
 
@@ -219,7 +227,7 @@ Use `{resultSeconds}` if your timer adds nothing on its own, or `{bonusSeconds}`
 ### Other ways
 
 * **Signed webhooks:** every request carries `X-Plinkathon-Signature: sha256=<HMAC of the body>`. See `examples/webhookReceiver.py`.
-* **OBS:** with **Broadcast results** on, each result goes out as an obs-websocket `CustomEvent` (realm `plinkathon`) that other OBS WebSocket apps can react to.
+* **OBS:** with **Broadcast results to other OBS WebSocket apps** on, each result goes out as an obs-websocket `CustomEvent` (realm `plinkathon`) that other OBS WebSocket apps can react to.
 * **Live stream:** connect to `ws://127.0.0.1:8777/ws?role=client` and read `landed` messages.
 * **Polling:** `GET /api/results` (token needed from other machines).
 

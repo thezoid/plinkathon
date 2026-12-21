@@ -10,6 +10,7 @@ name. No server and no browser: the schema is read in process and the dashboard 
 import re
 from pathlib import Path
 
+from plinkathon import sourceUrl
 from plinkathon.config import Settings
 
 repoDir = Path(__file__).resolve().parent.parent
@@ -170,6 +171,19 @@ def testEveryBoldNameIsOnScreen():
     )
 
 
+def entryPointProblems():
+    """The README and the Windows zip's START-HERE text must both lead to the guide, and the zip's address must be the project's."""
+    problems = []
+    if "docs/guide/README.md" not in (repoDir / "README.md").read_text(encoding="utf-8"):
+        problems.append("README.md does not link docs/guide/README.md")
+    startHere = (repoDir / "packaging" / "startHere.txt").read_text(encoding="utf-8")
+    addresses = re.findall(r"\S+docs/guide/README\.md", startHere)
+    if not addresses:
+        problems.append("packaging/startHere.txt does not name docs/guide/README.md")
+    problems.extend(f"packaging/startHere.txt: {found} does not start with {sourceUrl}" for found in addresses if not found.startswith(sourceUrl))
+    return problems
+
+
 def testLinksAndImagesResolve():
     problems = []
     for page in guidePages():
@@ -189,6 +203,7 @@ def testLinksAndImagesResolve():
     for page in guidePages():
         if page.name != "README.md" and f"]({page.name})" not in index and f"]({page.name}#" not in index:
             problems.append(f"README.md does not link {page.name}")
+    problems.extend(entryPointProblems())
     assert not problems, "\n".join(problems)
 
 
