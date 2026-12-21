@@ -114,6 +114,8 @@ This is the one output that sends results to someone else's servers. It sends on
 
 **Safe to resend** tells Plinkathon the receiver ignores a repeated request. Leave it off unless your timer does, because a resend would otherwise add the time twice. The README's [Resends and retries](../../README.md#resends-and-retries) section says when an output is retried by itself.
 
+If a result does not reach your timer, [When something is wrong](11-troubleshooting.md#results-going-out) lists more causes.
+
 ## What was checked
 
 Checked on 2026-12-20.

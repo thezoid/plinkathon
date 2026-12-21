@@ -60,6 +60,8 @@ The **Widget** panel has four links. **Board and list** is the one above. **Boar
 
 If you would rather have the board on screen all the time, open the **Animations** tab, turn off **Hide the widget when nothing is happening** and press **Save changes**. You should see **Settings saved**, and the board stays in your source between balls.
 
+If the source stays blank, shows an error or has no sound, [When something is wrong](11-troubleshooting.md#the-board-in-obs) lists the causes.
+
 ## What was checked
 
 Checked on 2026-12-20.

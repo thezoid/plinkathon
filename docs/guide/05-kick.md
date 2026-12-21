@@ -52,6 +52,8 @@ A test in these steps drops a real ball and sends real time to your outputs, the
 
 The README's [Kick, through Streamer.bot](../../README.md#kick-through-streamerbot) section has the trigger table and the full list of what to expect.
 
+If Kick events do not arrive or count twice, [When something is wrong](11-troubleshooting.md#subs-coming-in) lists the causes.
+
 ## What was checked
 
 Checked on 2026-12-20.

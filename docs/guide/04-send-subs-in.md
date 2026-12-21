@@ -82,6 +82,8 @@ The README's [field table](../../README.md#anything-else) lists the other fields
 
 The README's [Security](../../README.md#security) section explains the rules and the one case where a tunnel can look like this PC. Nothing on this page asks you to open Plinkathon to your network.
 
+If subs do not arrive, drop nothing or count twice, [When something is wrong](11-troubleshooting.md#subs-coming-in) lists the causes.
+
 ## What was checked
 
 Checked on 2026-12-20.

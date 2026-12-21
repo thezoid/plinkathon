@@ -37,6 +37,13 @@ titlesTheDashboardAlsoSpells = {
 }
 
 
+# The numbered pages, in reading order. A page cannot be dropped or renamed without changing this list on purpose.
+numberedPages = [
+    "01-install.md", "02-first-run.md", "03-obs.md", "04-send-subs-in.md", "05-kick.md", "06-outputs.md",
+    "07-customize.md", "08-obs-websocket.md", "09-backup-and-move.md", "10-upgrade.md", "11-troubleshooting.md",
+]
+
+
 def schemaNames():
     """Every title, dropdown label and preset label in the settings schema."""
     names = set()
@@ -188,6 +195,8 @@ def testLinksAndImagesResolve():
 def testEveryPageHasStepsResultsAndACheckedDate():
     pages = stepPages()
     assert pages, "no step pages in docs/guide"
+    numbered = [page.name for page in pages if re.match(r"\d\d-", page.name)]
+    assert numbered == numberedPages, f"The guide's numbered pages changed: {numbered}. Change numberedPages in this test on purpose when a page is added, renamed or dropped."
     problems = []
     for page in pages:
         text = page.read_text(encoding="utf-8")

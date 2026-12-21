@@ -39,3 +39,7 @@ Nothing else is bold, so a bold word is always safe to look for on your screen.
 
 * [Back up, and move to another PC](09-backup-and-move.md): copy your data folder, set up a new PC and share a setup without sharing your passwords.
 * [Upgrade Plinkathon](10-upgrade.md): move to a new version from a ZIP, the Windows zip, pip or Docker and keep your settings.
+
+### When something is wrong
+
+* [When something is wrong](11-troubleshooting.md): start from what you see (a blank source, no sound, subs not arriving, a timer that does not move, a *Windows* warning, settings gone) and find the cause and the fix.

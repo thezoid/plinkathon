@@ -71,6 +71,8 @@ The [main README](../../README.md#your-data) has the full table and the list of 
 
 Do not share or show `settings.json` on stream. It holds your API token, which lets anyone who has it control Plinkathon.
 
+If something else goes wrong, [When something is wrong](11-troubleshooting.md#starting) starts from what you see and ends at a fix.
+
 ## What was checked
 
 Checked on 2026-12-20, against version 0.2.0.
