@@ -11,7 +11,8 @@ Checks: a chosen WAV plays for a tick, a landing and a jackpot; each sound's vol
 plays; a volume of 0 is silent and balls still land; a missing, refused, undecodable, empty or too
 long file plays the built-in sound with one console warning and nothing on screen; a flood of
 instant results starts only a few sounds; a replaced file is picked up after a save with no reload;
-the page only talks to its own origin.
+the page only talks to its own origin; the audio device is opened before the first ball, sleeps while
+nothing plays and is never opened when the page is muted.
 
 Every event waits for the one before it to land, so each sound is separated by more than the
 minimum gap for its kind (tick 28 ms, landing 70 ms, jackpot 400 ms).
@@ -85,6 +86,21 @@ def jackpotSlots():
     slots = normalSlots[0]
     first = {**slots[0], "mode": "multiply", "value": 5, "weight": 1}
     return [first] + [{**slot, "weight": 0} for slot in slots[1:]]
+
+
+def checkDevice(page, port, muted):
+    """Opening the device stops the whole page for a moment, so it must not wait for a ball, and an open one costs CPU."""
+    report("the audio device is there before the first ball, asleep", waitFor(page, "soundFiles.ctx && soundFiles.ctx.state === 'suspended'"), f"{page.evaluate('soundFiles.ctx && soundFiles.ctx.state')}")
+    page.evaluate("() => { soundFiles.restAfterMs = 1500; window.__states = []; soundFiles.ctx.onstatechange = () => __states.push([soundFiles.ctx.state, window.__audit.synth]); }")
+    sendSub(port)
+    waitFor(page, "window.__states.length > 0")
+    first = page.evaluate("window.__states[0]")
+    report("a ball wakes it before the first peg is hit", first == ["running", 0], f"{page.evaluate('window.__states')}")
+    waitFor(page, "window.__audit.synth > 4")
+    settle(page)
+    report("it sleeps again after the last sound", waitFor(page, "soundFiles.ctx.state === 'suspended'"), page.evaluate("soundFiles.ctx.state"))
+    page.evaluate("soundFiles.restAfterMs = 20000")
+    report("a muted page never opens it", muted.evaluate("Boolean(state.config) && soundFiles.ctx === null"))
 
 
 def checkLandingAndTick(page, port):
@@ -239,6 +255,11 @@ def runChecks(port, soundsDir):
         page.on("request", lambda request: urls.append(request.url))
         page.goto(f"http://127.0.0.1:{port}/overlay?bg")
         page.evaluate("window.__marker = 'same page'")
+        muted = browser.new_page()
+        muted.goto(f"http://127.0.0.1:{port}/overlay?bg&mute")
+        waitFor(muted, "state.config")
+        checkDevice(page, port, muted)
+        muted.close()
         configure(port, {"landSound": "land.wav", "tickSound": "tick.wav", "jackpotSound": "jackpot.wav"})
         for name in ("land.wav", "tick.wav", "jackpot.wav"):
             waitFor(page, "(n) => soundFiles.isReady(n)", name)

@@ -142,7 +142,10 @@ function readPalette() {
 function applyConfig(config) {
   const previousTheme = state.config?.overlay.themeFile;
   state.config = config;
-  if (sound.on()) soundFiles.preload(referencedSounds(config));
+  if (sound.on()) {
+    soundFiles.open();
+    soundFiles.preload(referencedSounds(config));
+  }
   const o = config.overlay;
   els.settingsVars.textContent = cssVarBlock(o);
   els.customCss.textContent = o.customCss || "";
@@ -292,6 +295,7 @@ function ballColor(drop) {
 function spawnBall(drop) {
   const g = state.geometry;
   if (!g || els.boardBlock.hidden || !drop.path || drop.path.length !== g.rows) return false;
+  if (!drop.ghost && sound.on()) sound.audio(); // awake before the first peg
   const o = state.config.overlay;
   const grow = o.growBatchBalls && drop.count > 1 ? 1 + Math.min(0.6, Math.log10(drop.count) * 0.38) : 1;
   const radius = Math.min(g.ballR * grow, g.slotW * 0.44);

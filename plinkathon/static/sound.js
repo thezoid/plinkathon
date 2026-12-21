@@ -9,20 +9,35 @@ const soundFiles = {
   // Longest clip that is decoded. Matches maxClipSeconds in plinkathon/sounds.py, and
   // tests/test_sounds.py keeps the two equal.
   maxClipSeconds: 15,
+  restAfterMs: 20000, // the audio device sleeps this long after the last sound started, so longer than any clip
+  restTimer: 0,
   ctx: null,
   entries: new Map(), // file name -> { status: "loading" | "ok" | "failed", buffer, etag, reason }
   inFlight: new Map(), // file name -> the promise of the fetch running now
   voices: 0, // file sounds playing at this moment
 
-  // The one AudioContext of the page, or null when Web Audio is missing.
-  audio() {
+  // The one AudioContext of the page, asleep, or null when Web Audio is missing. Making the first one after
+  // OBS starts holds up the whole page, from half a second to several, so the overlay does it on load:
+  // made at the first peg, the first ball of the stream stops in mid-air.
+  open() {
     if (!this.ctx) {
       const Ctor = window.AudioContext || window.webkitAudioContext;
       if (!Ctor) return null;
       this.ctx = new Ctor();
+      this.ctx.suspend();
     }
-    if (this.ctx.state === "suspended") this.ctx.resume();
     return this.ctx;
+  },
+
+  // The same context, awake for the next sound. Awake and silent it costs about 2% of a core in OBS, so it
+  // goes back to sleep. Waking takes up to 150 ms and holds nothing up.
+  audio() {
+    const ac = this.open();
+    if (!ac) return null;
+    ac.resume();
+    clearTimeout(this.restTimer);
+    this.restTimer = setTimeout(() => ac.suspend(), this.restAfterMs);
+    return ac;
   },
 
   isReady(name) {
@@ -51,7 +66,7 @@ const soundFiles = {
       if (response.body) response.body.cancel().catch(() => {});
       return;
     }
-    const ac = this.audio();
+    const ac = this.open();
     if (!ac) return this.fail(name, "decode");
     const bytes = await response.arrayBuffer(); // decodeAudioData detaches it: never reused
     let buffer;
