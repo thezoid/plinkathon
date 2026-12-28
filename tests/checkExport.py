@@ -10,7 +10,8 @@ and a free port, and is always stopped at the end.
 
 Checks: an export holds no secret and no header value but keeps header names and the URL, the
 message warns about keys, the exported file imports and saves with this PC's secrets unchanged,
-a hand-made file cannot replace those secrets, an output with no headers key imports as an empty
+a hand-made file cannot replace those secrets or send the OBS password to another address, a file with
+settings the form cannot show changes nothing, an output with no headers key imports as an empty
 box, and an outputs list that is not a list is refused without emptying the current outputs.
 """
 
@@ -109,19 +110,33 @@ def checkBadTargets(page, folder):
 
 def checkForeignSecrets(page, port, folder, before):
     """A file made by hand can hold secrets. An import must not swap them for the ones on this PC."""
-    planted = {"access": {"apiToken": "fake-planted-token"}, "obs": {"password": "fake-planted-password", "port": 4460}, "outputs": {"signingSecret": "fake-planted-secret"}}
+    planted = {"events": {"secondsPerSub": 77}, "access": {"apiToken": "fake-planted-token"}, "obs": {"password": "fake-planted-password", "host": "198.51.100.7", "port": 4460}, "outputs": {"signingSecret": "fake-planted-secret"}}
     foreign = Path(folder) / "foreign.json"
     foreign.write_text(json.dumps(planted), encoding="utf-8")
     page.reload()
     page.wait_for_selector("#tab-outputs")
     page.set_input_files("#importFile", str(foreign))
     message = waitForToast(page, "Imported")
-    report("an import with secrets says they were left out", "keeps its own token and passwords" in message, message)
+    report("an import with secrets says they were left out", "keeps its own token and passwords and its own OBS host and port" in message, message)
     page.click("#saveBtn")
     waitForToast(page, "Settings saved")
     after = call(port, "GET", "/api/settings")
     report("an import with secrets keeps this PC's own", secretsOf(after) == secretsOf(before), "token, secret or password changed")
-    report("the rest of that file is imported", after["obs"]["port"] == 4460, after["obs"]["port"])
+    report("an import can't send the OBS password somewhere else", [after["obs"][k] for k in ("host", "port")] == [before["obs"][k] for k in ("host", "port")], f"{after['obs']['host']}:{after['obs']['port']}")
+    report("the rest of that file is imported", after["events"]["secondsPerSub"] == 77, after["events"]["secondsPerSub"])
+
+
+def checkUnshowable(page, folder):
+    """Valid JSON with values the form can't draw, which used to leave half a form."""
+    odd = Path(folder) / "odd.json"
+    odd.write_text(json.dumps({"events": {"secondsPerSub": 55}, "board": {"slots": "nine"}}), encoding="utf-8")
+    page.reload()
+    page.wait_for_selector("#tab-outputs")
+    tabs = page.locator("#tabs button").count()
+    page.set_input_files("#importFile", str(odd))
+    message = waitForToast(page, "Nothing was imported")
+    isWhole = page.locator("#tabs button").count() == tabs and page.locator("#saveBar").is_hidden()
+    report("a file with settings the form can't show changes nothing", isWhole and page.evaluate("ui.draft.events.secondsPerSub") != 55, message)
 
 
 def runChecks(port, folder):
@@ -138,6 +153,7 @@ def runChecks(port, folder):
         path = checkExport(page, port, folder, before)
         checkImportAndSave(page, port, path, before)
         checkForeignSecrets(page, port, folder, before)
+        checkUnshowable(page, folder)
         checkMissingHeadersKey(page, path, folder)
         checkBadTargets(page, folder)
         browser.close()

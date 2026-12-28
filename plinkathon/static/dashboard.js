@@ -144,9 +144,10 @@ async function apiFetch(path, options = {}) {
 function askForToken() {
   return new Promise((resolve) => {
     const dialog = $("tokenDialog");
-    $("tokenInput").value = storageGet("plinkathonToken") || "";
     dialog.addEventListener("close", () => { storageSet("plinkathonToken", $("tokenInput").value.trim()); resolve(); }, { once: true });
-    if (!dialog.open) dialog.showModal();
+    if (dialog.open) return; // another request asked first, and someone may be typing
+    $("tokenInput").value = storageGet("plinkathonToken") || "";
+    dialog.showModal();
   });
 }
 
@@ -789,7 +790,7 @@ function sectionExtrasAfter(section) {
       el("ul", { class: "obsProblems", id: "obsProblems" }),
       el("div", { class: "buttonRow" }, el("button", { type: "button", text: "Fetch OBS sources", onclick: async () => {
         try {
-          const data = await apiFetch("/api/obs/sources");
+          const data = await apiFetch("/api/obs/sources", { method: "POST" });
           if (data.status !== "connected") return toast(`OBS isn't connected: ${data.status.replace("error: ", "")}`, true);
           if (!data.inputs) return toast("OBS is connected but didn't send its sources. Press Fetch OBS sources again.", true);
           $("obsInputs").replaceChildren(...data.inputs.map((i) => el("option", { value: i.name, label: i.kind })));
@@ -865,14 +866,25 @@ function dropSecrets(section, values) {
   return secret.length > 0;
 }
 
+// The password stays on this PC, so the address it is sent to stays too: a file from someone else can't point it at their computer.
+function dropObsAddress(obs) {
+  const hadOther = ["host", "port"].some((name) => name in obs && obs[name] !== ui.draft.obs[name]);
+  delete obs.host;
+  delete obs.port;
+  return hadOther;
+}
+
 const hasEmptyHeaderValue = (targets) => targets.some((t) => t.headers.split("\n").some((line) => /^[^:]+:$/.test(line.trim())));
 
 async function importSettings(file) {
+  const before = { ...ui.draft };
   try {
     const data = JSON.parse(await file.text());
     const known = sectionOrder.filter((s) => data[s] && typeof data[s] === "object");
     if (!known.length) return toast("That file doesn't look like Plinkathon settings", true);
-    const hadSecrets = known.map((s) => dropSecrets(s, data[s])).includes(true);
+    const kept = [];
+    if (known.map((s) => dropSecrets(s, data[s])).includes(true)) kept.push("its own token and passwords");
+    if (known.includes("obs") && dropObsAddress(data.obs)) kept.push("its own OBS host and port");
     let needsHeaders = false;
     let badTargets = false;
     let skippedTargets = false;
@@ -893,13 +905,16 @@ async function importSettings(file) {
     for (const section of known) ui.draft[section] = { ...ui.draft[section], ...data[section] };
     renderSettings();
     twitchRefresh();
-    const count = `Imported ${known.length} section${known.length > 1 ? "s" : ""}.${hadSecrets ? " This PC keeps its own token and passwords." : ""}`;
+    const count = `Imported ${known.length} section${known.length > 1 ? "s" : ""}.${kept.length ? ` This PC keeps ${kept.join(" and ")}.` : ""}`;
     if (badTargets) toast(`${count} The outputs list in that file isn't valid, so your current outputs were kept. Check the rest, then save.`, true, 9000);
     else if (skippedTargets) toast(`${count} Some outputs in that file weren't valid and were skipped. Check Send results, then save.`, true, 9000);
     else if (needsHeaders) toast(`${count} Fill in the header values under Send results, then save.`, false, 9000);
     else toast(`${count} Check them, then save.`);
-  } catch {
-    toast("Couldn't read that file as JSON", true);
+  } catch (err) {
+    if (err instanceof SyntaxError) return toast("Couldn't read that file as JSON", true);
+    ui.draft = before;
+    renderSettings();
+    toast("That file has settings this version can't show. Nothing was imported.", true, 9000);
   }
 }
 

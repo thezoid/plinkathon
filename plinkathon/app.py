@@ -28,7 +28,7 @@ from .twitchapi import router as twitchRouter
 staticDir = Path(__file__).parent / "static"
 
 # Browsers, OBS's included, otherwise guess how long a file stays fresh, and an upgraded overlay would run the old script.
-# With this they ask each time, and an unchanged file costs one short 304 answer.
+# With this they ask each time. An unchanged file under /static costs one short 304 answer. The two pages are sent whole, and they are small.
 alwaysAsk = {"Cache-Control": "no-cache"}
 
 
@@ -264,9 +264,9 @@ async def peekWidget(seconds: float = Query(5, ge=0.5, le=600), engine: Engine =
     return {"presence": engine.presence}
 
 
-@app.get("/api/obs/sources", dependencies=[Depends(requireAuth)], tags=["obs"])
+@app.post("/api/obs/sources", dependencies=[Depends(requireAuth)], tags=["obs"])
 async def obsSources(engine: Engine = Depends(getEngine)):
-    """Also the way back after a refused password: it tries to connect when there is no connection."""
+    """The source names in OBS. A POST because it does something: with no connection it logs in again, also after a refused password."""
     await engine.obs.retry()
     inputs = await engine.obs.checkSources()
     return {"status": engine.obs.status, "obsVersion": engine.obs.obsVersion, "inputs": inputs}

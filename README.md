@@ -373,7 +373,7 @@ Interactive docs at <http://127.0.0.1:8777/docs>.
 | POST | `/api/widget/peek?seconds=10` | yes | Bring the widget on screen |
 | GET, PUT | `/api/settings` | yes | Read or partially update settings |
 | POST | `/api/settings/export` | yes | The settings you send, without secrets and output header values. Nothing is saved |
-| GET | `/api/obs/sources` | yes | The source names in the connected OBS |
+| POST | `/api/obs/sources` | yes | The source names in OBS. Connects first when there is no connection |
 | GET | `/api/obs/problems` | yes | Source names in your settings that OBS does not have |
 | GET | `/api/themes` | yes | The theme folder and the CSS files in it |
 | GET | `/api/sounds` | yes | The WAV and Ogg files in `data/sounds` with a status each, and the limits |

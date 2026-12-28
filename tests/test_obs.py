@@ -31,7 +31,7 @@ async def running(fake, **settings):
     """The client, connected as soon as the fake accepts it. `client.cfg` can be replaced to act like a save."""
     await fake.start()
     client = ObsClient(lambda: client.cfg)
-    client.cfg = ObsSettings(enabled=True, port=fake.port, **{"password": "hunter2", **settings})
+    client.cfg = ObsSettings(enabled=True, **{"port": fake.port, "password": "hunter2", **settings})
     client.log = []
     client.onStatus = client.log.append
     runner = asyncio.create_task(client.runForever())
@@ -255,7 +255,60 @@ def testFetchSourcesTriesAgainAfterARefusedPassword(client):
     with ThreadedObs(password="right") as fake:
         saveObs(client, port=fake.port, password="wrong")
         waitFor(lambda: client.engine.obs.status.startswith("error"))
-        assert "refused" in client.get("/api/obs/sources", headers=client.authHeaders).json()["status"] and fake.logins == 2
+        assert "refused" in client.post("/api/obs/sources", headers=client.authHeaders).json()["status"] and fake.logins == 2
         fake.password = "wrong"  # changed in OBS to what Plinkathon has
-        answer = client.get("/api/obs/sources", headers=client.authHeaders).json()
+        answer = client.post("/api/obs/sources", headers=client.authHeaders).json()
         assert answer["status"] == "connected" and [i["name"] for i in answer["inputs"]] == ["Last drop", "Clip"]
+
+
+def testAnySaveTriesAgainAfterARefusedPassword(client):
+    with ThreadedObs(password="right") as fake:
+        saveObs(client, port=fake.port, password="wrong")
+        waitFor(lambda: client.engine.obs.status.startswith("error"))
+        fake.password = "wrong"  # changed in OBS to what Plinkathon has, so there is nothing to change here
+        saveObs(client, port=fake.port, password="wrong")
+        waitFor(lambda: client.engine.obs.connected)
+
+
+def testAnotherSiteCannotMakeItLogInToObs(client):
+    with ThreadedObs(password="right") as fake:
+        saveObs(client, port=fake.port, password="wrong")
+        waitFor(lambda: client.engine.obs.status.startswith("error"))
+        foreign = {**client.authHeaders, "Origin": "https://evil.example"}
+        assert client.post("/api/obs/sources", headers=foreign).status_code == 403
+        assert client.get("/api/obs/sources", headers=client.authHeaders).status_code == 405  # an image or a link sends no Origin
+        assert fake.logins == 1
+
+
+def testFetchSourcesWaitsForTheAttemptWithTheNewSettings(monkeypatch):
+    monkeypatch.setattr(obsModule, "openSeconds", 0.3)
+
+    async def scenario():
+        async def saySilent(reader, writer):
+            await reader.read()
+            writer.close()
+
+        silent = await asyncio.start_server(saySilent, "127.0.0.1", 0)  # something else on the old port, that never answers
+        fake = FakeObs()
+        async with running(fake, port=silent.sockets[0].getsockname()[1]) as client:
+            await until(lambda: client.status == "connecting")
+            client.cfg = client.cfg.model_copy(update={"port": fake.port})
+            client.reconnect()  # a save, and Fetch OBS sources right after it
+            await client.retry()
+            assert client.connected
+        silent.close()
+
+    asyncio.run(scenario())
+
+
+def testASystemProxyIsNotUsedForObs(monkeypatch):
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
+        monkeypatch.setenv(name, "http://127.0.0.1:9")  # nothing listens there
+    for name in ("NO_PROXY", "no_proxy"):
+        monkeypatch.delenv(name, raising=False)
+
+    async def scenario():
+        async with running(FakeObs()) as client:
+            await until(lambda: client.connected)
+
+    asyncio.run(scenario())

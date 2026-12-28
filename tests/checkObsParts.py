@@ -124,24 +124,26 @@ def checkMoments(stage):
         report("ghost balls fall while nothing else does", seen("ghosts") > 0)
         time.sleep(0.7)
         stage.picture("ghost")
-        checkFlood(stage, seen)
+        checkFlood(stage, page, seen)
         complaints = page.complaints()
         report("none of these effects made the page warn or fail", not complaints, f"{complaints[:3]}")
     call(stage.port, "PUT", "/api/settings", {"board": boards})
     stage.look(plainLook)
 
 
-def checkFlood(stage, seen):
+def checkFlood(stage, page, seen):
     """A raid with the queue full: a hundred jackpots at once, with confetti for each."""
     forceSlot(stage, True)
     stage.look({**plainLook, "autoHide": False})
     call(stage.port, "PUT", "/api/settings", {"board": {"maxQueuedBalls": 0}})
     stats = lambda: stage.obs.session.ask("GetStats") if stage.obs.session else {"renderTotalFrames": 0, "renderSkippedFrames": 0}
     before = stats()
+    page.evaluate("seen.confetti = 0")
     call(stage.port, "POST", "/api/events", [{"type": "sub", "user": f"raider{i}"} for i in range(100)])
     time.sleep(4)
-    after = stats()
-    report("a flood of 100 jackpots keeps the confetti under its cap", 0 < seen("confetti") <= 600, f"{seen('confetti')} pieces")
+    after, pieces = stats(), seen("confetti")
+    print(f"     {pieces} pieces of confetti at most during the flood")
+    report("a flood of 100 jackpots reaches the confetti cap and stays under it", 400 < pieces <= 600, f"{pieces} pieces")
     if stage.obs.session:
         frames, late = (after[key] - before[key] for key in ("renderTotalFrames", "renderSkippedFrames"))
         print(f"     OBS was late with {late} of {frames} frames during the flood")
@@ -269,5 +271,6 @@ def checkIdle(stage):
         time.sleep(5)
         measure(stage, "source hidden in OBS, ghost balls on")
     stage.look(plainLook)
-    worst = max(row.get("renderer", 0) for row in rows.values())
-    report("the page costs nothing to speak of while nothing moves", worst < 5, f"{json.dumps(rows)}")
+    costs = [sum(ms for role, ms in row.items() if role != "OBS") for row in rows.values()]
+    hasPage = all("renderer" in row for row in rows.values())
+    report("OBS's browser processes cost next to nothing while nothing moves", hasPage and max(costs) < 15, f"{json.dumps(rows)}")

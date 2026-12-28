@@ -11,6 +11,8 @@ const soundFiles = {
   maxClipSeconds: 15,
   restAfterMs: 20000, // the audio device sleeps this long after the last sound started, so longer than any clip
   restTimer: 0,
+  wakeLimitMs: 1000, // a device that has not woken after this long is blocked: the browser waits for a click
+  wakeAskedAt: null, // when the wake that has no answer yet was asked for
   ctx: null,
   entries: new Map(), // file name -> { status: "loading" | "ok" | "failed", buffer, etag, reason }
   inFlight: new Map(), // file name -> the promise of the fetch running now
@@ -30,14 +32,21 @@ const soundFiles = {
   },
 
   // The same context, awake for the next sound. Awake and silent it costs about 2% of a core in OBS, so it
-  // goes back to sleep. Waking takes up to 150 ms and holds nothing up.
+  // goes back to sleep. Waking takes up to 150 ms and holds nothing up. Null while the browser blocks audio:
+  // everything started on a sleeping device waits, and would play all at once on the first click.
   audio() {
     const ac = this.open();
     if (!ac) return null;
     ac.resume();
     clearTimeout(this.restTimer);
-    this.restTimer = setTimeout(() => ac.suspend(), this.restAfterMs);
-    return ac;
+    this.restTimer = setTimeout(() => {
+      ac.suspend();
+      this.wakeAskedAt = null;
+    }, this.restAfterMs);
+    if (ac.state === "running") this.wakeAskedAt = null;
+    else this.wakeAskedAt ??= performance.now();
+    const isBlocked = this.wakeAskedAt !== null && performance.now() - this.wakeAskedAt > this.wakeLimitMs;
+    return isBlocked ? null : ac;
   },
 
   isReady(name) {

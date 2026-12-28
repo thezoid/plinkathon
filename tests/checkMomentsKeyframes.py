@@ -218,6 +218,11 @@ def checkUnauthorised(page):
     page.route("**/api/keyframes/check", once)
     page.fill(f"#{enterField}", '[{"opacity": 0}, {"opacity": 0.3}, {"opacity": 1}]')
     isOpen = waitFor(page, "document.getElementById('tokenDialog').open", None, 3000)
+    page.fill("#tokenInput", "half typed")
+    page.evaluate("() => { askForToken(); }")  # what every status message does while the token is missing
+    typed = page.input_value("#tokenInput")
+    report("a second request that needs the token leaves what was typed", typed == "half typed", repr(typed))
+    page.fill("#tokenInput", "")
     page.click("#tokenDialog button.primary")
     isAnswered = waitLine(page, enterField, copy["enterUnused"])
     page.unroute("**/api/keyframes/check")

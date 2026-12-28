@@ -11,6 +11,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import time
 import uuid
 from typing import Awaitable, Callable
 
@@ -26,6 +27,7 @@ def authString(password: str, salt: str, challenge: str) -> str:
 
 retrySeconds = 5  # between attempts to reach OBS
 answerSeconds = 3  # how long OBS has to answer one request
+openSeconds = 5  # how long OBS has to open the connection
 retryWaitSeconds = 8  # how long a button press waits for its attempt to settle
 authFailed = 4009  # the close code for a wrong password
 missingSourceCodes = (600, 602)  # no source with that name, or the name of something that is not an input
@@ -52,13 +54,11 @@ class ObsClient:
         self.pending: dict[str, asyncio.Future] = {}
         self.actions: asyncio.Queue | None = None
         self.reconnectEvent = asyncio.Event()
-        self.settled = asyncio.Event()  # no attempt is running
         self.lastText: dict[str, str] = {}
         self.sourceProblems: dict[str, str] = {}  # source name -> what to tell the streamer. Never goes over /ws.
         self.obsVersion: str | None = None
 
     def setStatus(self, status: str) -> None:
-        self.settled.clear() if status == "connecting" else self.settled.set()
         if status != self.status:
             self.status = status
             self.onStatus(status)
@@ -76,12 +76,10 @@ class ObsClient:
         if self.connected or not self.getSettings().enabled:
             return
         if self.status != "connecting":
-            self.settled.clear()
             self.reconnectEvent.set()
-        try:
-            await asyncio.wait_for(self.settled.wait(), timeout=retryWaitSeconds)
-        except asyncio.TimeoutError:
-            pass
+        end = time.monotonic() + retryWaitSeconds
+        while (self.reconnectEvent.is_set() or self.status == "connecting") and time.monotonic() < end:  # set: an attempt with newer settings is next
+            await asyncio.sleep(0.05)
 
     async def runForever(self) -> None:
         while True:
@@ -98,7 +96,7 @@ class ObsClient:
                 raise
             except LoginRefused as err:
                 self.setStatus(f"error: {err}")
-                pauseSeconds = None  # until the settings are saved or someone presses Fetch OBS sources
+                pauseSeconds = None  # until settings are saved or someone presses Fetch OBS sources
             except Exception as err:
                 self.setStatus(f"error: {describeError(err)}")
             try:
@@ -108,7 +106,7 @@ class ObsClient:
 
     async def session(self, cfg: ObsSettings) -> None:
         self.setStatus("connecting")
-        async with websockets.connect(f"ws://{cfg.host}:{cfg.port}", open_timeout=5, max_size=2**22) as ws:
+        async with websockets.connect(f"ws://{cfg.host}:{cfg.port}", open_timeout=openSeconds, max_size=2**22, proxy=None) as ws:  # OBS is on this PC or the home network, never behind the system proxy
             await self.login(ws, cfg.password)
             self.ws, self.actions = ws, asyncio.Queue()
             self.enqueue(self.readVersion)
@@ -133,14 +131,14 @@ class ObsClient:
         auth = hello["d"].get("authentication")
         if auth:
             if not password:
-                raise LoginRefused("OBS wants a password. Copy it from WebSocket Server Settings in OBS, then save.")
+                raise LoginRefused("OBS wants a password. Copy it from WebSocket Server Settings in OBS, then save. If you turned the password off in OBS, press Fetch OBS sources.")
             identify["authentication"] = authString(password, auth["salt"], auth["challenge"])
         await ws.send(json.dumps({"op": 1, "d": identify}))
         try:
             identified = json.loads(await asyncio.wait_for(ws.recv(), timeout=5))
         except websockets.ConnectionClosed as err:
             if err.rcvd and err.rcvd.code == authFailed:
-                raise LoginRefused("OBS refused the password. Copy it again from WebSocket Server Settings in OBS, then save.") from err
+                raise LoginRefused("OBS refused the password. Copy it again from WebSocket Server Settings in OBS, then save. If it is already right, press Fetch OBS sources.") from err
             raise
         if identified.get("op") != 2:
             raise ObsError("OBS did not accept the login")

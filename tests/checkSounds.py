@@ -12,7 +12,8 @@ plays; a volume of 0 is silent and balls still land; a missing, refused, undecod
 long file plays the built-in sound with one console warning and nothing on screen; a flood of
 instant results starts only a few sounds; a replaced file is picked up after a save with no reload;
 the page only talks to its own origin; the audio device is opened before the first ball, sleeps while
-nothing plays and is never opened when the page is muted.
+nothing plays and is never opened when the page is muted; in a browser that blocks audio until a click
+nothing piles up, and the sounds come back after the click.
 
 Every event waits for the one before it to land, so each sound is separated by more than the
 minimum gap for its kind (tick 28 ms, landing 70 ms, jackpot 400 ms).
@@ -241,6 +242,34 @@ def checkReplacedFile(page, port, soundsDir):
     report("a replaced file plays after the next save with no reload", hasDuration(audit(page)["files"], 0.5) and kept, f"buffers started: {audit(page)['files']} kept={kept}")
 
 
+def checkBlockedAudio(playwright, port):
+    """A normal browser keeps the device asleep until the first click. What was started before then would play all at once.
+
+    Playwright's own evaluate counts as a click, so this page is read through the DevTools protocol."""
+    configure(port)
+    browser = playwright.chromium.launch(args=["--autoplay-policy=document-user-activation-required"])
+    page = browser.new_page()
+    page.add_init_script(auditScript)
+    page.goto(f"http://127.0.0.1:{port}/overlay?bg")
+    session = page.context.new_cdp_session(page)
+    read = lambda script: session.send("Runtime.evaluate", {"expression": script, "returnByValue": True})["result"].get("value")
+    time.sleep(2)
+
+    def soundsOfOneBall():
+        before = read("window.__audit.synth")
+        sendSub(port)
+        time.sleep(3)  # the fall takes 0.8 s
+        return read("window.__audit.synth") - before
+
+    first, later, state = soundsOfOneBall(), soundsOfOneBall(), read("soundFiles.ctx.state")
+    report("while the browser blocks audio, nothing piles up", first < 15 and later == 0 and state == "suspended", f"{first}, then {later} sounds started, {state}")
+    page.mouse.click(5, 5)
+    soundsOfOneBall()  # wakes it
+    count, state = soundsOfOneBall(), read("soundFiles.ctx.state")
+    report("after a click the sounds are back", count > 0 and state == "running", f"{count} sounds started, {state}")
+    browser.close()
+
+
 def runChecks(port, soundsDir):
     from playwright.sync_api import sync_playwright
 
@@ -279,6 +308,7 @@ def runChecks(port, soundsDir):
         report("every request goes to the overlay's own origin", all(url.startswith(origin) for url in urls), "; ".join(u for u in urls if not u.startswith(origin)))
         report("nothing on screen says a sound could not be loaded", "could not be loaded" not in page.evaluate("document.body.innerText"))
         browser.close()
+        checkBlockedAudio(playwright, port)
     report("no page errors", not pageErrors, "; ".join(pageErrors))
 
 
