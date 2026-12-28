@@ -3,13 +3,18 @@
 
 import asyncio
 import json
+import os
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 
 import httpx
 import pytest
 
 from plinkathon.config import OutputTarget
 from plinkathon.engine import Engine
+from plinkathon.events import InboundEvent
 from plinkathon.outputs import OutputDispatcher
 from plinkathon.presets import outputPresets
 from plinkathon.templates import buildPayload, templateValues
@@ -344,3 +349,87 @@ def testOutputCardFieldOrderAndCopy():
         "Tries again after a refused connection or a server error. After no answer in time, or a dropped or reset connection, "
         "it tries again only when Safe to resend is on, since the first try may have added the time."
     )
+
+
+# a restart, a locked file and a system proxy
+
+
+def testAnOutputThatFiresEarlyIsSentOnceWhenARestartHappensMidAir(tmp_path, receiver):
+    def makeEngine():
+        engine = Engine(tmp_path, transport=httpx.MockTransport(receiver.handler))
+        engine.settings.animation.enterDurationMs = engine.settings.animation.beatMs = 0
+        engine.settings.board.dropDurationMs = 800
+        engine.settings.outputs.targets = [targetWith(name="Early", fireOn="drop"), targetWith(name="Late", fireOn="land")]
+        engine.settings.outputs.targets[1].url = "http://timer.local/late"
+        return engine
+
+    async def until(check):
+        end = time.monotonic() + 6
+        while not check():
+            assert time.monotonic() < end, "timed out"
+            await asyncio.sleep(0.02)
+
+    async def run():
+        first = makeEngine()
+        await first.start()
+        first.handleEvent(InboundEvent(type="sub", user="a"))
+        await until(lambda: receiver.requests)
+        await first.stop()
+        assert len(receiver.requests) == 1 and json.loads(first.queuePath.read_text())[0]["state"] == "falling"
+        second = makeEngine()
+        await second.start()
+        await until(lambda: second.recent)
+        await second.stop()
+
+    asyncio.run(run())
+    assert [r.url.path for r in receiver.requests] == ["/add", "/late"]
+
+
+def testAFileInUseCostsNoLandingAndTheQueueIsSavedLater(client, receiver, monkeypatch, tmp_path, capsys):
+    realReplace, inUse = os.replace, {"queue.json"}
+
+    def replace(source, target):
+        if Path(target).name in inUse:
+            raise PermissionError(13, "in use")
+        return realReplace(source, target)
+
+    monkeypatch.setattr(os, "replace", replace)
+    (tmp_path / "results.jsonl").mkdir()  # cannot be opened for writing either
+    target = {"name": "Timer", "url": "http://timer.local/add"}
+    client.put("/api/settings", headers=client.authHeaders, json={"outputs": {"targets": [target]}, "board": {"dropDurationMs": 800}})
+    sendSub(client)
+    assert waitFor(lambda: receiver.requests and results(client))
+    assert client.engine.isQueueUnsaved
+    inUse.clear()
+    assert waitFor(lambda: not client.engine.isQueueUnsaved) and json.loads((tmp_path / "queue.json").read_text()) == []
+    printed = capsys.readouterr().out
+    assert printed.count("could not save queue.json") == 1 and "one landed line is missing" in printed
+
+
+def testASystemProxyIsNotAskedForAnAddressOnThisPc(monkeypatch):
+    class Answer(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(204)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
+        monkeypatch.setenv(name, "http://127.0.0.1:9")  # nothing listens there
+    for name in ("NO_PROXY", "no_proxy"):
+        monkeypatch.delenv(name, raising=False)
+
+    async def run(port):
+        dispatcher = OutputDispatcher()
+        await dispatcher.start()
+        target = OutputTarget(url=f"http://127.0.0.1:{port}/add", method="GET", retries=0)
+        record = await dispatcher.deliver(target, sampleValues(), "secret")
+        await dispatcher.stop()
+        return record
+
+    with HTTPServer(("127.0.0.1", 0), Answer) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        record = asyncio.run(run(server.server_address[1]))
+        server.shutdown()
+    assert record["ok"], record["error"]

@@ -182,6 +182,10 @@ class CrossSourceLedger:
         while len(self.entries) > self.maxEntries:
             self.entries.popitem(last=False)
 
+    def shiftTimes(self, shiftMs: int) -> None:
+        for entry in (e for entries in self.entries.values() for e in entries):
+            entry["expiresAt"] += shiftMs
+
     def prune(self, now: int) -> None:
         for key in list(self.entries):
             self.store(key, [e for e in self.entries[key] if e["expiresAt"] > now])
@@ -295,6 +299,14 @@ class EventIntake:
             batch["flushAt"] = now + cfg.giftBatchWindowMs
         else:
             self.openBatches[key] = {"unit": unit, "flushAt": now + cfg.giftBatchWindowMs}
+
+    def shiftTimes(self, shiftMs: int) -> None:
+        """The clock was set by this much: a waiting batch or budget keeps the time it had left."""
+        for batch in self.openBatches.values():
+            batch["flushAt"] += shiftMs
+        for budget in self.bombBudget.values():
+            budget["expiresAt"] += shiftMs
+        self.ledger.shiftTimes(shiftMs)
 
     def flushDue(self, now: int, force: bool = False) -> list[dict]:
         ready = []

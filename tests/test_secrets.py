@@ -144,6 +144,16 @@ def testABrokenSettingsFileIsNamedWithoutItsValues(tmp_path, capsys):
     assert json.loads((tmp_path / "settings.broken.json").read_text(encoding="utf-8")) == stored
 
 
+def testAClearedValueIsNamedWithoutItsText(tmp_path, capsys):
+    stored = Settings().model_dump()
+    stored["twitch"]["clientId"] = "fake-token pasted in the wrong box"
+    target = tmp_path / "settings.json"
+    target.write_text(json.dumps(stored), encoding="utf-8")
+    assert SettingsStore(target).settings.twitch.clientId == ""
+    line = capsys.readouterr().out
+    assert "clientId was cleared" in line and "fake-" not in line
+
+
 def testASettingsFileThatIsNotJsonIsNamedWithoutItsText(tmp_path, capsys):
     target = tmp_path / "settings.json"
     target.write_text('{"access": {"apiToken": "fake-api-token", }', encoding="utf-8")

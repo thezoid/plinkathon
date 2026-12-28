@@ -246,6 +246,18 @@ def testQueueSurvivesRestart(tmp_path):
     assert revived.queue[0]["resultMs"] == engine.queue[0]["resultMs"]  # same result after a restart
 
 
+def testBallsFromBeforeARestartWaitForTheEntranceOnAnAlwaysVisibleBoard(tmp_path):
+    engine = Engine(tmp_path)
+    engine.settings.animation.autoHide = False
+    engine.updateSettings(engine.settings)
+    assert Engine(tmp_path).presence == "shown"  # nothing waits, so nothing has to come in
+    engine.handleEvent(InboundEvent(type="sub", user="a"))
+    clock = FakeClock()
+    revived = Engine(tmp_path, clock=clock)
+    revived.tickOnce()
+    assert revived.presence == "entering" and revived.queue[0]["state"] == "queued"
+
+
 def testSchemaHasWidgetHints():
     defs = Settings.model_json_schema()["$defs"]
     assert defs["BoardSettings"]["properties"]["slots"]["widget"] == "slots"

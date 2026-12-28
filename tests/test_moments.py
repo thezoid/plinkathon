@@ -520,3 +520,27 @@ def testASubDuringAGhostLaunchesAtTheSameTickAsWithoutGhosts(tmp_path):
     with_ghost, ghosts = launchTime(tmp_path / "on", True)
     without, none = launchTime(tmp_path / "off", False)
     assert ghosts == 1 and none == 0 and with_ghost == without and len(with_ghost) == 1
+
+
+def testAClockSetBackChangesNoWait(tmp_path):
+    """Windows corrects its clock now and then. A gift batch, an entrance and the gap between balls keep their length."""
+
+    def ticksToTheBalls(path, stepBackMs):
+        engine, clock = bigEngine(path)
+        engine.settings.events.giftBatchWindowMs = 2000
+        engine.settings.board.dropSpacingMs = 1500
+        clock.now += 50_000_000
+        seen = []
+        gift(engine, 1)
+        for ms in (1000, 1500, 800, 3000):  # in the batch window, in the entrance, between the two balls
+            runTicks(engine, clock, ms)
+            seen.append([m["type"] for m in engine.sent if m["type"] in ("widget", "drop")])
+            if len(seen) == 1:
+                engine.handleEvent(InboundEvent(type="sub", user="next"))
+            engine.sent.clear()
+            clock.now -= stepBackMs
+        return seen
+
+    normal = ticksToTheBalls(tmp_path / "steady", 0)
+    assert sum(kinds.count("drop") for kinds in normal) == 2
+    assert ticksToTheBalls(tmp_path / "corrected", 3_600_000) == normal

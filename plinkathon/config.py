@@ -29,6 +29,7 @@ import json
 import os
 import re
 import secrets
+import time
 from pathlib import Path
 from typing import Literal
 
@@ -56,7 +57,7 @@ def clearOrRefuse(value: str, info: ValidationInfo, kind: str, message: str) -> 
     Clearing on load keeps one hand-edited value from resetting the whole file (and the API token with it).
     """
     if info.context and info.context.get("fromDisk"):
-        print(f"[plinkathon] settings.json: {info.field_name} {value!r} was cleared ({message})")
+        print(f"[plinkathon] settings.json: {info.field_name} was cleared ({message})")
         return ""
     raise PydanticCustomError(kind, message)
 
@@ -684,6 +685,11 @@ def atomicWriteJson(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    for waitSeconds in (0.02, 0.05):  # on Windows this fails while a virus scanner or a backup has the file open
+        try:
+            return os.replace(tmp, path)
+        except PermissionError:
+            time.sleep(waitSeconds)
     os.replace(tmp, path)
 
 

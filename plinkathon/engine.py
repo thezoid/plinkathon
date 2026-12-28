@@ -62,8 +62,10 @@ class Engine:
         self.twitch = TwitchSource(self.root, lambda: self.settings, self.handleEvent, self.onTwitchStatus, twitchEndpoints, clock)
         self.clients: dict[WebSocket, str] = {}
         self.queue: list[dict] = []
+        self.isQueueUnsaved = False  # the last save failed, so tickLoop saves again
         self.inFlight: dict[str, asyncio.Task] = {}
         self.airborne: dict[str, dict] = {}  # dropId -> result entry while the ball falls
+        self.lastTickMs = 0
         self.lastLaunchMs = 0
         self.lastGhostLandsMs = 0  # when the latest ghost ball lands; ghosts touch nothing else
         self.recent: deque[dict] = deque(maxlen=200)
@@ -72,7 +74,7 @@ class Engine:
         self.targetHealth: dict[str, dict] = {}
         self.tasks: list[asyncio.Task] = []
         # widget visibility: hidden -> entering -> shown -> exiting -> hidden
-        self.presence = "hidden" if self.settings.animation.autoHide else "shown"
+        self.presence = "hidden"
         self.presenceUntil = 0
         self.holds: dict[str, dict] = {}  # dropId -> announceAt, releaseAt, announced (memory only)
         self.lastActivityMs = 0
@@ -81,6 +83,8 @@ class Engine:
         self.soundsDir.mkdir(parents=True, exist_ok=True)
         self.loadQueue()
         self.loadLog()
+        if not self.settings.animation.autoHide and not self.queue:  # balls from before a restart wait for an entrance, so viewers see them fall
+            self.presence = "shown"
 
     @property
     def settings(self) -> Settings:
@@ -179,8 +183,8 @@ class Engine:
         obsChanged = newSettings.obs != self.settings.obs
         clientChanged = newSettings.twitch.clientId != self.settings.twitch.clientId
         self.store.save(newSettings)
-        if obsChanged:
-            self.obs.reconnect()
+        if obsChanged or (newSettings.obs.enabled and self.obs.status.startswith("error")):
+            self.obs.reconnect()  # after a refused password a save is a request to try again, whatever it changed
         if clientChanged:
             self.twitch.clientIdChanged(newSettings.twitch.clientId)
         names = {t.name for t in newSettings.outputs.targets}
@@ -308,7 +312,16 @@ class Engine:
             self.airborne[drop["dropId"]] = entry
             self.inFlight[drop["dropId"]] = asyncio.create_task(self.fly(drop, board.dropDurationMs))
             self.broadcast({"type": "drop", "drop": {**self.publicEntry(entry), "path": drop["path"], "slotCount": drop["slotCount"], "durationMs": board.dropDurationMs}})
-            self.dispatch(entry, "drop")
+            self.sendEarly(drop, entry)
+
+    def sendEarly(self, drop: dict, entry: dict) -> None:
+        """Outputs that fire when the ball starts. Marked in queue.json first, so a restart while the ball falls can't add the time twice."""
+        if drop.get("sentEarly"):
+            return
+        if any(t.enabled and t.fireOn == "drop" for t in self.settings.outputs.targets):
+            drop["sentEarly"] = True
+            self.saveQueue()
+        self.dispatch(entry, "drop")
 
     def maybeGhost(self) -> None:
         """Send a ghost ball's path to the overlays. Only a broadcast: no queue, result, output, OBS call or activity time."""
@@ -427,7 +440,22 @@ class Engine:
 
     # background loop
 
+    def followClock(self) -> None:
+        """When Windows sets the clock back, move every waiting time back with it, or nothing would fall until the old time comes round."""
+        now = self.clock()
+        shiftMs = now - self.lastTickMs
+        self.lastTickMs = now
+        if shiftMs >= 0:
+            return
+        for name in ("presenceUntil", "lastLaunchMs", "lastGhostLandsMs", "lastActivityMs", "peekUntil"):
+            setattr(self, name, getattr(self, name) + shiftMs)
+        for hold in self.holds.values():
+            hold["announceAt"] += shiftMs
+            hold["releaseAt"] += shiftMs
+        self.intake.shiftTimes(shiftMs)
+
     def tickOnce(self) -> None:
+        self.followClock()
         for unit in self.intake.flushDue(self.clock()):
             self.enqueueUnit(unit)
         self.updatePresence()
@@ -442,6 +470,8 @@ class Engine:
             tick += 1
             try:
                 self.tickOnce()
+                if tick % 10 == 0 and self.isQueueUnsaved:
+                    self.saveQueue()
                 if tick % 100 == 0:
                     self.broadcastStatus()
             except Exception as err:  # never let the loop die mid-stream
@@ -450,7 +480,14 @@ class Engine:
     # persistence
 
     def saveQueue(self) -> None:
-        atomicWriteJson(self.queuePath, self.queue)
+        """Never raises for a disk problem: a result that lands now matters more than a queue file that is a second old."""
+        try:
+            atomicWriteJson(self.queuePath, self.queue)
+            self.isQueueUnsaved = False
+        except OSError as err:
+            if not self.isQueueUnsaved:
+                print(f"[plinkathon] could not save queue.json ({err.strerror}). Trying again every second.")
+            self.isQueueUnsaved = True
 
     def loadQueue(self) -> None:
         if not self.queuePath.exists():
@@ -464,9 +501,13 @@ class Engine:
             drop["state"] = "queued"
 
     def writeLog(self, line: dict) -> None:
-        self.logPath.parent.mkdir(parents=True, exist_ok=True)
-        with self.logPath.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(line) + "\n")
+        """Never raises for a disk problem, for the same reason as saveQueue."""
+        try:
+            self.logPath.parent.mkdir(parents=True, exist_ok=True)
+            with self.logPath.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(line) + "\n")
+        except OSError as err:
+            print(f"[plinkathon] could not write to results.jsonl ({err.strerror}), so one {line['kind']} line is missing from it")
 
     def loadLog(self) -> None:
         if not self.logPath.exists():

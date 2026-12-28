@@ -52,7 +52,8 @@ class OutputDispatcher:
         self.tasks: set[asyncio.Task] = set()
 
     async def start(self) -> None:
-        self.client = httpx.AsyncClient(transport=self.transport, follow_redirects=False)
+        onThisPc = {f"all://{host}": None for host in ("127.0.0.1", "localhost", "[::1]")}  # a proxy set in Windows can't reach these
+        self.client = httpx.AsyncClient(transport=self.transport, mounts=onThisPc, follow_redirects=False)
 
     async def stop(self) -> None:
         if self.tasks:
