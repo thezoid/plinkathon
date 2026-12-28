@@ -50,7 +50,7 @@ Use this when a Windows zip exists, or if you build one yourself with `packaging
 
    You should see `plinkathon.exe` and a text file called `START-HERE.txt` in the folder, with the license files.
 
-2. Double-click `plinkathon.exe`. If Windows shows *Windows protected your PC*, choose *More info*, then *Run anyway*, but only for a zip you downloaded from the project page.
+2. Double-click `plinkathon.exe`. If Windows shows *Windows protected your PC*, choose *More info*, then *Run anyway*, but only for a zip you downloaded from the project page. The README shows [how to check the zip](../../README.md#check-the-windows-download) first.
 
    You should see a window open with the dashboard line and the data folder line, and your browser open the dashboard.
 

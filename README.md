@@ -2,6 +2,10 @@
 
 A plinko board for subathons. Every sub drops a ball, the slot it lands in multiplies the time that sub is worth, and the result goes to the subathon timer you already use.
 
+![The board pops in, three named balls fall past the pegs into 1.5x, 2x and 5x slots, the 5x sets off a jackpot banner with confetti, and the board leaves again](docs/media/overlay.gif)
+
+This is the real overlay with made-up viewers, the jackpot zoom turned on and more time between balls. The odds were changed for the clip so that it holds a jackpot. With the default slots that is about 1 ball in 128.
+
 Plinkathon doesn't keep a timer. It's the fun part in the middle:
 
 ```
@@ -35,11 +39,25 @@ The first Windows zip is published with the first release. Until then, `powershe
 
 The dashboard opens in your browser by itself at <http://127.0.0.1:8777/dashboard>. With Docker no browser opens, so open that address yourself. Press **Sub** under **Try it** and watch the preview.
 
+![The dashboard: totals so far, buttons that send test events, recent results, and a live preview of the widget](docs/media/dashboard.png)
+
 With Docker the dashboard asks for the API token first, because requests reach the container from Docker's network and not from this PC. Print only the token, when you are not streaming and with the output off screen, then paste it into the box and press **Use token**:
 
 ```
 docker compose exec plinkathon python -c "import json; print(json.load(open('/data/settings.json'))['access']['apiToken'])"
 ```
+
+### Check the Windows download
+
+From the first release on, each release lists a `SHA256SUMS.txt` next to the zip. To check that your zip is the published one, open PowerShell in the folder with the zip and run:
+
+```
+Get-FileHash .\plinkathon-*-windows.zip
+```
+
+The long value under **Hash** must be the one next to that file name in `SHA256SUMS.txt`. Capital letters do not matter. If it differs, delete the zip and download it again from the [releases page](https://github.com/thezoid/plinkathon/releases).
+
+Plinkathon is not signed yet, so Windows may say **Windows protected your PC** when you start it. If the value matched, choose **More info**, then **Run anyway**. Leave SmartScreen, Smart App Control and your antivirus on: if one of them still blocks the exe, use `run.bat` instead.
 
 ## Add it to OBS
 
