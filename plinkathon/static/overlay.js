@@ -855,7 +855,6 @@ function handle(msg) {
   } else if (msg.type === "widget") {
     if (msg.state === "enter") setPresence("entering", true, msg.sequence === "big" ? "big" : "normal");
     else if (msg.state === "exit") setPresence("exiting", true);
-    else if (msg.state === "shown" && state.presence !== "shown" && state.presence !== "entering") setPresence("shown", true);
   } else if (msg.type === "moment") {
     if (msg.kind === "incoming") showIncoming(msg.drop, msg.durationMs);
   } else if (msg.type === "attract") {

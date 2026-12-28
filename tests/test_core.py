@@ -218,6 +218,24 @@ def testNewEventDuringExitComesBack(tmp_path):
     assert engine.presence == "entering"
 
 
+def testTurningAutoHideOffStillWaitsForTheEntrance(tmp_path):
+    clock = FakeClock()
+    engine = Engine(tmp_path, clock=clock)
+    engine.settings.animation.autoHide = False  # saved while the widget is hidden
+    engine.handleEvent(InboundEvent(type="sub", user="a"))
+    engine.updatePresence()
+    assert engine.presence == "entering"
+    engine.launchReady()
+    assert engine.queue[0]["state"] == "queued"  # viewers have not seen the board yet
+    clock.now += engine.settings.animation.entranceTotalMs()
+    engine.updatePresence()
+    assert engine.presence == "shown"
+    clock.now += engine.settings.animation.holdAfterMs * 10
+    engine.queue.clear()
+    engine.updatePresence()
+    assert engine.presence == "shown"
+
+
 def testQueueSurvivesRestart(tmp_path):
     engine = Engine(tmp_path)
     engine.handleEvent(InboundEvent(type="sub", user="a"))

@@ -229,6 +229,7 @@ def testBigBallBehindANormalBallIsHeldWithNoSpacingBetweenBalls(tmp_path):
 
 def testAlwaysOnBoardHoldsABigBallTheSameWay(tmp_path):
     engine, clock = bigEngine(tmp_path, autoHide=False, **quick)
+    engine.presence = "shown"  # as it is when the app starts with auto-hide off
     gift(engine, 10)
     runTicks(engine, clock, 100)
     start = clock.now

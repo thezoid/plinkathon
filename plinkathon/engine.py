@@ -233,8 +233,8 @@ class Engine:
     # widget visibility
 
     def wantsVisible(self, now: int) -> bool:
-        hold = self.settings.animation.holdAfterMs
-        return bool(self.queue) or bool(self.inFlight) or now < self.lastActivityMs + hold or now < self.peekUntil
+        anim = self.settings.animation
+        return not anim.autoHide or bool(self.queue) or bool(self.inFlight) or now < self.lastActivityMs + anim.holdAfterMs or now < self.peekUntil
 
     def setPresence(self, state: str, now: int, lastsMs: int = 0, sequence: str = "normal") -> None:
         self.presence = state
@@ -243,16 +243,10 @@ class Engine:
             self.broadcast({"type": "widget", "state": "enter", "sequence": sequence})
         elif state == "exiting":
             self.broadcast({"type": "widget", "state": "exit"})
-        elif state == "shown":
-            self.broadcast({"type": "widget", "state": "shown"})
 
     def updatePresence(self) -> None:
         anim = self.settings.animation
         now = self.clock()
-        if not anim.autoHide:
-            if self.presence != "shown":
-                self.setPresence("shown", now)
-            return
         wanted = self.wantsVisible(now)
         if self.presence in ("hidden", "exiting") and wanted:
             head = nextQueued(self.queue)  # only a big ball that falls next gets the big entrance; one behind a normal ball is held when it gets to the front

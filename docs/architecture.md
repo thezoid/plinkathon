@@ -40,7 +40,7 @@ stateDiagram-v2
 
 The entering transition picks the sequence once, `normal` or `big`, with one resolver, `AnimationSettings.sequence(name)`. It is `big` when the first queued drop is marked big (see Big moments below). `widget enter` carries the choice and the overlay plays the matching effect, so the server's wait and the overlay's animation read the same numbers. An exit interrupted by a big event re-enters as `big`.
 
-`launchReady()` does nothing unless presence is `shown`. With `autoHide` off, presence is always `shown`. The overlay receives `widget` messages (`enter`, `exit`, `shown`) and plays the configured effect with the Web Animations API, continuing from mid-animation if interrupted.
+`launchReady()` does nothing unless presence is `shown`. With `autoHide` off, presence starts as `shown` and never exits, and turning it off while the widget is hidden plays the entrance first, so a waiting ball still waits for it. The overlay receives `widget` messages (`enter`, `exit`) and plays the configured effect with the Web Animations API, continuing from mid-animation if interrupted.
 
 A big ball that reaches the head of the queue while the widget is already on screen gets a hold of `bigBeatMs` first, kept in `engine.holds` (memory only, rebuilt after a restart), and the balls behind it wait too. After a big entrance the pause is inside `entranceTotalMs("big")`, so it is not added twice. Ghost balls (below) never feed `wantsVisible`: they set no activity time and never keep the widget up.
 
@@ -147,7 +147,7 @@ All JSON with a `type`. Public: no secrets, no URLs, no delivery error text.
 | :-- | :-- | :-- |
 | `hello` | on connect | `config` (public view), `recent`, `status`, `stats`, `presence` |
 | `config` | settings saved | `config` |
-| `widget` | presence changes | `state`: `enter`, `exit`, `shown`. On `enter`, `sequence`: `normal` or `big` |
+| `widget` | presence changes | `state`: `enter`, `exit`. On `enter`, `sequence`: `normal` or `big` |
 | `moment` | a big ball is about to launch | `kind` `incoming`, `durationMs`, `drop`: `dropId`, `user`, `type`, `tier`, `count` (the whole batch) |
 | `attract` | a ghost ball is due | `path`, `slotIndex`, `slotCount`, `durationMs`. No name, result or drop id |
 | `drop` | a ball launches | `drop`: result fields plus `path`, `slotCount`, `durationMs` |
