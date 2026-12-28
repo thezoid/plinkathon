@@ -27,6 +27,7 @@ os.environ.setdefault("PLINKATHON_PYTHON", sys.executable)  # the server runs un
 os.environ["PYTHONUNBUFFERED"] = "1"  # its log is read while it runs, to count logins
 
 import checkObsParts as parts
+import checkObsSound as sounds
 from checkHarness import auditScript, call, failures, freePort, repoRoot, report, startServer, stopServer
 from obsHarness import PageSession, PortableObs, collection, fromDataUrl, waitUntil
 from obsWindows import firewallRules
@@ -126,12 +127,18 @@ def printVersions(obs):
             print("     " + line.split(": ", 1)[-1].strip())
 
 
+def checkOverlay(stage):
+    parts.checkOverlay(stage)
+    sounds.checkSoundFile(stage)
+    sounds.checkSleep(stage)
+
+
 def firstStart(stage, chosen):
     """Everything that looks inside the page, in one start with the debugging port."""
     stage.startObs(canDebug=True)
     printVersions(stage.obs)
     stage.inPage(auditScript)
-    for part, check in (("overlay", parts.checkOverlay), ("moments", parts.checkMoments), ("actions", parts.checkActions), ("upgrade", parts.checkUpgrade)):
+    for part, check in (("overlay", checkOverlay), ("moments", parts.checkMoments), ("actions", parts.checkActions), ("upgrade", parts.checkUpgrade)):
         if part in chosen:
             print(f"-- {part}")
             check(stage)

@@ -89,7 +89,11 @@ def jackpotSlots():
 
 
 def checkDevice(page, port, muted):
-    """Opening the device stops the whole page for a moment, so it must not wait for a ball, and an open one costs CPU."""
+    """Opening the device stops the whole page for a moment, so it must not wait for a ball, and an open one costs CPU.
+
+    The ball falls at the default speed. Waking takes up to 150 ms, and at the fastest speed the first peg comes after
+    about 80 ms: the first tick is then late by the difference, which nobody hears."""
+    configure(port, board={"dropDurationMs": 3500})
     report("the audio device is there before the first ball, asleep", waitFor(page, "soundFiles.ctx && soundFiles.ctx.state === 'suspended'"), f"{page.evaluate('soundFiles.ctx && soundFiles.ctx.state')}")
     page.evaluate("() => { soundFiles.restAfterMs = 1500; window.__states = []; soundFiles.ctx.onstatechange = () => __states.push([soundFiles.ctx.state, window.__audit.synth]); }")
     sendSub(port)

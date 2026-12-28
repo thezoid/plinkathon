@@ -28,6 +28,17 @@ setInterval(() => {
 }, 40);
 """
 
+# The longest time between two frames while a ball is on the board. A page that stands still has one long frame.
+stallScript = """
+window.__stall = { longest: 0, last: 0 };
+(function watch(now) {
+  if (state.balls.length && __stall.last) __stall.longest = Math.max(__stall.longest, now - __stall.last);
+  __stall.last = now;
+  requestAnimationFrame(watch);
+})(0);
+"""
+stallLimitMs = 200  # a source at 30 frames a second has one every 33 ms
+
 
 def sendSub(stage, user="viewer", count=1):
     call(stage.port, "POST", "/api/events", {"type": "gift" if count > 1 else "sub", "user": user, "count": count})
@@ -46,6 +57,7 @@ def checkOverlay(stage):
     time.sleep(3)
     quiet = stage.loudest(quietFrom)
     landed, start = stage.public()["stats"]["drops"], time.time()
+    stage.inPage(stallScript)
     sendSub(stage)
     presenceIs(stage, "shown")
     time.sleep(1.5)
@@ -55,8 +67,10 @@ def checkOverlay(stage):
     time.sleep(1)
     after = clearShare(stage.picture("after"))
     report("the ball landed, the widget left and the source is clear again", isGone and after == 1 and stage.public()["stats"]["drops"] == landed + 1, f"{after:.1%} is clear, presence {stage.public()['presence']}")
+    longest = stage.inPage("__stall.longest")
+    report("the first ball after OBS started never stands still", 0 < longest < stallLimitMs, f"one frame took {longest:.0f} ms")
+    print(f"     the longest frame of the first ball took {longest:.0f} ms")
     checkSound(stage, quiet, start)
-    checkSoundFile(stage)
 
 
 def checkSound(stage, quiet, start):
@@ -68,26 +82,6 @@ def checkSound(stage, quiet, start):
     started = stage.inPage("window.__audit.synth")
     report("the page started sounds during a drop", started > 0, f"{started}")
     stage.notChecked("the sound level in the OBS mixer", "that needs the WebSocket server")
-
-
-def checkSoundFile(stage):
-    """A tone of a known level as the landing sound, with nothing else audible: the mixer has to show that level times both volumes."""
-    writeWav(stage.folder / "data" / "sounds" / "land.wav", 1)  # peaks at 9000 of 32768
-    slots = forceSlot(stage, False)
-    call(stage.port, "PUT", "/api/settings", {"overlay": {"landSound": "land.wav", "tickVolume": 0, "jackpotVolume": 0}})
-    for landVolume in (100, 50):
-        call(stage.port, "PUT", "/api/settings", {"overlay": {"landVolume": landVolume}})
-        waitUntil(lambda: stage.inPage(f"state.config.overlay.landVolume === {landVolume} && soundFiles.isReady('land.wav')"), 10)
-        stage.inPage("window.__audit.files.length = 0")
-        start, wanted = time.time(), 9000 / 32768 * 0.6 * landVolume / 100
-        sendSub(stage)
-        presenceIs(stage, "shown")
-        presenceIs(stage, "hidden")
-        report(f"the page plays the landing sound file, landing volume {landVolume}", len(stage.inPage("window.__audit.files")) == 1, f"{stage.inPage('window.__audit.files')}")
-        if stage.obs.session:
-            level = stage.loudest(start)
-            report(f"OBS meters the file at {wanted:.3f}", abs(level - wanted) < 0.01, f"{level:.3f}")
-    call(stage.port, "PUT", "/api/settings", {"overlay": {"landSound": "", "landVolume": 100, "tickVolume": 100, "jackpotVolume": 100}, "board": {"slots": slots}})
 
 
 def forceSlot(stage, isJackpot):
@@ -253,10 +247,15 @@ def measure(stage, label):
 
 
 def checkIdle(stage):
-    """Needs a start without the debugging port, which could cost something itself."""
+    """Needs a start without the debugging port, which could cost something itself. One ball lands first, because an audio
+    device that stays awake after its first sound costs CPU. It sleeps after 20 s, and a fresh start has work left too."""
     shown = {**plainLook, "autoHide": False}
     stage.look(plainLook)
-    time.sleep(10)
+    landed = stage.public()["stats"]["drops"]
+    sendSub(stage)
+    hasLanded = waitUntil(lambda: stage.public()["stats"]["drops"] == landed + 1, 40)
+    report("a ball with sound landed before the idle cost is measured", hasLanded and presenceIs(stage, "hidden"))
+    time.sleep(30)
     rows = {"hidden": measure(stage, "widget hidden")}
     stage.look(shown)
     time.sleep(8)
