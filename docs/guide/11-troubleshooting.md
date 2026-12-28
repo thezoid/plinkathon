@@ -52,7 +52,8 @@ These tell you whether the problem is in front of Plinkathon (events are not arr
 | No sound on stream | *Control audio via OBS* is off, **Sound effects** is off, **Sound volume** is 0, or the link ends in `?mute` or `&mute` | Check those four, in that order. [Put the board in OBS](03-obs.md), [Make the board yours](07-customize.md#your-own-sounds) |
 | The board is cut off | The source is not 640 by 900 | Set *Width* to `640` and *Height* to `900`. [Put the board in OBS](03-obs.md) |
 | **OBS not reachable** | *OBS* is closed, or its WebSocket server is off or on another port | Open *OBS* and check the server. [Let Plinkathon change things in OBS](08-obs-websocket.md) |
-| **Check the OBS password** | The password in Plinkathon is empty or wrong | Copy it again from *OBS* and save. [Let Plinkathon change things in OBS](08-obs-websocket.md) |
+| **Check the OBS password** | The password in Plinkathon is empty or wrong | Copy it again from *OBS* and save. If it is already right, press **Fetch OBS sources** on the **OBS** tab. [Let Plinkathon change things in OBS](08-obs-websocket.md) |
+| `OBS has no source named` on the **OBS** tab, with a name after it, and the text or clip in *OBS* does not react | The name on the **OBS** tab does not match a source in *OBS* | Press **Fetch OBS sources**, pick the source from the list and save. [Let Plinkathon change things in OBS](08-obs-websocket.md) |
 | The board still looks or acts like the old version after an upgrade | The board was loaded by version 0.2.0 or older, which does not update itself | Press *Refresh cache of current page* in the source's settings once. [Upgrade Plinkathon](10-upgrade.md#the-board-in-obs) |
 
 ## Subs coming in

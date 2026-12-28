@@ -87,7 +87,7 @@ Make one action per trigger with a **Network > Fetch URL** sub-action. Fetch URL
 | Twitch Gift Bomb | `http://127.0.0.1:8777/api/hook?type=gift&user=%user%&tier=%tier%&count=%gifts%&token=TOKEN` |
 | Twitch Gift Subscription | `http://127.0.0.1:8777/api/hook?type=gift&user=%user%&tier=%tier%&fromBomb=%fromGiftBomb%&token=TOKEN` |
 
-Variable names match recent Streamer.bot versions. If one comes through empty, check that trigger's variable list. Tier values like `1000`, `Tier 1` and `prime` are all understood.
+The variable names come from Streamer.bot's documentation and were not tried in Streamer.bot yet. If one comes through empty, check that trigger's variable list. Tier values like `1000`, `Tier 1` and `prime` are all understood.
 
 ### Twitch, without a bot
 
@@ -168,7 +168,7 @@ Send a list to post several at once. On the same PC, requests to `127.0.0.1` or 
 
 ## Get results out
 
-Add outputs under **Send results**. Each one is an HTTP request built from a template, sent when the ball lands (or when it starts falling, since the result is already decided). **Send test** fires a sample result at it right from the form.
+Add outputs under **Send results**. Each one is an HTTP request built from a template, sent when the ball lands (or when it starts falling, since the result is already decided: that one is sent at most once, also when Plinkathon restarts mid-air). **Send test** fires a sample result at it right from the form.
 
 ### Into Streamer.bot (then into any timer Streamer.bot can drive)
 

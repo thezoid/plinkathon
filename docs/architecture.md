@@ -105,12 +105,12 @@ Inside the intake, `isKickSource` and `InboundEvent.isTierless` mark the unit, a
 | `plinkathon/redact.py` | Removes what the schema marks secret (the `secret` widget, `secretPart`), for exports and defaults. No hand-kept list |
 | `plinkathon/events.py` | `InboundEvent` (forgiving aliases), tier normalization, dedupe, gift batching, bomb suppression, `planDrops`, and the Kick parts: `isKickSource`, tierless pricing in `baseMsFor`, the lane in `batchKey`, `absorbEarlyRecipients`, no ledger |
 | `plinkathon/plinko.py` | Weighted slot pick, peg path for a slot, slot math, pass-through |
-| `plinkathon/engine.py` | Queue, presence state machine, launch and land, stats, logs, output dispatch, OBS notifications |
+| `plinkathon/engine.py` | Queue, presence state machine, launch and land, stats, logs, output dispatch, OBS notifications. `followClock` moves every waiting time when the system clock is set back |
 | `plinkathon/outputs.py` | Builds and sends templated HTTP requests with retries and signatures. `deliver` is the one place for two rules: an output with `skipZero` sends nothing for a result of 0 seconds and returns a skipped record (`skippedRecord`), and after a read or write timeout, a reset or a dropped connection an output that is not `resendSafe` is tried once and not retried. Connect and pool timeouts, refused connections and 5xx still retry (a gateway 5xx says nothing about whether the timer applied the request, so it can add the time twice) |
 | `plinkathon/templates.py` | Result payload shape, `{placeholder}` rendering with context-aware escaping. `dropGuid` is the uuid5 of the `dropId` under a fixed namespace, so a resend carries the same id and two results never share one. It is added to the template values only, not to `{json}`, `/ws` or OBS payloads |
 | `plinkathon/presets.py` | `outputPresets`, the one list of Add output presets, as plain data: ready-filled `OutputTarget` values, and for the timer presets a `check` record (product, version, how, date, source) and two `help` lines. `config.py` hands it to the dashboard as `presets` on the `targets` schema property. No vendor code anywhere; it must not import `config.py` |
 | `plinkathon/sounds.py` | Lists `data/sounds`, gives each file a status (`ok`, `tooBig`, `notAudio`, `tooLong`, `badName`), reads clip length from the WAV and Ogg headers, and `findSound`, the one place that decides what `/sounds/{name}` serves. Holds the limits (2 MB, 15 seconds, 60 files) |
-| `plinkathon/obs.py` | Minimal obs-websocket v5 client. One queue and one worker for each connection, so requests reach OBS in the order of the landings, and the queue, the last text and the missing sources start empty after a reconnect. A refused login (close code 4009) stops the retries until the settings are saved or **Fetch OBS sources** is pressed. A source OBS does not have (status 600) is kept by name in `sourceProblems`. Its error text is written here and never holds the address |
+| `plinkathon/obs.py` | Minimal obs-websocket v5 client. One queue and one worker for each connection, so requests reach OBS in the order of the landings, and the queue, the last text and the missing sources start empty after a reconnect. A refused login (close code 4009) stops the retries until any settings are saved or **Fetch OBS sources** is pressed. That button is a POST, because it logs in when there is no connection. A source OBS does not have (status 600) is kept by name in `sourceProblems`. Its error text is written here and never holds the address |
 | `plinkathon/tokens.py` | `TokenSet` and `TokenStore`: the Twitch login in `tokens.json`. Atomic write with fsync before the new token is used, loaded only for the Client ID that issued it, a foreign or unreadable file is deleted, and `repr` hides both tokens (decision 21) |
 | `plinkathon/twitchauth.py` | The one seam for every Twitch HTTP call (`TwitchEndpoints`, `TwitchTimings`, `makeClient`), and the device login: start, one poll at a time, validate, `refreshTokens`, `revokeToken`. Public client, no secret ever sent, nothing in it logs a code, a token or an answer body |
 | `plinkathon/twitchmap.py` | Pure mapping from an EventSub notification to an `InboundEvent` (`mapNotification`), and `TwitchMapper` with `SubMemory`, the same-viewer window that counts a returning subscriber once (decision 23). Returns nothing for anything unknown or malformed |
@@ -138,6 +138,7 @@ Inside the intake, `isKickSource` and `InboundEvent.isTierless` mark the unit, a
 | `plinkathon/static/twitchcard.css` | The card's rules, kept out of `dashboard.css` |
 | `plinkathon/themes/` | Example theme files, copied to `data/themes` on first run |
 | `packaging/` | Windows zip: `build.ps1` (PyInstaller, one folder, console, no UPX), `smokeTest.ps1` (proves the zip), `checkRunScripts.ps1` (proves `run.ps1` and `run.bat` from a fresh clone), the lock file, notices. Build tools only, never an app dependency |
+| `.github/workflows/release.yml` | Builds and tests the wheel and the zip on GitHub when a release part changes. Publishes only for a pushed tag that equals the version (decision 28) |
 
 ## `/ws` messages
 
@@ -164,7 +165,7 @@ The folder is chosen once by `paths.py` when the app starts, and printed. Order:
 | File | Written | Notes |
 | :-- | :-- | :-- |
 | `settings.json` | on save | atomic write. A broken file is moved aside as `settings.broken.json` |
-| `queue.json` | on every queue change | atomic write. Balls mid-air at shutdown drop again |
+| `queue.json` | on every queue change | atomic write, tried again every second while the file is in use. Balls mid-air at shutdown drop again |
 | `results.jsonl` | append only | `landed` lines and `delivery` lines. Recent history and stats rebuild from it on start |
 | `tokens.json` | on login, on every token refresh | the Twitch login, atomic write. Only while Twitch is connected, deleted by Disconnect, a Client ID change, a revoked login or a file that is corrupt or belongs to another Client ID. Never in settings, exports, `/ws`, the log or the zip (decision 21) |
 | `themes/*.css` | by the streamer | served at `/themes/<name>.css`, plain file names only |

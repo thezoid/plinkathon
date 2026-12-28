@@ -90,7 +90,7 @@ Do not run two copies of Plinkathon on the same data folder, on one PC or two. E
 
 3. On the other copy of Plinkathon, press **Import** and pick the file.
 
-   You should see a message that starts `Imported`, the number of sections, and `Check them, then save`, and **Unsaved changes** at the bottom. Nothing is saved yet. **Discard** drops the import, and **Save changes** keeps it. Your own API token, signing secret and *OBS* password stay as they are, even if the file has others in it. The message then says `This PC keeps its own token and passwords.`
+   You should see a message that starts `Imported`, the number of sections, and `Check them, then save`, and **Unsaved changes** at the bottom. Nothing is saved yet. **Discard** drops the import, and **Save changes** keeps it. Your own API token, signing secret and *OBS* password, host and port stay as they are, even if the file has others in it. The message then says what stayed, for example `This PC keeps its own token and passwords.` The outputs in the file replace yours.
 
 4. If your outputs had headers, the message tells you to fill in the header values. Open **Send results**, type the values again, and press **Save changes**.
 
@@ -103,5 +103,6 @@ Theme and sound files are not in the export. Copy them by hand into the `themes`
 Checked on 2026-12-20, against version 0.2.0.
 
 * Run: a stopped copy of a scratch data folder, started again on a spare port, showed the same settings, API token, **OBS** password and earlier results. **Export** and **Import** ran in a Chromium browser driven by a script: the file had no token, signing secret or **OBS** password, and **Import** ended on **Unsaved changes**. Balls that were waiting when the server was stopped dropped again after a restart. All three were 1x before and after, so this shows little about other results.
+* Run on 2026-12-28, in the same way: a file with another token, signing secret, *OBS* password, host and port changed none of them, and a file with a setting the form cannot show changed nothing.
 * Read but not run: copying in File Explorer, and the README's table of what the folder holds. A Twitch login moved to another PC was not tried, so **Twitch needs login** is what to look for, not something seen.
 * Not run: the three `docker compose` backup commands, a real move between two PCs, and *Streamer.bot* with a moved token.
