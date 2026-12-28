@@ -70,6 +70,7 @@ class Engine:
         self.twitch = TwitchSource(self.root, lambda: self.settings, self.handleEvent, self.onTwitchStatus, twitchEndpoints)
         self.clients: dict[WebSocket, str] = {}
         self.queue: list[dict] = []
+        self.savedIds: set[str] = set()  # the balls in queue.json as it is on disk
         self.isQueueUnsaved = False  # the last save failed, so tickLoop saves again
         self.isQueueUnread = False  # queue.json was in use at the start, so tickLoop reads it later and nothing may overwrite it
         self.unwritten: list[dict] = []  # lines for results.jsonl while it is in use, oldest first; tickLoop writes them
@@ -123,8 +124,9 @@ class Engine:
         if self.isQueueUnread:
             self.loadQueue()
         self.saveQueue(isRetry=True)
-        if self.queue and (self.isQueueUnread or self.isQueueUnsaved):
-            print(f"[plinkathon] queue.json is still in use, so waiting balls are lost ({len(self.queue)} wait now)")
+        lost = sum(drop["dropId"] not in self.savedIds for drop in self.queue)
+        if lost:
+            print(f"[plinkathon] queue.json is still in use, so waiting balls that are not in it are lost: {lost}")
         await self.twitch.close()
         await self.outputs.stop()
         if not self.flushLog(longWaits):
@@ -511,6 +513,7 @@ class Engine:
             return
         try:
             atomicWriteJson(self.queuePath, self.queue)
+            self.savedIds = {drop["dropId"] for drop in self.queue}
             self.isQueueUnsaved = False
         except OSError as err:
             if not self.isQueueUnsaved:
@@ -530,6 +533,7 @@ class Engine:
             return
         self.isQueueUnread, self.isQueueUnsaved = False, wasUnread  # new balls came in meanwhile, and none of them is in the file yet
         self.queue = waiting + self.queue
+        self.savedIds = {drop["dropId"] for drop in waiting}
         if self.isLogUnread:  # what these had sent is not known, so nothing goes out a second time by itself
             early = [t.name for t in self.settings.outputs.targets if t.enabled and t.fireOn == "drop"]
             for drop in waiting:

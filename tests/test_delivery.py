@@ -609,19 +609,28 @@ def testAQueueFileThatIsReadLateDropsNoBallThatLandedLongAgo(tmp_path, monkeypat
     assert (revived.isQueueUnread, revived.queue) == (False, [])
 
 
-def testWaitingBallsThatCannotBeSavedAreNotLostWithoutAWord(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("isHeldAtTheStart, users, lost", [
+    (True, ["new"], 1),
+    (False, ["new"], 1),  # the ball from before is in the file and falls at the next start
+    (False, [], 0),
+])
+def testTheStopNamesOnlyTheBallsThatAreLost(tmp_path, monkeypatch, capsys, isHeldAtTheStart, users, lost):
     engineWith(tmp_path, lambda request: None).handleEvent(InboundEvent(type="sub", user="before"))
     held, _ = holdFiles(monkeypatch)
-    held.add("queue.json")
 
     async def run():
+        held.update({"queue.json"} if isHeldAtTheStart else ())
         engine = Engine(tmp_path)
+        held.add("queue.json")
         await engine.start()
-        engine.handleEvent(InboundEvent(type="sub", user="new"))
+        for user in users:
+            engine.handleEvent(InboundEvent(type="sub", user=user))
         await engine.stop()
 
     asyncio.run(run())
-    assert "queue.json is still in use, so waiting balls are lost (1 wait now)" in capsys.readouterr().out
+    assert [line[-1] for line in capsys.readouterr().out.splitlines() if "are lost" in line] == [str(lost)] * bool(lost)
+    held.clear()
+    assert [drop["user"] for drop in Engine(tmp_path).queue] == ["before"]
 
 
 def testADamagedQueueFileIsKeptAsACopy(tmp_path, monkeypatch):
