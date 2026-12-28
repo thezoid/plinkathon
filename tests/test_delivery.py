@@ -594,6 +594,36 @@ def testBallsInAQueueFileThatStaysInUseAreNotOverwritten(tmp_path, monkeypatch, 
     assert [drop["user"] for drop in Engine(tmp_path).queue] == ["before", "new"][: 2 if isFreed else 1]
 
 
+def testAQueueFileThatIsReadLateDropsNoBallThatLandedLongAgo(tmp_path, monkeypatch):
+    """The file was in use while its ball landed, more results followed than are kept, and it is still in use at the next start."""
+    first = engineWith(tmp_path, lambda request: None)
+    first.handleEvent(InboundEvent(type="sub", user="a"))
+    held, _ = holdFiles(monkeypatch)
+    held.add("queue.json")
+    first.resolve(first.queue.pop(), instant=True)
+    for number in range(first.recent.maxlen + 1):
+        first.resolve({"dropId": f"later{number}", "resultMs": 1000}, instant=True)
+    revived = Engine(tmp_path)
+    held.clear()
+    revived.catchUpFiles()
+    assert (revived.isQueueUnread, revived.queue) == (False, [])
+
+
+def testWaitingBallsThatCannotBeSavedAreNotLostWithoutAWord(tmp_path, monkeypatch, capsys):
+    engineWith(tmp_path, lambda request: None).handleEvent(InboundEvent(type="sub", user="before"))
+    held, _ = holdFiles(monkeypatch)
+    held.add("queue.json")
+
+    async def run():
+        engine = Engine(tmp_path)
+        await engine.start()
+        engine.handleEvent(InboundEvent(type="sub", user="new"))
+        await engine.stop()
+
+    asyncio.run(run())
+    assert "queue.json is still in use, so waiting balls are lost (1 wait now)" in capsys.readouterr().out
+
+
 def testADamagedQueueFileIsKeptAsACopy(tmp_path, monkeypatch):
     damaged = '[{"dropId": "a", "us'
     (tmp_path / "queue.json").write_text(damaged, encoding="utf-8")

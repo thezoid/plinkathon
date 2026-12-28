@@ -123,6 +123,8 @@ class Engine:
         if self.isQueueUnread:
             self.loadQueue()
         self.saveQueue(isRetry=True)
+        if self.queue and (self.isQueueUnread or self.isQueueUnsaved):
+            print(f"[plinkathon] queue.json is still in use, so waiting balls are lost ({len(self.queue)} wait now)")
         await self.twitch.close()
         await self.outputs.stop()
         if not self.flushLog(longWaits):
@@ -604,6 +606,8 @@ class Engine:
         self.earlySends = {dropId: records for dropId, records in sends.items() if dropId not in self.byId}
 
     def forgetOldResults(self) -> None:
+        if self.isQueueUnread:
+            return  # it may hold balls that landed long ago, and only byId can tell
         live = {e["dropId"] for e in self.recent}
         self.byId = {k: v for k, v in self.byId.items() if k in live}
 

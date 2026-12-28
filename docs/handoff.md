@@ -201,6 +201,7 @@ Small things the phase left. None changes behavior.
 
 * An overlay that connects while a ball is mid-air won't animate that ball (it still gets the result in the list).
 * Changing the slot count while balls are queued: queued balls keep their rolled result, and overlays skip animating any whose path no longer fits the board.
+* When another program holds `settings.json` for more than half a second at the start, `SettingsStore.load` (`config.py`) takes it for a broken file, can't move it, and Plinkathon stops with a traceback. Nothing is lost, and the next start works. It should say that the file is in use.
 * `results.jsonl` is replayed fully on start. Fine for a long time, see P2.
 * A tunnel that sends `localhost` as the host and adds no forwarded or proxy header looks the same as this PC, so the token is skipped. Turn **Trust this PC** off before using one (README, `SECURITY.md`, decision 14).
 * A source ZIP downloaded in a browser needs `run.bat`: Windows marks its files and refuses `run.ps1` under the default policy unless `Unblock-File` is run first.
