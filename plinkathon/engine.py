@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 import uuid
 from collections import deque
@@ -21,7 +22,7 @@ from fastapi import WebSocket
 
 from . import __version__, paths
 from .clock import nowMs, steadyMs
-from .config import OutputTarget, Settings, SettingsStore, atomicWriteJson
+from .config import OutputTarget, Settings, SettingsStore, atomicWriteJson, startWaits, whenFree
 from .events import EventIntake, InboundEvent, planDrops
 from .moments import attractMessage, ghostDue, isBigUnit, momentMessage, nextQueued
 from .obs import ObsClient
@@ -36,7 +37,7 @@ packagedThemes = Path(__file__).parent / "themes"
 
 def readLines(path: Path) -> Iterator[dict]:
     """The lines of a .jsonl file. One that a power cut left half written is skipped, so it hides nothing after it."""
-    with path.open(encoding="utf-8", errors="replace") as fh:
+    with whenFree(lambda: path.open(encoding="utf-8", errors="replace"), startWaits) as fh:
         for number, raw in enumerate(fh, 1):
             try:
                 yield json.loads(raw)
@@ -73,6 +74,7 @@ class Engine:
         self.inFlight: dict[str, asyncio.Task] = {}
         self.airborne: dict[str, dict] = {}  # dropId -> result entry while the ball falls
         self.earlySends: dict[str, dict] = {}  # dropId -> what was sent before a restart, for a ball that has to fall again
+        self.sendWhen: dict[str, dict[str, str]] = {}  # dropId -> output name -> its fireOn when the ball started, while it falls
         self.lastLaunchMs = 0
         self.lastGhostLandsMs = 0  # when the latest ghost ball lands; ghosts touch nothing else
         self.recent: deque[dict] = deque(maxlen=200)
@@ -323,9 +325,15 @@ class Engine:
 
     def sendEarly(self, drop: dict, entry: dict) -> None:
         """Outputs that fire when the ball starts. A ball that falls again after a restart sends only what surely never arrived."""
-        entry["deliveries"] = self.earlySends.pop(drop["dropId"], {})
-        for target in self.settings.outputs.targets:
-            if target.enabled and target.fireOn == "drop" and neverArrived(entry["deliveries"].get(target.name)):
+        targets = [t for t in self.settings.outputs.targets if t.enabled]
+        early = [t for t in targets if t.fireOn == "drop"]
+        known = entry["deliveries"] = self.earlySends.pop(drop["dropId"], {})
+        if not all(neverArrived(record) for record in known.values()):
+            for target in early:  # one without a record may have been renamed since, so its time may be there already
+                known.setdefault(target.name, cutOffRecord(nowMs()))
+        self.sendWhen[drop["dropId"]] = {t.name: t.fireOn for t in targets}
+        for target in early:
+            if neverArrived(known.get(target.name)):
                 self.outputs.spawn(self.sendTo(target, entry))
 
     def maybeGhost(self) -> None:
@@ -341,16 +349,15 @@ class Engine:
         try:
             await asyncio.sleep(durationMs / 1000)
             self.queue = [d for d in self.queue if d["dropId"] != drop["dropId"]]
-            self.saveQueue()
             entry = self.airborne.pop(drop["dropId"], None) or self.makeEntry(drop, instant=False)
             self.land(entry)
+            self.saveQueue()  # after the landing is in the log, so a stop in between leaves the ball in one of the two files
         finally:
             self.inFlight.pop(drop["dropId"], None)
 
     def resolve(self, drop: dict, instant: bool) -> dict:
         """Settle a result with no animation (board off, or the queue is full)."""
         entry = self.makeEntry(drop, instant=instant)
-        self.dispatch(entry, "drop")
         self.land(entry)
         return entry
 
@@ -369,22 +376,30 @@ class Engine:
             live = {e["dropId"] for e in self.recent}
             self.byId = {k: v for k, v in self.byId.items() if k in live}
         self.countStats(entry)
-        self.writeLog({"kind": "landed", **self.publicEntry(entry)})
+        targets = self.landingTargets(entry)
+        names = [*entry["deliveries"], *(t.name for t in targets if t.name not in entry["deliveries"])]
+        self.writeLog({"kind": "landed", **self.publicEntry(entry), "outputs": names})  # with the names, a stop before a send starts shows as failed too
         self.broadcast({"type": "landed", "entry": self.publicEntry(entry), "stats": self.stats})
-        self.dispatch(entry, "land")
+        for target in targets:
+            self.outputs.spawn(self.sendTo(target, entry))
         self.notifyObs(entry)
 
     # outputs
 
-    def dispatch(self, entry: dict, phase: str) -> None:
-        for target in self.settings.outputs.targets:
-            if target.enabled and target.fireOn == phase:
-                self.outputs.spawn(self.sendTo(target, entry))
+    def landingTargets(self, entry: dict) -> list[OutputTarget]:
+        """The outputs that get this result when it lands: all of them for a result that never fell. What went out at the start
+        of the fall doesn't go again, and what waited for the landing still goes, even when Send when was changed in between."""
+        when = self.sendWhen.pop(entry["dropId"], {})
+        targets = [t for t in self.settings.outputs.targets if t.enabled and neverArrived(entry["deliveries"].get(t.name))]
+        return [t for t in targets if entry["instant"] or when.get(t.name, t.fireOn) == "land"]
 
-    async def sendTo(self, target: OutputTarget, entry: dict) -> dict:
+    async def sendTo(self, target: OutputTarget, entry: dict) -> None:
         values = templateValues(buildPayload(entry))
         previous = entry["deliveries"].get(target.name)
-        self.writeLog({"kind": "sending", "dropId": entry["dropId"], "target": target.name, "at": nowMs()})  # so a restart can tell what it cut off
+        isLogged = self.writeLog({"kind": "sending", "dropId": entry["dropId"], "target": target.name, "at": nowMs()})  # so a restart can tell what it cut off
+        if not isLogged and entry["dropId"] in self.sendWhen:
+            self.sendWhen[entry["dropId"]][target.name] = "land"  # after a restart this ball would send it again, so it waits for the landing
+            return
         record = await self.outputs.deliver(target, values, self.settings.outputs.signingSecret)
         if previous and not previous["ok"] and previous.get("mayHaveApplied") is not False and not record["ok"]:
             record["mayHaveApplied"] = True  # an earlier try may have been applied, and a later failure does not undo that
@@ -397,7 +412,6 @@ class Engine:
         if not record["ok"]:
             print(f"[plinkathon] output '{target.name}' failed for {entry['user']}: {record['error']}")
         self.broadcastStatus()
-        return record
 
     def resend(self, dropId: str, targetName: str | None = None) -> list[str]:
         entry = self.byId.get(dropId)
@@ -487,21 +501,27 @@ class Engine:
         if not self.queuePath.exists():
             return
         try:
-            self.queue = json.loads(self.queuePath.read_text(encoding="utf-8"))
+            self.queue = json.loads(whenFree(lambda: self.queuePath.read_text(encoding="utf-8"), startWaits))
         except Exception as err:
             print(f"[plinkathon] queue.json unreadable ({err}); starting with an empty queue")
             self.queue = []
         for drop in self.queue:  # balls mid-air at shutdown drop again, same result
             drop["state"] = "queued"
 
-    def writeLog(self, line: dict) -> None:
-        """Never raises for a disk problem, for the same reason as saveQueue."""
+    def writeLog(self, line: dict) -> bool:
+        """Never raises for a disk problem, for the same reason as saveQueue. False when the line is not in the file."""
         try:
             self.logPath.parent.mkdir(parents=True, exist_ok=True)
-            with self.logPath.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(line) + "\n")
+            with self.logPath.open("ab+") as fh:
+                if fh.tell():
+                    fh.seek(-1, os.SEEK_END)
+                    if fh.read(1) != b"\n":  # a power cut or a full disk left half a line: end it, or this one would be lost with it
+                        fh.write(b"\n")
+                fh.write(json.dumps(line).encode() + b"\n")
+            return True
         except OSError as err:
             print(f"[plinkathon] could not write to results.jsonl ({err.strerror}), so one {line['kind']} line is missing from it")
+            return False
 
     def loadLog(self) -> None:
         if not self.logPath.exists():
@@ -510,20 +530,27 @@ class Engine:
         try:
             for line in readLines(self.logPath):
                 dropId, kind = line.get("dropId"), line.get("kind")
+                records = sends.setdefault(dropId, {})
                 if kind == "landed":
-                    entry = {**{k: v for k, v in line.items() if k != "kind"}, "deliveries": sends.setdefault(dropId, {})}
+                    for name in line.get("outputs", []):
+                        records.setdefault(name, cutOffRecord(line["ts"]))  # until its own lines say more
+                    entry = {**{k: v for k, v in line.items() if k not in ("kind", "outputs")}, "deliveries": records}
                     self.recent.appendleft(entry)
                     self.byId[dropId] = entry
                     self.countStats(entry)
                 elif kind == "sending":
-                    sends.setdefault(dropId, {})[line["target"]] = {**cutOffRecord(), "at": line["at"]}  # until its delivery line says more
+                    records[line["target"]] = cutOffRecord(line["at"])  # until its delivery line says more
                 elif kind == "delivery":
                     record = {k: line.get(k) for k in ("ok", "status", "error", "attempts", "ms", "at", "mayHaveApplied")}
                     if line.get("skipped"):
                         record["skipped"] = True
-                    sends.setdefault(dropId, {})[line["target"]] = record
+                    records[line["target"]] = record
         except Exception as err:
             print(f"[plinkathon] results.jsonl partly unreadable ({err})")
+            for drop in self.queue:  # what these had sent is not known, so nothing goes out a second time by itself
+                for target in self.settings.outputs.targets:
+                    if target.fireOn == "drop":
+                        sends.setdefault(drop["dropId"], {}).setdefault(target.name, cutOffRecord(nowMs()))
         self.queue = [d for d in self.queue if d["dropId"] not in self.byId]  # landed while queue.json could not be saved
         self.earlySends = {d["dropId"]: sends[d["dropId"]] for d in self.queue if d["dropId"] in sends}
         live = {e["dropId"] for e in self.recent}

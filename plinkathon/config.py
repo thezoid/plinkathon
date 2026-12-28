@@ -681,16 +681,24 @@ def loadProblem(err: Exception) -> str:
     return "; ".join(": ".join(filter(None, [".".join(map(str, p["loc"])), p["msg"]])) for p in problems)
 
 
+def whenFree(action, waits=(0.02, 0.05)):
+    """Does something with a file, and tries again after each wait: on Windows it fails while a virus scanner or a backup has the file open."""
+    for waitSeconds in waits:
+        try:
+            return action()
+        except PermissionError:
+            time.sleep(waitSeconds)
+    return action()
+
+
+startWaits = (0.05, 0.15, 0.3)  # nothing moves on stream yet, and what can't be read at the start is lost
+
+
 def atomicWriteJson(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    for waitSeconds in (0.02, 0.05):  # on Windows this fails while a virus scanner or a backup has the file open
-        try:
-            return os.replace(tmp, path)
-        except PermissionError:
-            time.sleep(waitSeconds)
-    os.replace(tmp, path)
+    whenFree(lambda: os.replace(tmp, path))
 
 
 class SettingsStore:
@@ -701,7 +709,8 @@ class SettingsStore:
     def load(self) -> Settings:
         if self.path.exists():
             try:
-                return Settings.model_validate_json(self.path.read_text(encoding="utf-8"), context={"fromDisk": True})
+                text = whenFree(lambda: self.path.read_text(encoding="utf-8"), startWaits)
+                return Settings.model_validate_json(text, context={"fromDisk": True})
             except Exception as err:  # bad hand edit: keep a copy, start fresh
                 backup = self.path.with_suffix(".broken.json")
                 os.replace(self.path, backup)

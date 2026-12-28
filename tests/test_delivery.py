@@ -4,6 +4,7 @@
 import asyncio
 import json
 import os
+import shutil
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -369,6 +370,21 @@ async def cutPower(engine):
     await asyncio.gather(*tasks, return_exceptions=True)
 
 
+def engineWith(folder, handler, *targets):
+    """An engine that is not started, with short waits. Its settings are on disk, for the engine that comes after a restart."""
+    engine = Engine(folder, transport=httpx.MockTransport(handler))
+    engine.settings.animation.enterDurationMs = engine.settings.animation.beatMs = 0
+    engine.settings.board.dropDurationMs = 800
+    engine.settings.outputs.targets = [targetWith(retries=0, **over) for over in targets]
+    for target in engine.settings.outputs.targets:
+        target.url = f"http://timer.local/{target.name}"
+    engine.store.save(engine.settings)
+    return engine
+
+
+earlyAndLate = {"name": "early", "fireOn": "drop"}, {"name": "late", "fireOn": "land"}
+
+
 @pytest.mark.parametrize("which, answer, sentTo, isOk", [
     ("early", "ok", ["/early", "/late"], True),
     ("early", "refused", ["/early", "/early", "/late"], True),  # nothing arrived, so a second try can't add the time twice
@@ -389,22 +405,13 @@ def testASendCutOffByARestartIsNeitherDoubledNorLost(tmp_path, which, answer, se
             await asyncio.sleep(60)
         return httpx.Response(500)
 
-    def makeEngine():
-        engine = Engine(tmp_path, transport=httpx.MockTransport(respond))
-        engine.settings.animation.enterDurationMs = engine.settings.animation.beatMs = 0
-        engine.settings.board.dropDurationMs = 800
-        engine.settings.outputs.targets = [targetWith(name="early", fireOn="drop", retries=0), targetWith(name="late", fireOn="land")]
-        for target in engine.settings.outputs.targets:
-            target.url = f"http://timer.local/{target.name}"
-        return engine
-
     async def run():
-        first = makeEngine()
+        first = engineWith(tmp_path, respond, *earlyAndLate)
         await first.start()
         first.handleEvent(InboundEvent(type="sub", user="a"))
         await until(lambda: f"/{which}" in paths and (answer == "never" or first.targetHealth))
         await cutPower(first)
-        second = makeEngine()
+        second = engineWith(tmp_path, respond, *earlyAndLate)
         await second.start()
         await until(lambda: second.recent and len(second.recent[0]["deliveries"]) == 2)
         await second.stop()
@@ -414,6 +421,100 @@ def testASendCutOffByARestartIsNeitherDoubledNorLost(tmp_path, which, answer, se
     [entry] = Engine(tmp_path).recent  # and the record is still there after one more restart
     record = entry["deliveries"][which]
     assert (record["ok"], record.get("mayHaveApplied")) == (isOk, None if isOk else True)
+
+
+@pytest.mark.parametrize("maxQueuedBalls", [10, 0])  # a ball that falls, and a result that is settled at once
+def testAStopAtAnyMomentLosesNoResultWithoutAWord(tmp_path, receiver, maxQueuedBalls):
+    """A copy of the folder after each write is what a stop at that moment leaves behind."""
+    folder, copies = tmp_path / "data", []
+
+    def copyAfter(write):
+        def writeAndCopy(*args, **kwargs):
+            result = write(*args, **kwargs)
+            copies.append(shutil.copytree(folder, tmp_path / f"stop{len(copies)}"))
+            return result
+
+        return writeAndCopy
+
+    async def run():
+        engine = engineWith(folder, receiver.handler, *earlyAndLate)
+        engine.settings.board.maxQueuedBalls = maxQueuedBalls
+        engine.saveQueue, engine.writeLog = copyAfter(engine.saveQueue), copyAfter(engine.writeLog)
+        await engine.start()
+        engine.handleEvent(InboundEvent(type="sub", user="a"))
+        await until(lambda: engine.recent and len(engine.recent[0]["deliveries"]) == 2)
+        await engine.stop()
+
+    asyncio.run(run())
+    assert len(copies) >= 6
+    for copy in copies:
+        revived = Engine(copy)
+        assert len(revived.queue) + len(revived.recent) == 1, copy.name
+        assert all(set(entry["deliveries"]) == {"early", "late"} and "outputs" not in entry for entry in revived.recent), copy.name
+
+
+@pytest.mark.parametrize("before, after", [("drop", "land"), ("land", "drop")])
+def testChangingSendWhenWhileABallFallsSendsItOnce(tmp_path, receiver, before, after):
+    async def run():
+        engine = engineWith(tmp_path, receiver.handler, {"name": "Timer", "fireOn": before})
+        await engine.start()
+        engine.handleEvent(InboundEvent(type="sub", user="a"))
+        await until(lambda: engine.airborne and (before == "land" or receiver.requests))
+        changed = engine.settings.model_copy(deep=True)
+        changed.outputs.targets[0].fireOn = after
+        engine.updateSettings(changed)
+        await until(lambda: engine.recent and engine.recent[0]["deliveries"])
+        await engine.stop()
+
+    asyncio.run(run())
+    assert len(receiver.requests) == 1
+
+
+@pytest.mark.parametrize("log", ["unreadable", "another name"])
+def testAWaitingBallIsNotSentAgainWhenTheLogCannotTell(tmp_path, log):
+    """The first ball waits from before the restart. The second one comes after it."""
+    sent = []
+
+    async def run():
+        waiting = engineWith(tmp_path, lambda request: None, *earlyAndLate)
+        waiting.handleEvent(InboundEvent(type="sub", user="a"))
+        if log == "unreadable":
+            waiting.logPath.mkdir()  # stands in for a file that another program holds
+        else:
+            line = {"dropId": waiting.queue[0]["dropId"], "target": "the name it had before", "at": 1}
+            waiting.logPath.write_text("".join(json.dumps({**line, "kind": kind, "ok": True}) + "\n" for kind in ("sending", "delivery")))
+
+        def respond(request):
+            sent.append((request.url.path, len(engine.recent)))
+            return httpx.Response(200)
+
+        engine = Engine(tmp_path, transport=httpx.MockTransport(respond))
+        await engine.start()
+        engine.handleEvent(InboundEvent(type="sub", user="b"))
+        await until(lambda: len(engine.recent) == 2 and all(len({"early", "late"} & set(entry["deliveries"])) == 2 for entry in engine.recent))
+        await engine.stop()
+        return engine.recent[1]["deliveries"]["early"]
+
+    record = asyncio.run(run())
+    assert (record["ok"], record["mayHaveApplied"]) == (False, True)
+    assert sorted(path for path, _ in sent) == ["/early", "/late", "/late"]
+    [landedBefore] = [landed for path, landed in sent if path == "/early"]
+    if log == "unreadable":
+        assert landedBefore == 2  # it can't be written either, so the second ball's early output waits for the landing
+
+
+def testAQueueFileThatIsInUseAtTheStartIsReadLater(tmp_path, monkeypatch):
+    engineWith(tmp_path, lambda request: None).handleEvent(InboundEvent(type="sub", user="a"))
+    realRead, refused = Path.read_text, []
+
+    def readLater(self, *args, **kwargs):
+        if self.name == "queue.json" and len(refused) < 2:
+            refused.append(self)
+            raise PermissionError(13, "in use")
+        return realRead(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", readLater)
+    assert [drop["user"] for drop in Engine(tmp_path).queue] == ["a"] and len(refused) == 2
 
 
 def testABallThatLandedWhileTheQueueFileWasInUseDoesNotFallAgain(tmp_path, receiver, monkeypatch):
@@ -427,13 +528,10 @@ def testABallThatLandedWhileTheQueueFileWasInUseDoesNotFallAgain(tmp_path, recei
 
     monkeypatch.setattr(os, "replace", replace)
 
-    (tmp_path / "results.jsonl").write_text('{"kind": "lan\n', encoding="utf-8")  # half a line from a power cut hides nothing after it
+    (tmp_path / "results.jsonl").write_text('{"kind": "lan', encoding="utf-8")  # half a line from a power cut hides nothing after it
 
     async def run():
-        engine = Engine(tmp_path, transport=httpx.MockTransport(receiver.handler))
-        engine.settings.animation.enterDurationMs = engine.settings.animation.beatMs = 0
-        engine.settings.board.dropDurationMs = 800
-        engine.settings.outputs.targets = [targetWith(name="Timer")]
+        engine = engineWith(tmp_path, receiver.handler, {"name": "Timer"})
         await engine.start()
         engine.handleEvent(InboundEvent(type="sub", user="a"))
         inUse.add("queue.json")
@@ -492,6 +590,26 @@ def testAFileInUseCostsNoLandingAndTheQueueIsSavedLater(client, receiver, monkey
     assert waitFor(lambda: not client.engine.isQueueUnsaved) and json.loads((tmp_path / "queue.json").read_text()) == []
     printed = capsys.readouterr().out
     assert printed.count("could not save queue.json") == 1 and "one landed line is missing" in printed
+
+
+@pytest.mark.parametrize("status, location, isOk, mayHaveApplied", [
+    (301, "https://timer.local/add?key=fake-secret", False, False),
+    (308, None, False, False),
+    (302, "https://timer.local/add?key=fake-secret", False, True),
+    (302, "http://timer.local/done", True, None),  # how many apps answer a request they did take
+    (303, "https://elsewhere.local/done", True, None),
+])
+def testAnAddressThatMovedIsNotASentResult(status, location, isOk, mayHaveApplied):
+    answers = []
+
+    def respond(request):
+        answers.append(request.url)
+        return httpx.Response(status, headers={"Location": location} if location else {})
+
+    record = deliverThrough(respond, targetWith(retries=2))
+    assert (record["ok"], record["status"], record.get("mayHaveApplied"), len(answers)) == (isOk, status, mayHaveApplied, 1)
+    if location and not isOk:
+        assert "https://timer.local" in record["error"] and "fake-secret" not in record["error"]
 
 
 class Answer(BaseHTTPRequestHandler):

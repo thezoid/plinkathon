@@ -112,6 +112,7 @@ This is the one output that sends results to someone else's servers. It sends on
 | The top bar says an output's name and `failing`, and a message says `Stagetimer didn't accept a result` (with your output's name) | That output's last try did not work | Point at its red name in **Recent results** to read the error |
 | A name in **Recent results** that is red | That try failed | The error shows when you point at it. Fix the cause, then press **Resend failed** on that row |
 | `Plinkathon stopped while it sent this` when you point at a red name | Plinkathon was closed, or the PC went off, before your timer answered | Check your timer. If the time is missing, press **Resend failed** on that row |
+| `the address has moved` in the error | Your timer answers at another address, often the same one with `https` | Change the start of **URL** to the address in the error, press **Send test**, then save |
 | **Resend failed** asks a question first | An output that would be resent is not **Safe to resend**, so the timer may already have added the time | Check your timer first. Choose **Resend result** to send it again, or **Don't resend** |
 | A name followed by `skipped` | The ball landed on 0 seconds and **Skip results of 0 seconds** is on, so nothing was sent | Nothing to fix. Turn that setting off on the output's card if you want 0 second results sent |
 
@@ -123,6 +124,6 @@ If a result does not reach your timer, [When something is wrong](11-troubleshoot
 
 Checked on 2026-12-20.
 
-* Run: the dashboard steps, against a small stand-in server on a free port that answers 204. Each output was added and its address pointed at the stand-in before **Send test**. The card, the message, the top bar, the badges, a failing output (the stand-in answered 500) and the **Resend failed** question were all read from the app.
+* Run: the dashboard steps, against a small stand-in server on a free port that answers 204. Each output was added and its address pointed at the stand-in before **Send test**. The card, the message, the top bar, the badges, a failing output (the stand-in answered 500) and the **Resend failed** question were all read from the app. The row about an address that has moved was run on 2026-12-28 by the project's tests, against a stand-in too.
 * Read but not run: *Streamer.bot*'s *Servers/Clients*, *HTTP Server*, *Auto Start* and its 204 answer, in its documentation on 2026-12-20. The timers, on 2026-12-09: *Subathon Manager* v2.0.5 (documentation and source), *Mix It Up* Developer API v2.0.0 and *Stagetimer* API v1 (documentation only).
 * Not run: *Streamer.bot*, *Subathon Manager*, *Mix It Up* and *Stagetimer*. What each really answers to a test is not known, so `Worked:` on your card is the first real proof for your setup.

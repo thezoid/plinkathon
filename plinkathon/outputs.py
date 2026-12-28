@@ -122,10 +122,20 @@ class OutputDispatcher:
             return {"ok": False, "error": describeHttpError(err) + ("" if target.resendSafe else notRetriedText), "final": not target.resendSafe, "maybeApplied": True}
         except Exception as err:  # nothing known gets here, and an output must never take a result down with it
             return {"ok": False, "error": f"the request failed ({type(err).__name__})" + notRetriedText, "final": True, "maybeApplied": True}
+        if isMoved(resp):
+            there = f" to {resp.next_request.url.scheme}://{resp.next_request.url.netloc.decode()}" if resp.next_request else ""  # the rest can hold a key
+            error = f"HTTP {resp.status_code}: the address has moved{there}. Put the new one in URL."
+            return {"ok": False, "status": resp.status_code, "error": error, "final": True, "maybeApplied": resp.status_code in (302, 303)}
         if resp.status_code < 400:
             return {"ok": True, "status": resp.status_code, "maybeApplied": False}
         retryable = resp.status_code >= 500 or resp.status_code == 429  # a 4xx won't fix itself on retry
         return {"ok": False, "status": resp.status_code, "error": f"HTTP {resp.status_code}: {resp.text[:160].strip()}", "final": not retryable, "maybeApplied": resp.status_code >= 500}
+
+
+def isMoved(resp: httpx.Response) -> bool:
+    """True when the answer sends the request elsewhere, so the timer never got it. Many apps answer a request they did take with a 302 or 303, so those count only when they ask for https."""
+    here, there = resp.request.url, resp.next_request and resp.next_request.url
+    return resp.status_code in (301, 307, 308) or bool(there and (here.scheme, there.scheme, there.host) == ("http", "https", here.host))
 
 
 notRetriedText = ". Not retried, because the first try may have added the time. Check your timer, then resend if it's missing."
@@ -140,10 +150,10 @@ def skippedRecord() -> dict:
     return {"ok": True, "skipped": True, "status": None, "error": None, "attempts": 0, "ms": 0}
 
 
-def cutOffRecord() -> dict:
+def cutOffRecord(at: int) -> dict:
     """For a send that was under way when Plinkathon stopped. Nobody knows whether it arrived, so it is shown as failed and not sent again."""
     error = "Plinkathon stopped while it sent this. Check your timer, then resend if it's missing."
-    return {"ok": False, "status": None, "error": error, "attempts": 1, "ms": 0, "mayHaveApplied": True}
+    return {"ok": False, "status": None, "error": error, "attempts": 1, "ms": 0, "at": at, "mayHaveApplied": True}
 
 
 def neverArrived(record: dict | None) -> bool:

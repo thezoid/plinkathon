@@ -222,6 +222,7 @@ SAMMI, Marathon-Timer, Streamlabs, tawmae and other timers have no preset becaus
 * **Skip results of 0 seconds** sends nothing to that output when a ball settles on 0 seconds, and the result list shows it as skipped. It is on in the three timer presets and off everywhere else.
 * **Safe to resend** says the receiver ignores a repeated request, so sending the same result twice can't add the time twice. It is off in every preset, because none of them has been replayed to prove it.
 * When a request gets no answer in time, or the connection drops or resets after it was sent, the timer may already have added the time. An output that is not **Safe to resend** is therefore not retried in those cases. Refused connections and server errors are still retried, and a server error from a gateway in front of a timer can still add the time twice.
+* Redirects are not followed. When the timer's address has moved (HTTP 301, 307 or 308, or a redirect from `http` to `https`), the result shows as failed with the new address, so you can put that in **URL**.
 * **Resend failed** in the dashboard asks first when an output that would be resent is not **Safe to resend**, whatever the reason its try failed (no answer in time, a dropped or refused connection, or an error answer), and names those outputs. A send that was under way when Plinkathon stopped shows as failed after the next start, so check your timer and resend it if the time is missing. The resend API, `POST /api/results/{dropId}/resend`, resends without asking.
 
 ### Template variables
