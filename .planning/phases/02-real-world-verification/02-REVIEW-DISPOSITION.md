@@ -2,6 +2,9 @@
 phase: "02"
 review: 02-REVIEW.md
 second_review: 25 findings, all fixed
+third_review: 15 findings, 14 fixed, 1 accepted
+fourth_review: 16 findings, 14 fixed, 2 accepted
+last_checks: 10 findings, 8 fixed, 1 accepted, 1 deferred
 fixed: 26
 documented: 1
 refuted: 1
@@ -58,3 +61,62 @@ Four reviewers read the fixes, the release workflow, the threats of phases 2 and
 | goals-1, goals-2, goals-4 to goals-8 | queue steps that could not be followed, a merge order that ends in conflicts, checks with no step, and stale lines in the handoff | `ffbfeec` and the queue |
 
 While the queue was corrected, two of the owner's checks turned out to be possible by script: a `py` launcher with no Python, and a policy that refuses scripts. The first found one more fault, fixed in `1d61ea8`.
+
+## The third review: 15 findings, in the fixes of the second
+
+| Finding | Severity | Result | Where |
+| :-- | :-- | :-- | :-- |
+| delivery-1 | warning | fixed | 5e8e43e: half a line at the end of `results.jsonl` no longer hides the next one |
+| delivery-2 | info | fixed | 5e8e43e: the landing is in the log, with the names of its outputs, before the queue forgets the ball |
+| delivery-3 | warning | fixed | 5e8e43e: changing **Send when** during a fall sends the time once |
+| delivery-4 | info | fixed | 5e8e43e: an early output is not sent again when the log could not be written or read |
+| delivery-5 | warning | fixed | 5e8e43e: an address that moved is a failed send (decision 30) |
+| delivery-6 | info | fixed | 5e8e43e: an early output that was renamed before a restart shows as failed and is not sent again |
+| delivery-7 | info | accepted | a mark in `queue.json` that only builds from four hours of this branch wrote is not read. No version that was published has it |
+| edges-1 | warning | fixed | cf4e0cc: the run scripts make a broken `.venv` again. The new `tests/checkRunRepair.py` failed 15 of its 24 cases on the scripts from before |
+| edges-2 | info | fixed | 5f399ea: the API access tab no longer says that the README lists every endpoint |
+| edges-3 | info | fixed | 5f399ea: a Client ID that was never saved does not block the next import |
+| edges-4, edges-5 | info | fixed | 82aa43f: three owner steps in the queue did not work as written |
+| edges-6, edges-8 | info | fixed | cf4e0cc: `run.ps1` tries `python` when `py` finds none, and starts from a folder with brackets in its name |
+| edges-7 | info | fixed | f0942e4: the wheel check compares file names outside ASCII too |
+
+## The fourth review: 16 findings, in the fixes of the third
+
+Seven of the 16 were new faults that the third round had brought in, four of those in the run scripts.
+
+| Finding | Severity | Result | Where |
+| :-- | :-- | :-- | :-- |
+| delivery-1 | warning | fixed | 82e10e9: lines for `results.jsonl` wait in memory, in order, while the file is in use |
+| delivery-2 | info | accepted | an output that gets a new name and another **Send when** in one save while a ball falls (decision 4) |
+| delivery-3 | info | accepted in part | 82e10e9 covers the short cases. Both files held from a landing until the stop is named in decision 4 |
+| delivery-4 | warning | fixed | 82e10e9: a `queue.json` in use at the start is read later and not overwritten, a damaged one is kept as `queue.broken.json` |
+| delivery-5 | warning, new | fixed | 82e10e9: a redirect to another path says so |
+| delivery-6 | info | fixed | 82e10e9: a redirect to something that is no address counts as maybe applied |
+| delivery-7 | info, new | fixed | 82e10e9: an output that was never asked is not shown as cut off |
+| delivery-8 | info | fixed | 82e10e9: tests for the restart rules that had none. Two of the rules were broken on purpose, and a test failed for each |
+| scripts-1 | warning, new | fixed | 174f04e: an open lock file keeps a second window out of the first setup |
+| scripts-2 | info, new | fixed | 174f04e: an environment made with uv, without pip, is kept |
+| scripts-3 | warning, new | fixed | 174f04e: PYTHONHOME is cleared again |
+| scripts-4 | warning | fixed | 174f04e: a Python older than 3.10 is refused, also inside `.venv` |
+| scripts-5 | info, new | fixed | 174f04e: `run.bat` stops on a network folder, and a linked `.venv` loses only its link |
+| scripts-6 | info | fixed | 174f04e: a missing Python and a `.venv` that can't be made have their own messages |
+| scripts-7 | info | fixed | 174f04e: a damaged `python.exe` no longer stops `run.ps1` |
+| scripts-8 | info, new | fixed | e3de2ef: an emptied Client ID field takes the one from the file |
+
+## The check of the last fixes: 9 findings
+
+Two agents looked only at the three commits that answered the fourth review. The most serious thing they found was new in those commits: without Python, `run.bat` blamed another window.
+
+| Finding | Severity | Result | Where |
+| :-- | :-- | :-- | :-- |
+| engine-1 | warning, new | fixed | 715779b: a `queue.json` that is read late no longer drops balls again that landed long ago |
+| engine-2 | warning, new | fixed in part | 715779b and 089cd5b: waiting balls that can't be saved at the stop are counted in the window. That they are lost is a cost in decision 4 |
+| engine-3 | info | accepted | both files held one after the other around a stop (decision 4) |
+| engine-4 | info | deferred | a `settings.json` in use at the start stops Plinkathon with a traceback. In the handoff under "Known limitations" |
+| scripts-1 | critical, new | fixed | 56954f0: `run.bat` prints the message that fits. `tests/checkRunRepair.py` had no case for a PC without Python, and has one now |
+| scripts-2 | warning, new | fixed | 56954f0: a `python` that is a batch file (pyenv) works again |
+| scripts-3 | warning, new | fixed | 56954f0: `run.sh` starts with an environment made with uv |
+| scripts-4 | info, new | fixed | 56954f0: `run.bat` opened inside the ZIP window says to extract the ZIP |
+| scripts-5 | info | fixed | 56954f0: the lock covers the package step too |
+
+One more agent then looked at 56954f0 and 715779b only, and found one thing: the new line at the stop also counted balls that are safe in `queue.json`, so a streamer could have added their time by hand and doubled it. Fixed in 089cd5b with a test, and the agent's own script shows it gone. Nobody reviewed 089cd5b itself, a change of six lines.
