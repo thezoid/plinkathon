@@ -68,7 +68,7 @@ Plans:
 - [x] 02-01-PLAN.md: OBS client order, memory, refused login and missing sources, no-cache files and the overlay's own reload (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 02-02-PLAN.md: tests/checkObs.py and the runs on OBS 30.2.3 and 33.0.3 (wave 2)
+- [x] 02-02-PLAN.md: tests/checkObs.py and the runs on OBS 30.2.3 and 33.0.3 (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 02-03-PLAN.md: Records, guide pages, owner queue and the phase gate (wave 3)
