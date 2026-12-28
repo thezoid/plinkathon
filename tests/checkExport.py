@@ -110,20 +110,33 @@ def checkBadTargets(page, folder):
 
 def checkForeignSecrets(page, port, folder, before):
     """A file made by hand can hold secrets. An import must not swap them for the ones on this PC."""
-    planted = {"events": {"secondsPerSub": 77}, "access": {"apiToken": "fake-planted-token"}, "obs": {"password": "fake-planted-password", "host": "198.51.100.7", "port": 4460}, "outputs": {"signingSecret": "fake-planted-secret"}}
+    planted = {"events": {"secondsPerSub": 77}, "access": {"apiToken": "fake-planted-token"}, "twitch": {"clientId": "fakeOtherClientId"}, "obs": {"password": "fake-planted-password", "host": "198.51.100.7", "port": 4460}, "outputs": {"signingSecret": "fake-planted-secret"}}
     foreign = Path(folder) / "foreign.json"
     foreign.write_text(json.dumps(planted), encoding="utf-8")
     page.reload()
     page.wait_for_selector("#tab-outputs")
     page.set_input_files("#importFile", str(foreign))
     message = waitForToast(page, "Imported")
-    report("an import with secrets says they were left out", "keeps its own token and passwords and its own OBS host and port" in message, message)
+    report("an import with secrets says they were left out", "keeps its own token and passwords, its own OBS host and port, and its own Twitch Client ID." in message, message)
     page.click("#saveBtn")
     waitForToast(page, "Settings saved")
     after = call(port, "GET", "/api/settings")
     report("an import with secrets keeps this PC's own", secretsOf(after) == secretsOf(before), "token, secret or password changed")
     report("an import can't send the OBS password somewhere else", [after["obs"][k] for k in ("host", "port")] == [before["obs"][k] for k in ("host", "port")], f"{after['obs']['host']}:{after['obs']['port']}")
+    report("an import can't sign Twitch out", after["twitch"]["clientId"] == before["twitch"]["clientId"], after["twitch"]["clientId"])
     report("the rest of that file is imported", after["events"]["secondsPerSub"] == 77, after["events"]["secondsPerSub"])
+
+
+def checkMoveTwitch(page, port, folder):
+    """On a PC that never had a Twitch Client ID, the one in the file is the one to use."""
+    call(port, "PUT", "/api/settings", {"twitch": {"clientId": ""}})
+    moved = Path(folder) / "moved.json"
+    moved.write_text(json.dumps({"twitch": {"clientId": "fakeMovedClientId"}}), encoding="utf-8")
+    page.reload()
+    page.wait_for_selector("#tab-outputs")
+    page.set_input_files("#importFile", str(moved))
+    message = waitForToast(page, "Imported")
+    report("a new PC takes the Twitch Client ID from the file", page.evaluate("ui.draft.twitch.clientId") == "fakeMovedClientId" and "keeps" not in message, message)
 
 
 def checkUnshowable(page, folder):
@@ -142,7 +155,7 @@ def checkUnshowable(page, folder):
 def runChecks(port, folder):
     from playwright.sync_api import sync_playwright
 
-    before = call(port, "PUT", "/api/settings", {"obs": {"password": obsPassword}, "outputs": {"targets": [{"name": "Timer", "url": outputUrl, "headers": f"Authorization: Bearer {marker}"}]}})
+    before = call(port, "PUT", "/api/settings", {"obs": {"password": obsPassword}, "twitch": {"clientId": "fakeOwnClientId"}, "outputs": {"targets": [{"name": "Timer", "url": outputUrl, "headers": f"Authorization: Bearer {marker}"}]}})
     pageErrors = []
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
@@ -153,6 +166,7 @@ def runChecks(port, folder):
         path = checkExport(page, port, folder, before)
         checkImportAndSave(page, port, path, before)
         checkForeignSecrets(page, port, folder, before)
+        checkMoveTwitch(page, port, folder)
         checkUnshowable(page, folder)
         checkMissingHeadersKey(page, path, folder)
         checkBadTargets(page, folder)

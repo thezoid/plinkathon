@@ -805,7 +805,7 @@ function sectionExtrasAfter(section) {
       snippet("Streamer.bot Fetch URL on the Subscription trigger", `${host}/api/hook?type=sub&user=%user%&tier=%tier%&token=${token}`),
       snippet("Streamer.bot Fetch URL on the Gift Bomb trigger", `${host}/api/hook?type=gift&user=%user%&tier=%tier%&count=%gifts%&token=${token}`),
       snippet("POST from any tool or script", `curl -X POST ${host}/api/events \\\n  -H "Authorization: Bearer ${token}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"type":"gift","user":"alice","tier":"1","count":5}'`),
-      el("p", { class: "hint" }, ["Every endpoint, with a try-it button, is at ", el("a", { href: "/docs", target: "_blank", rel: "noopener", text: "/docs" }), ". Snippets use the saved token."]),
+      el("p", { class: "hint" }, ["The ", el("a", { href: `${ui.sourceUrl}#api`, target: "_blank", rel: "noopener", text: "README" }), " lists every endpoint. Snippets use the saved token."]),
     ]);
   }
   return null;
@@ -866,11 +866,10 @@ function dropSecrets(section, values) {
   return secret.length > 0;
 }
 
-// The password stays on this PC, so the address it is sent to stays too: a file from someone else can't point it at their computer.
-function dropObsAddress(obs) {
-  const hadOther = ["host", "port"].some((name) => name in obs && obs[name] !== ui.draft.obs[name]);
-  delete obs.host;
-  delete obs.port;
+// Leaves out fields that belong to this PC. True when the file had something else in them.
+function dropOwn(section, values, names) {
+  const hadOther = names.some((name) => name in values && values[name] !== ui.draft[section][name]);
+  names.forEach((name) => delete values[name]);
   return hadOther;
 }
 
@@ -884,7 +883,10 @@ async function importSettings(file) {
     if (!known.length) return toast("That file doesn't look like Plinkathon settings", true);
     const kept = [];
     if (known.map((s) => dropSecrets(s, data[s])).includes(true)) kept.push("its own token and passwords");
-    if (known.includes("obs") && dropObsAddress(data.obs)) kept.push("its own OBS host and port");
+    // The password stays on this PC, so the address it is sent to stays too: a file from someone else can't point it at their computer.
+    if (known.includes("obs") && dropOwn("obs", data.obs, ["host", "port"])) kept.push("its own OBS host and port");
+    // Saving another Client ID, or none, signs out of Twitch.
+    if (known.includes("twitch") && ui.draft.twitch.clientId && dropOwn("twitch", data.twitch, ["clientId"])) kept.push("its own Twitch Client ID");
     let needsHeaders = false;
     let badTargets = false;
     let skippedTargets = false;
@@ -905,7 +907,7 @@ async function importSettings(file) {
     for (const section of known) ui.draft[section] = { ...ui.draft[section], ...data[section] };
     renderSettings();
     twitchRefresh();
-    const count = `Imported ${known.length} section${known.length > 1 ? "s" : ""}.${kept.length ? ` This PC keeps ${kept.join(" and ")}.` : ""}`;
+    const count = `Imported ${known.length} section${known.length > 1 ? "s" : ""}.${kept.length ? ` This PC keeps ${new Intl.ListFormat("en").format(kept)}.` : ""}`;
     if (badTargets) toast(`${count} The outputs list in that file isn't valid, so your current outputs were kept. Check the rest, then save.`, true, 9000);
     else if (skippedTargets) toast(`${count} Some outputs in that file weren't valid and were skipped. Check Send results, then save.`, true, 9000);
     else if (needsHeaders) toast(`${count} Fill in the header values under Send results, then save.`, false, 9000);
@@ -984,6 +986,7 @@ async function init() {
     $("themeFiles").replaceChildren(...themes.files.map((f) => el("option", { value: f })));
     $("version").textContent = `v${health.version}`;
     $("sourceLink").href = health.source;
+    $("apiLink").href = `${health.source}#api`;
     renderSettings();
     loadSoundList(true);
     loadResults();

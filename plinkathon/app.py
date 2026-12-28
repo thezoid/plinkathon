@@ -53,6 +53,8 @@ app = FastAPI(
     title="Plinkathon",
     version=__version__,
     lifespan=lifespan,
+    docs_url=None,  # FastAPI's two pages run a script from a CDN on this address, where Trust this PC lets it read the token
+    redoc_url=None,
     description="A plinko board for subathons. Send sub events in, get modified time out.",
 )
 app.mount("/static", FreshStaticFiles(directory=staticDir), name="static")

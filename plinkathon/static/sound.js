@@ -40,8 +40,8 @@ const soundFiles = {
     ac.resume();
     clearTimeout(this.restTimer);
     this.restTimer = setTimeout(() => {
+      if (ac.state === "running") this.wakeAskedAt = null; // a device that never woke is still blocked at the next ball
       ac.suspend();
-      this.wakeAskedAt = null;
     }, this.restAfterMs);
     if (ac.state === "running") this.wakeAskedAt = null;
     else this.wakeAskedAt ??= performance.now();

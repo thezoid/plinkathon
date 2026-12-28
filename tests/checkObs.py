@@ -9,7 +9,7 @@ installed OBS, refuses to start while any OBS runs, never records or streams, an
 
 obs-websocket listens on every network address, and Windows asks about its firewall the first time a program from a new
 folder does that. So the server stays off, and what needs it is listed as not checked, unless Windows already has a rule
-for this copy or --allow-websocket is given. Answering Cancel is fine: the checks use 127.0.0.1.
+that blocks this copy or --allow-websocket is given. Answering Cancel is fine: the checks use 127.0.0.1.
 """
 
 import argparse
@@ -180,7 +180,7 @@ def main():
     obs = PortableObs(options.obs.resolve(), options.allow_websocket)
     shotsDir = options.out or Path(tempfile.mkdtemp(prefix="plinkathonObs"))
     shotsDir.mkdir(parents=True, exist_ok=True)
-    print(f"OBS version {'.'.join(map(str, obs.version))}, WebSocket server {'on' if obs.hasServer else 'off'}, {obs.rules} firewall rules for this copy")
+    print(f"OBS version {'.'.join(map(str, obs.version))}, WebSocket server {'on' if obs.hasServer else 'off'}, {obs.rules} firewall rules block this copy")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
         (Path(temp) / "data").mkdir()
         with open(Path(temp) / "server.log", "wb") as logFile:
@@ -193,7 +193,7 @@ def main():
             finally:
                 obs.stop()
                 stage.stopServer()
-    print(f"firewall rules for this copy at the end: {firewallRules(obs.exe)}")
+    print(f"firewall rules that block this copy at the end: {firewallRules(obs.exe)}")
     print(f"pictures in {shotsDir}")
     print(f"finished: {len(failures)} failed, {len(stage.skipped)} not checked")
     sys.exit(1 if failures else 0)

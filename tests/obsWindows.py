@@ -122,8 +122,10 @@ def fileVersion(path):
 
 
 def firewallRules(exe):
-    """How many Windows Firewall rules name this exe. Windows adds some the first time a program from a new path listens on the network."""
+    """How many Windows Firewall rules block this exe. Windows adds two the first time a program from a new path listens on
+    the network, and they block it when its question is refused. A rule that allows it does not count: with one of those the
+    OBS WebSocket server could be reached from the network."""
     key = r"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules"
     with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key) as rules:
         values = [str(winreg.EnumValue(rules, i)[1]).lower() for i in range(winreg.QueryInfoKey(rules)[1])]
-    return sum(f"|app={str(exe).lower()}|" in value for value in values)
+    return sum(f"|app={str(exe).lower()}|" in value and "|action=block|" in value and "|active=true|" in value for value in values)

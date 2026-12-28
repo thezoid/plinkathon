@@ -254,6 +254,7 @@ def checkBlockedAudio(playwright, port):
     session = page.context.new_cdp_session(page)
     read = lambda script: session.send("Runtime.evaluate", {"expression": script, "returnByValue": True})["result"].get("value")
     time.sleep(2)
+    read("soundFiles.restAfterMs = 1000")  # so the device goes back to sleep between two balls
 
     def soundsOfOneBall():
         before = read("window.__audit.synth")
@@ -261,8 +262,9 @@ def checkBlockedAudio(playwright, port):
         time.sleep(3)  # the fall takes 0.8 s
         return read("window.__audit.synth") - before
 
-    first, later, state = soundsOfOneBall(), soundsOfOneBall(), read("soundFiles.ctx.state")
-    report("while the browser blocks audio, nothing piles up", first < 15 and later == 0 and state == "suspended", f"{first}, then {later} sounds started, {state}")
+    first, later, state = soundsOfOneBall(), [soundsOfOneBall(), soundsOfOneBall()], read("soundFiles.ctx.state")
+    report("while the browser blocks audio, nothing piles up", first < 15 and later == [0, 0] and state == "suspended", f"{first}, then {later} sounds started, {state}")
+    read("soundFiles.restAfterMs = 20000")
     page.mouse.click(5, 5)
     soundsOfOneBall()  # wakes it
     count, state = soundsOfOneBall(), read("soundFiles.ctx.state")

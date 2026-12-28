@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import json
+import re
 import threading
 import time
 
@@ -239,3 +240,11 @@ def testHelloCarriesTheVersion(client):
     version = client.get("/api/health").json()["version"]
     with client.websocket_connect("/ws?role=overlay") as ws:
         assert ws.receive_json()["version"] == version
+
+
+def testNoPageRunsAScriptFromAnotherSite(client):
+    """A script on this address can read the token when Trust this PC is on. FastAPI's own pages load one from a CDN."""
+    assert [client.get(path).status_code for path in ("/docs", "/redoc", "/openapi.json")] == [404, 404, 200]
+    for path in ("/dashboard", "/overlay"):
+        page = client.get(path).text
+        assert not re.findall(r'<(?:script|link)[^>]+(?:src|href)="(?:https?:)?//', page)
