@@ -805,7 +805,7 @@ function sectionExtrasAfter(section) {
       snippet("Streamer.bot Fetch URL on the Subscription trigger", `${host}/api/hook?type=sub&user=%user%&tier=%tier%&token=${token}`),
       snippet("Streamer.bot Fetch URL on the Gift Bomb trigger", `${host}/api/hook?type=gift&user=%user%&tier=%tier%&count=%gifts%&token=${token}`),
       snippet("POST from any tool or script", `curl -X POST ${host}/api/events \\\n  -H "Authorization: Bearer ${token}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"type":"gift","user":"alice","tier":"1","count":5}'`),
-      el("p", { class: "hint" }, ["The ", el("a", { href: `${ui.sourceUrl}#api`, target: "_blank", rel: "noopener", text: "README" }), " lists every endpoint. Snippets use the saved token."]),
+      el("p", { class: "hint" }, ["The ", el("a", { href: `${ui.sourceUrl}#api`, target: "_blank", rel: "noopener", text: "README" }), " lists the main endpoints, and /openapi.json has all of them. Snippets use the saved token."]),
     ]);
   }
   return null;
@@ -886,7 +886,7 @@ async function importSettings(file) {
     // The password stays on this PC, so the address it is sent to stays too: a file from someone else can't point it at their computer.
     if (known.includes("obs") && dropOwn("obs", data.obs, ["host", "port"])) kept.push("its own OBS host and port");
     // Saving another Client ID, or none, signs out of Twitch.
-    if (known.includes("twitch") && ui.draft.twitch.clientId && dropOwn("twitch", data.twitch, ["clientId"])) kept.push("its own Twitch Client ID");
+    if (known.includes("twitch") && ui.saved.twitch.clientId && dropOwn("twitch", data.twitch, ["clientId"])) kept.push("its own Twitch Client ID");
     let needsHeaders = false;
     let badTargets = false;
     let skippedTargets = false;

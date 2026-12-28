@@ -128,14 +128,18 @@ def checkForeignSecrets(page, port, folder, before):
 
 
 def checkMoveTwitch(page, port, folder):
-    """On a PC that never had a Twitch Client ID, the one in the file is the one to use."""
+    """On a PC that never had a Twitch Client ID, the one in the file is the one to use, also when a wrong file came first."""
     call(port, "PUT", "/api/settings", {"twitch": {"clientId": ""}})
     moved = Path(folder) / "moved.json"
     moved.write_text(json.dumps({"twitch": {"clientId": "fakeMovedClientId"}}), encoding="utf-8")
     page.reload()
     page.wait_for_selector("#tab-outputs")
+    wrong = Path(folder) / "wrong.json"
+    wrong.write_text(json.dumps({"twitch": {"clientId": "fakeWrongClientId"}, "events": {"secondsPerSub": 66}}), encoding="utf-8")
+    page.set_input_files("#importFile", str(wrong))
+    waitForToast(page, "Imported 2 sections")
     page.set_input_files("#importFile", str(moved))
-    message = waitForToast(page, "Imported")
+    message = waitForToast(page, "Imported 1 section.")
     report("a new PC takes the Twitch Client ID from the file", page.evaluate("ui.draft.twitch.clientId") == "fakeMovedClientId" and "keeps" not in message, message)
 
 
