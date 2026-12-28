@@ -92,25 +92,30 @@ Most decisions below are taken and in the build, so they can wait. Nothing is pu
 
 ### 2: Streamer.bot sends a sub and gets the result
 - Type: verify
-- Why it waits for Zoid: Streamer.bot is not installed for the agent, and only the real app proves its menu names, variable names and HTTP server. This is the last open part of phase 2 (VER-04). The OBS part is done.
-- Step: Close any running copy of Plinkathon, then start a scratch one on port 8777 in a terminal at the repo root, because the actions post to that port.
-  - Run: `$env:PLINKATHON_DATA="$env:TEMP\pkBot"; $env:PLINKATHON_PORT="8777"; python -m plinkathon`
+- Why it waits for Zoid: Streamer.bot 1.0.7 is on this PC, but building actions in its window needs a person, and only the real app proves its menu names, variable names and HTTP server. This is the last open part of phase 2 (VER-04). The OBS part is done.
+- Step: Stop your subathon timer or note its time first. The tests below add real seconds to whatever `Plinko Result` controls.
+- Step: Close any running copy of Plinkathon, then start a scratch one on port 8777 in PowerShell, because the actions post to that port.
+  - Run: `Set-Location E:\repos\plinkathon\.claude\worktrees\auto-20261220-171904; $env:PLINKATHON_DATA="$env:TEMP\pkBot"; $env:PLINKATHON_PORT="8777"; E:\repos\plinkathon\.venv\Scripts\python.exe -m plinkathon`
   - Expect: the dashboard at http://127.0.0.1:8777/dashboard.
-- Step: In Streamer.bot, build the Subscription, Gift Bomb and Gift Subscription actions from page 04 of the guide. Note the Streamer.bot version and any name that differs from the page.
+- Step: In Streamer.bot, build the Subscription, Resubscription, Gift Subscription and Gift Bomb actions from page 04 of the guide, with the token from the scratch copy's API access tab. Note any name that differs from the page.
   - Run: `start https://github.com/thezoid/plinkathon/blob/worktree-auto-20261220-171904/docs/guide/04-send-subs-in.md`
-  - Expect: the test option on each trigger drops a ball and adds a row under Recent results.
+  - Expect: four actions, one for each trigger.
+- Step: Use the test option on each trigger, with Gift Bomb last. For a minute after a bomb, single gifts from the same name count as part of it and drop nothing.
+  - Expect: each test drops a ball and adds a row under Recent results.
 - Step: In Streamer.bot open Servers/Clients, then HTTP Server, start it and turn on Auto Start. Make the action `Plinko Result` that adds `%resultSeconds%` to your timer, as on page 06.
   - Expect: the server shows as started, and the action is in the list.
 - Step: In the dashboard, on Send results, add the Streamer.bot action output, save, and press Send test.
   - Expect: Worked: HTTP 204, and the test seconds arrive in your timer.
-- Step: Press Sub under Try it. Then open Streamer.bot's action history and compare `resultSeconds` with the row under Recent results.
-  - Expect: the same number of seconds.
+- Step: The full loop: test the Subscription trigger in Streamer.bot once more. When the ball has landed, open Streamer.bot's action history and compare `resultSeconds` of `Plinko Result` with the row under Recent results.
+  - Expect: the same number of seconds, and your timer went up by it.
 - Step: At the next real Subscription, Gift Subscription and Gift Bomb on your channel, open the action history and read what `%user%`, `%tier%`, `%gifts%` and `%fromGiftBomb%` came through as.
   - Expect: every variable page 04 uses for that trigger has a value.
+- Step: Before you stream with your own copy of Plinkathon, replace the token in the four Fetch URL addresses with the one from that copy's API access tab, and add the Streamer.bot output there too.
+  - Expect: the test option on Subscription drops a ball in your own copy.
 
 ### 2: OBS 33 with its WebSocket server on
 - Type: decision
-- Why it waits for Zoid: text sources, clips and custom events are proven against OBS 30.2.3 only. OBS's WebSocket server always listens on every network interface, so starting the test copy of OBS 33.0.3 with it on makes Windows ask about the firewall and add two rules that block that copy. The test copy is in the gitignored `local\obs33`, with a made-up password. Your installed OBS is not touched.
+- Why it waits for Zoid: text sources, clips, custom events and the sound level in the OBS mixer are proven against OBS 30.2.3 only. OBS's WebSocket server always listens on every network interface, so starting the test copy of OBS 33.0.3 with it on makes Windows ask about the firewall and add two rules that block that copy. The test copy is in the gitignored `local\obs33`, with a made-up password. Your installed OBS is not touched.
 - Step: Pick one option below.
 - Options: run it | leave it
 - My recommendation: run it (about 10 minutes for me, one Windows question for you to refuse, and the claim then covers current OBS too. Leaving it means the docs say 30.2.3 only).

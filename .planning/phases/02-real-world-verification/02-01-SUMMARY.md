@@ -34,7 +34,7 @@ Commits `67ac140` and `5f2b00b`. The research run in a real OBS had shown four f
 ## What changed
 
 * **Order**: requests to OBS go through one queue with one worker for each connection. After a reconnect the queue and the memory of the last text start empty, so the next landing always writes.
-* **A refused password** stops the retries until the settings are saved or **Fetch OBS sources** is pressed. The top bar says **Check the OBS password**.
+* **A refused password** stops the retries until settings are saved or **Fetch OBS sources** is pressed. (Corrected by the phase review: as built here only a changed OBS setting did it. Any save does since `bf00776`.) The top bar says **Check the OBS password**.
 * **A missing source** is found when Plinkathon connects and again on each landing. `/api/obs/problems` lists the names and needs the token. The public status carries only a count.
 * **Error text** is written by Plinkathon. The library's own text put the address of OBS on the public `/ws`.
 * **After an upgrade** the overlay page reloads itself: `hello` carries the version, a page that sees another version reloads once, and the page files are sent with `Cache-Control: no-cache`. The dashboard and the preview do not reload, so unsaved changes stay.

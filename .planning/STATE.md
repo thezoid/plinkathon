@@ -160,8 +160,8 @@ Recent decisions affecting current work:
 - [Phase 07.1]: [07.1-02] Sending subs in is one hub page linking twitch.md and 05-kick.md; What was checked is a date and three bullets everywhere
 - [Phase 07.1]: [07.1-03] Troubleshooting is grouped by where the problem is, after three checks that tell front, inside and after Plinkathon apart
 - [Phase 07.1]: [07.1-03] A base time of 0 drops nothing and says nothing: documented as a troubleshooting row and queued as a backlog candidate, the app is unchanged
-- [Phase 07.1]: A Tier 2 fix on twitch.md against the plan's lock: two false sentences corrected, the path stays — 07.1-CONTEXT.md only fixes the page's path; restore it from 3c79c20 to reverse
-- [Phase 07.1]: Tests that start a real process wait up to 90 seconds (startLimitS), a ceiling and not a target — This PC took 6 to 24 seconds to import the packages on 2026-12-21
+- [Phase 07.1]: A Tier 2 fix on twitch.md against the plan's lock: two false sentences corrected, the path stays: 07.1-CONTEXT.md only fixes the page's path; restore it from 3c79c20 to reverse
+- [Phase 07.1]: Tests that start a real process wait up to 90 seconds (startLimitS), a ceiling and not a target: This PC took 6 to 24 seconds to import the packages on 2026-12-21
 
 ### Pending Todos
 

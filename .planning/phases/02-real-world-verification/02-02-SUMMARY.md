@@ -30,15 +30,15 @@ Commits `01595a6`, `23fa57b` and `df5084a`. `tests/checkObs.py` starts a portabl
 
 ## The fault it found
 
-With sound on, the first ball of a stream hung on the first peg. The page's first sound opened the Windows audio device while the ball was falling, and the whole page stood still: 354 to 714 ms on a quiet PC, and more than 5 s in one full run. The overlay now opens the device on load and puts it to sleep, a ball wakes it before its first peg, and it sleeps again 20 s after the last sound started (decision 26). As a control, the new check was run on the code before the fix and failed as it should, with longest frames of 1233 and 1717 ms.
+With sound on, the first ball of a stream hung on the first peg. The page's first sound opened the Windows audio device while the ball was falling, and the whole page stood still: 354 to 714 ms on a quiet PC, and more than 5 s in one full run. The overlay now opens the device on load and puts it to sleep, a ball wakes it before its first peg, and it sleeps again 20 s after the last sound started (decision 26). As a control, the new check was run on the code before the fix and failed as it should, with longest frames of 1233 and 1717 ms. The output of those control runs was not saved.
 
 ## Results
 
-Date 2026-12-28. PC: AMD Ryzen 9 3900X, RTX 3080 Ti, Windows 11 25H2 (build 26200). The full runs were at `df5084a`. Everything but the idle cost ran again at `8330dd3`, after the engine and overlay changed.
+Date 2026-12-28. PC: AMD Ryzen 9 3900X, RTX 3080 Ti, Windows 11 25H2 (build 26200). The full runs were at `df5084a`. Everything but the idle cost ran again at `8330dd3`, after the engine and overlay changed. After the review fixes, all of it ran once more at `bf00776`: `0 failed, 0 not checked` on 30.2.3 (36 ok) and `0 failed, 3 not checked` on 33.0.3 (24 ok, the three need the server), with a longest first frame of 17 and 33 ms.
 
 | Part | OBS 30.2.3 (Chromium 103.0.5060.134, obs-websocket 5.5.2, server on) | OBS 33.0.3 (Chromium 150.0.7871.287, obs-websocket 5.7.6, server off) |
 | :-- | :-- | :-- |
-| Transparent while hidden, board drawn, clear after the exit | ok | ok |
+| Transparent while hidden, board drawn, clear after the exit | ok, in OBS's own picture of the source | ok, in the page's picture through DevTools. OBS's own picture needs the server |
 | Longest frame of the first ball (limit 200 ms) | 17 and 33 ms | 17 and 17 ms |
 | Sound | ok, level read in the OBS mixer, 0.165 at volume 100 and 0.082 at 50 | ok in the page. **Not checked:** the level in the mixer, which needs the server |
 | Audio device sleeps and wakes, 6 balls | ok, 0 ms delay added | ok, 0 ms delay added |
@@ -64,6 +64,7 @@ CPU time in ms per second (1000 is one core), over 60 s for each state, after a 
 
 * A still board costs at most 5.2 ms a second, about half a percent of one core. With no overlay at all the browser processes measured 2.3 to 7.1, so it cannot be told from nothing.
 * Ghost balls cost 8 to 16 percent of one core while they are on.
+* The run at `bf00776` gave the same picture. Browser processes with a still board: 2.4 ms a second on 30.2.3 and 3.4 on 33.0.3 (5.5 and 7.3 with no overlay). With ghost balls: 88.3 and 80.8.
 * OBS's own process moves between 75 and 151 with no pattern that follows the overlay. The first run on 33.0.3 looked like 50 ms extra with the overlay loaded, and the second showed the opposite. These numbers do not say what the overlay costs inside that process.
 
 ## Decided here (Tier 2)
