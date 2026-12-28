@@ -101,12 +101,16 @@ class OutputDispatcher:
         `maybeApplied` is True for a failure the timer may have acted on, and `deliver` keeps it as `mayHaveApplied`.
         """
         try:
-            resp = await self.client.request(
+            built = self.client.build_request(
                 request["method"], request["url"], headers=request["headers"],
                 content=request["body"] or None, timeout=target.timeoutMs / 1000,
             )
+            if not built.url.host:
+                raise ValueError("no address after http://")
         except (httpx.InvalidURL, ValueError) as err:  # UnicodeError is a ValueError: a non-ASCII character in a header
             return {"ok": False, "error": f"the request could not be built: {err}. Check the URL and Headers.", "final": True, "maybeApplied": False}
+        try:
+            resp = await self.client.send(built)
         except (httpx.LocalProtocolError, httpx.UnsupportedProtocol):
             # Refused on this PC before anything went out. The error text is left out because it can quote a header value.
             return {"ok": False, "error": "the request was refused before it was sent. Check the URL and Headers for stray characters.", "final": True, "maybeApplied": False}
@@ -120,12 +124,10 @@ class OutputDispatcher:
         except httpx.HTTPError as err:
             # A dropped connection or a reset after sending: the timer may have applied the request.
             return {"ok": False, "error": describeHttpError(err) + ("" if target.resendSafe else notRetriedText), "final": not target.resendSafe, "maybeApplied": True}
-        except Exception as err:  # nothing known gets here, and an output must never take a result down with it
+        except Exception as err:  # a redirect to something that is no address, for one. An output must never take a result down with it
             return {"ok": False, "error": f"the request failed ({type(err).__name__})" + notRetriedText, "final": True, "maybeApplied": True}
         if isMoved(resp):
-            there = f" to {resp.next_request.url.scheme}://{resp.next_request.url.netloc.decode()}" if resp.next_request else ""  # the rest can hold a key
-            error = f"HTTP {resp.status_code}: the address has moved{there}. Put the new one in URL."
-            return {"ok": False, "status": resp.status_code, "error": error, "final": True, "maybeApplied": resp.status_code in (302, 303)}
+            return {"ok": False, "status": resp.status_code, "error": f"HTTP {resp.status_code}: {movedText(resp)}", "final": True, "maybeApplied": resp.status_code in (302, 303)}
         if resp.status_code < 400:
             return {"ok": True, "status": resp.status_code, "maybeApplied": False}
         retryable = resp.status_code >= 500 or resp.status_code == 429  # a 4xx won't fix itself on retry
@@ -136,6 +138,16 @@ def isMoved(resp: httpx.Response) -> bool:
     """True when the answer sends the request elsewhere, so the timer never got it. Many apps answer a request they did take with a 302 or 303, so those count only when they ask for https."""
     here, there = resp.request.url, resp.next_request and resp.next_request.url
     return resp.status_code in (301, 307, 308) or bool(there and (here.scheme, there.scheme, there.host) == ("http", "https", here.host))
+
+
+def movedText(resp: httpx.Response) -> str:
+    """Names the scheme and the host only, because the rest of an address can hold a key."""
+    if not resp.next_request:
+        return "the address has moved. Put the new one in URL."
+    here, there = ((url.scheme, url.netloc.decode()) for url in (resp.request.url, resp.next_request.url))
+    if here == there:
+        return "this address wants another path. Check the end of URL, often for a / that is missing or too much."
+    return f"the address has moved to {there[0]}://{there[1]}. Put the new one in URL."
 
 
 notRetriedText = ". Not retried, because the first try may have added the time. Check your timer, then resend if it's missing."

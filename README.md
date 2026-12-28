@@ -339,7 +339,7 @@ The exe keeps your data outside its own folder by default, so unzipping a newer 
 The folder holds:
 
 * `settings.json` your settings, including the API token
-* `queue.json` balls waiting to drop, with their results already rolled
+* `queue.json` balls waiting to drop, with their results already rolled. A file that can't be read is kept as `queue.broken.json`
 * `results.jsonl` an append-only log of every result and every send
 * `tokens.json` your Twitch login, only while Twitch is connected (see [Twitch, without a bot](#twitch-without-a-bot)). Never shared, exported or sent to the overlay. Delete it, or press **Disconnect Twitch**, to sign out
 * `themes/` your theme files

@@ -691,7 +691,7 @@ def whenFree(action, waits=(0.02, 0.05)):
     return action()
 
 
-startWaits = (0.05, 0.15, 0.3)  # nothing moves on stream yet, and what can't be read at the start is lost
+longWaits = (0.05, 0.15, 0.3)  # for the start and the stop, when nothing moves on stream
 
 
 def atomicWriteJson(path: Path, data) -> None:
@@ -709,7 +709,7 @@ class SettingsStore:
     def load(self) -> Settings:
         if self.path.exists():
             try:
-                text = whenFree(lambda: self.path.read_text(encoding="utf-8"), startWaits)
+                text = whenFree(lambda: self.path.read_text(encoding="utf-8"), longWaits)
                 return Settings.model_validate_json(text, context={"fromDisk": True})
             except Exception as err:  # bad hand edit: keep a copy, start fresh
                 backup = self.path.with_suffix(".broken.json")

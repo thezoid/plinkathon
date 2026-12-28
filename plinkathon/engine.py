@@ -22,7 +22,7 @@ from fastapi import WebSocket
 
 from . import __version__, paths
 from .clock import nowMs, steadyMs
-from .config import OutputTarget, Settings, SettingsStore, atomicWriteJson, startWaits, whenFree
+from .config import OutputTarget, Settings, SettingsStore, atomicWriteJson, longWaits, whenFree
 from .events import EventIntake, InboundEvent, planDrops
 from .moments import attractMessage, ghostDue, isBigUnit, momentMessage, nextQueued
 from .obs import ObsClient
@@ -37,7 +37,7 @@ packagedThemes = Path(__file__).parent / "themes"
 
 def readLines(path: Path) -> Iterator[dict]:
     """The lines of a .jsonl file. One that a power cut left half written is skipped, so it hides nothing after it."""
-    with whenFree(lambda: path.open(encoding="utf-8", errors="replace"), startWaits) as fh:
+    with whenFree(lambda: path.open(encoding="utf-8", errors="replace"), longWaits) as fh:
         for number, raw in enumerate(fh, 1):
             try:
                 yield json.loads(raw)
@@ -71,6 +71,10 @@ class Engine:
         self.clients: dict[WebSocket, str] = {}
         self.queue: list[dict] = []
         self.isQueueUnsaved = False  # the last save failed, so tickLoop saves again
+        self.isQueueUnread = False  # queue.json was in use at the start, so tickLoop reads it later and nothing may overwrite it
+        self.unwritten: list[dict] = []  # lines for results.jsonl while it is in use, oldest first; tickLoop writes them
+        self.isLogBehind = False  # the last write failed, which is printed once
+        self.isLogUnread = False  # results.jsonl could not be read at the start
         self.inFlight: dict[str, asyncio.Task] = {}
         self.airborne: dict[str, dict] = {}  # dropId -> result entry while the ball falls
         self.earlySends: dict[str, dict] = {}  # dropId -> what was sent before a restart, for a ball that has to fall again
@@ -90,8 +94,9 @@ class Engine:
         self.peekUntil = 0
         self.ensureThemes()
         self.soundsDir.mkdir(parents=True, exist_ok=True)
-        self.loadQueue()
         self.loadLog()
+        self.loadQueue()
+        self.forgetOldResults()
         if not self.settings.animation.autoHide and not self.queue:  # balls from before a restart wait for an entrance, so viewers see them fall
             self.presence = "shown"
 
@@ -115,9 +120,13 @@ class Engine:
         await asyncio.gather(*self.tasks, *self.inFlight.values(), return_exceptions=True)
         for unit in self.intake.flushDue(self.clock(), force=True):
             self.enqueueUnit(unit)  # keep any half-open gift batch
+        if self.isQueueUnread:
+            self.loadQueue()
         self.saveQueue(isRetry=True)
         await self.twitch.close()
         await self.outputs.stop()
+        if not self.flushLog(longWaits):
+            print(f"[plinkathon] results.jsonl is still in use, so {len(self.unwritten)} of its lines are lost")
 
     # live clients
 
@@ -328,8 +337,9 @@ class Engine:
         targets = [t for t in self.settings.outputs.targets if t.enabled]
         early = [t for t in targets if t.fireOn == "drop"]
         known = entry["deliveries"] = self.earlySends.pop(drop["dropId"], {})
-        if not all(neverArrived(record) for record in known.values()):
-            for target in early:  # one without a record may have been renamed since, so its time may be there already
+        names = {t.name for t in self.settings.outputs.targets}
+        if any(name not in names and not neverArrived(record) for name, record in known.items()):
+            for target in early:  # one without a record may be the one that sent under the name that is gone
                 known.setdefault(target.name, cutOffRecord(nowMs()))
         self.sendWhen[drop["dropId"]] = {t.name: t.fireOn for t in targets}
         for target in early:
@@ -373,8 +383,7 @@ class Engine:
         self.recent.appendleft(entry)
         self.byId[entry["dropId"]] = entry
         if len(self.byId) > 400:
-            live = {e["dropId"] for e in self.recent}
-            self.byId = {k: v for k, v in self.byId.items() if k in live}
+            self.forgetOldResults()
         self.countStats(entry)
         targets = self.landingTargets(entry)
         names = [*entry["deliveries"], *(t.name for t in targets if t.name not in entry["deliveries"])]
@@ -396,8 +405,9 @@ class Engine:
     async def sendTo(self, target: OutputTarget, entry: dict) -> None:
         values = templateValues(buildPayload(entry))
         previous = entry["deliveries"].get(target.name)
-        isLogged = self.writeLog({"kind": "sending", "dropId": entry["dropId"], "target": target.name, "at": nowMs()})  # so a restart can tell what it cut off
-        if not isLogged and entry["dropId"] in self.sendWhen:
+        isFalling = entry["dropId"] in self.sendWhen
+        isLogged = self.writeLog({"kind": "sending", "dropId": entry["dropId"], "target": target.name, "at": nowMs()}, canWait=not isFalling)  # so a restart can tell what it cut off
+        if not isLogged and isFalling:
             self.sendWhen[entry["dropId"]][target.name] = "land"  # after a restart this ball would send it again, so it waits for the landing
             return
         record = await self.outputs.deliver(target, values, self.settings.outputs.signingSecret)
@@ -475,8 +485,8 @@ class Engine:
             tick += 1
             try:
                 self.tickOnce()
-                if tick % 10 == 0 and self.isQueueUnsaved:
-                    self.saveQueue(isRetry=True)
+                if tick % 10 == 0:
+                    self.catchUpFiles()
                 if tick % 100 == 0:
                     self.broadcastStatus()
             except Exception as err:  # never let the loop die mid-stream
@@ -484,10 +494,18 @@ class Engine:
 
     # persistence
 
+    def catchUpFiles(self) -> None:
+        """Once a second: what could not be read or written while a file was in use."""
+        self.flushLog()
+        if self.isQueueUnread:
+            self.loadQueue(waits=())
+        if self.isQueueUnsaved:
+            self.saveQueue(isRetry=True)
+
     def saveQueue(self, isRetry: bool = False) -> None:
         """Never raises for a disk problem: a result that lands now matters more than a queue file that is a second old.
         While the file is in use only tickLoop and stop try again, because each try waits a moment and a raid saves hundreds of times."""
-        if self.isQueueUnsaved and not isRetry:
+        if self.isQueueUnread or (self.isQueueUnsaved and not isRetry):
             return
         try:
             atomicWriteJson(self.queuePath, self.queue)
@@ -497,31 +515,66 @@ class Engine:
                 print(f"[plinkathon] could not save queue.json ({err.strerror}). Trying again every second.")
             self.isQueueUnsaved = True
 
-    def loadQueue(self) -> None:
-        if not self.queuePath.exists():
+    def loadQueue(self, waits=longWaits) -> None:
+        """Puts the balls from before a restart in front, with the same results. A file in use is read later."""
+        wasUnread, self.isQueueUnread = self.isQueueUnread, self.queuePath.exists()
+        if not self.isQueueUnread:
             return
         try:
-            self.queue = json.loads(whenFree(lambda: self.queuePath.read_text(encoding="utf-8"), startWaits))
-        except Exception as err:
-            print(f"[plinkathon] queue.json unreadable ({err}); starting with an empty queue")
-            self.queue = []
-        for drop in self.queue:  # balls mid-air at shutdown drop again, same result
-            drop["state"] = "queued"
-
-    def writeLog(self, line: dict) -> bool:
-        """Never raises for a disk problem, for the same reason as saveQueue. False when the line is not in the file."""
-        try:
-            self.logPath.parent.mkdir(parents=True, exist_ok=True)
-            with self.logPath.open("ab+") as fh:
-                if fh.tell():
-                    fh.seek(-1, os.SEEK_END)
-                    if fh.read(1) != b"\n":  # a power cut or a full disk left half a line: end it, or this one would be lost with it
-                        fh.write(b"\n")
-                fh.write(json.dumps(line).encode() + b"\n")
-            return True
+            waiting = self.readQueue(waits)
         except OSError as err:
-            print(f"[plinkathon] could not write to results.jsonl ({err.strerror}), so one {line['kind']} line is missing from it")
+            if not wasUnread:
+                print(f"[plinkathon] could not read queue.json ({err.strerror}). Trying again every second.")
+            return
+        self.isQueueUnread, self.isQueueUnsaved = False, wasUnread  # new balls came in meanwhile, and none of them is in the file yet
+        self.queue = waiting + self.queue
+        if self.isLogUnread:  # what these had sent is not known, so nothing goes out a second time by itself
+            early = [t.name for t in self.settings.outputs.targets if t.enabled and t.fireOn == "drop"]
+            for drop in waiting:
+                self.earlySends[drop["dropId"]] = {**{name: cutOffRecord(nowMs()) for name in early}, **self.earlySends.get(drop["dropId"], {})}
+
+    def readQueue(self, waits) -> list[dict]:
+        """Raises OSError while the file is in use. A damaged one is kept as a copy."""
+        text = whenFree(lambda: self.queuePath.read_text(encoding="utf-8", errors="replace"), waits)
+        try:
+            return [{**drop, "state": "queued"} for drop in json.loads(text) if drop["dropId"] not in self.byId]
+        except Exception as err:  # bad hand edit, or half a file
+            backup = self.queuePath.with_suffix(".broken.json")
+            whenFree(lambda: os.replace(self.queuePath, backup), waits)
+            print(f"[plinkathon] queue.json was unreadable ({err}); moved to {backup.name}")
+            return []
+
+    def writeLog(self, line: dict, canWait: bool = True) -> bool:
+        """False while the file is in use. The line is then written later, in its place, unless it can't wait."""
+        self.unwritten.append(line)
+        if self.flushLog():
+            return True
+        if not canWait:
+            self.unwritten.pop()
+        return False
+
+    def flushLog(self, waits=()) -> bool:
+        """Never raises for a disk problem, for the same reason as saveQueue."""
+        if not self.unwritten:
+            return True
+        try:
+            whenFree(self.appendLines, waits)
+        except OSError as err:
+            if not self.isLogBehind:
+                print(f"[plinkathon] could not write to results.jsonl ({err.strerror}). Trying again every second.")
+            self.isLogBehind = True
             return False
+        self.unwritten, self.isLogBehind = [], False
+        return True
+
+    def appendLines(self) -> None:
+        self.logPath.parent.mkdir(parents=True, exist_ok=True)
+        with self.logPath.open("ab+") as fh:
+            if fh.tell():
+                fh.seek(-1, os.SEEK_END)
+                if fh.read(1) != b"\n":  # a power cut or a full disk left half a line: end it, or the next one would be lost with it
+                    fh.write(b"\n")
+            fh.write(b"".join(json.dumps(line).encode() + b"\n" for line in self.unwritten))
 
     def loadLog(self) -> None:
         if not self.logPath.exists():
@@ -531,7 +584,7 @@ class Engine:
             for line in readLines(self.logPath):
                 dropId, kind = line.get("dropId"), line.get("kind")
                 records = sends.setdefault(dropId, {})
-                if kind == "landed":
+                if kind == "landed" and dropId not in self.byId:  # a full disk can leave a line there twice
                     for name in line.get("outputs", []):
                         records.setdefault(name, cutOffRecord(line["ts"]))  # until its own lines say more
                     entry = {**{k: v for k, v in line.items() if k not in ("kind", "outputs")}, "deliveries": records}
@@ -547,12 +600,10 @@ class Engine:
                     records[line["target"]] = record
         except Exception as err:
             print(f"[plinkathon] results.jsonl partly unreadable ({err})")
-            for drop in self.queue:  # what these had sent is not known, so nothing goes out a second time by itself
-                for target in self.settings.outputs.targets:
-                    if target.fireOn == "drop":
-                        sends.setdefault(drop["dropId"], {}).setdefault(target.name, cutOffRecord(nowMs()))
-        self.queue = [d for d in self.queue if d["dropId"] not in self.byId]  # landed while queue.json could not be saved
-        self.earlySends = {d["dropId"]: sends[d["dropId"]] for d in self.queue if d["dropId"] in sends}
+            self.isLogUnread = True
+        self.earlySends = {dropId: records for dropId, records in sends.items() if dropId not in self.byId}
+
+    def forgetOldResults(self) -> None:
         live = {e["dropId"] for e in self.recent}
         self.byId = {k: v for k, v in self.byId.items() if k in live}
 

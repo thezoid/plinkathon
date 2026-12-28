@@ -13,7 +13,7 @@ This page keeps a safe copy of your setup, moves it to another PC, and shares yo
 Everything Plinkathon remembers is in one folder, your data folder. The `data folder:` line in the Plinkathon window names it ([First run](02-first-run.md#where-your-files-are) says how it is chosen). Inside it:
 
 * `settings.json`: your settings, including your API token.
-* `queue.json`: balls waiting to drop, with their results already decided.
+* `queue.json`: balls waiting to drop, with their results already decided. If Plinkathon cannot read it, it keeps the old copy as `queue.broken.json`.
 * `results.jsonl`: the log of every result and where it was sent.
 * `tokens.json`: your Twitch login. It is only there while Twitch is connected.
 * `themes` and `sounds`: your own files.

@@ -2,11 +2,13 @@
 """Delivery rules for timers: skipping 0 second results and not retrying after a timeout that may have been applied."""
 
 import asyncio
+import io
 import json
 import os
 import shutil
 import threading
 import time
+from collections import deque
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -259,7 +261,7 @@ def testMayHaveAppliedSurvivesARestart(client, receiver, tmp_path):
 def testARequestThatCannotBeBuiltIsARecordNotAnException(over):
     handler = Counter()
     target = OutputTarget(**{"url": "http://timer.local/add", "method": "GET", "sign": False, "retries": 2, **over})
-    record = deliverThrough(handler, target)  # `http://` only fails after MockTransport answers, so calls are not asserted
+    record = deliverThrough(handler, target)
     assert (record["ok"], record["attempts"], record["mayHaveApplied"]) == (False, 1, False)
     assert record["error"].startswith("the request could not be built: ") and record["error"].endswith("Check the URL and Headers.")
 
@@ -460,14 +462,47 @@ def testChangingSendWhenWhileABallFallsSendsItOnce(tmp_path, receiver, before, a
         await engine.start()
         engine.handleEvent(InboundEvent(type="sub", user="a"))
         await until(lambda: engine.airborne and (before == "land" or receiver.requests))
-        changed = engine.settings.model_copy(deep=True)
-        changed.outputs.targets[0].fireOn = after
-        engine.updateSettings(changed)
+        changeSendWhen(engine, after)
         await until(lambda: engine.recent and engine.recent[0]["deliveries"])
         await engine.stop()
 
     asyncio.run(run())
     assert len(receiver.requests) == 1
+
+
+def changeSendWhen(engine, fireOn):
+    changed = engine.settings.model_copy(deep=True)
+    changed.outputs.targets[0].fireOn = fireOn
+    engine.updateSettings(changed)
+
+
+@pytest.mark.parametrize("isCutOff", [True, False])
+def testAnEarlySendThatIsSetToLandLaterIsNotRepeated(tmp_path, isCutOff):
+    """Changed after a restart in the middle of the fall, and changed while the timer is still thinking."""
+    paths = []
+
+    async def respond(request):
+        paths.append(request.url.path)
+        await asyncio.sleep(0 if isCutOff else 1.5)
+        return httpx.Response(200)
+
+    async def run():
+        engine = engineWith(tmp_path, respond, {"name": "Timer", "fireOn": "drop"})
+        await engine.start()
+        engine.handleEvent(InboundEvent(type="sub", user="a"))
+        await until(lambda: paths and (engine.targetHealth or not isCutOff))
+        if isCutOff:
+            await cutPower(engine)
+            engine = Engine(tmp_path, transport=httpx.MockTransport(respond))
+            changeSendWhen(engine, "land")
+            await engine.start()
+        else:
+            changeSendWhen(engine, "land")
+        await until(lambda: engine.recent and engine.recent[0]["deliveries"])
+        await engine.stop()
+
+    asyncio.run(run())
+    assert paths == ["/Timer"]
 
 
 @pytest.mark.parametrize("log", ["unreadable", "another name"])
@@ -503,18 +538,129 @@ def testAWaitingBallIsNotSentAgainWhenTheLogCannotTell(tmp_path, log):
         assert landedBefore == 2  # it can't be written either, so the second ball's early output waits for the landing
 
 
-def testAQueueFileThatIsInUseAtTheStartIsReadLater(tmp_path, monkeypatch):
-    engineWith(tmp_path, lambda request: None).handleEvent(InboundEvent(type="sub", user="a"))
-    realRead, refused = Path.read_text, []
+def holdFiles(monkeypatch):
+    """A set of file names that nobody can open or replace, like a file that a backup holds. Each refusal is counted."""
+    held, refused, realOpen, realReplace = set(), Counter(), io.open, os.replace
 
-    def readLater(self, *args, **kwargs):
-        if self.name == "queue.json" and len(refused) < 2:
-            refused.append(self)
+    def check(path):
+        if Path(path).name in held:
+            refused.calls += 1
             raise PermissionError(13, "in use")
-        return realRead(self, *args, **kwargs)
 
-    monkeypatch.setattr(Path, "read_text", readLater)
-    assert [drop["user"] for drop in Engine(tmp_path).queue] == ["a"] and len(refused) == 2
+    def openFree(path, *args, **kwargs):
+        if not isinstance(path, int):
+            check(path)
+        return realOpen(path, *args, **kwargs)
+
+    def replaceFree(source, target):
+        check(target)
+        return realReplace(source, target)
+
+    monkeypatch.setattr(io, "open", openFree)  # what Path.open and Path.read_text use
+    monkeypatch.setattr(os, "replace", replaceFree)
+    return held, refused
+
+
+@pytest.mark.parametrize("name", ["queue.json", "results.jsonl"])
+def testAFileThatIsInUseForAMomentAtTheStartIsStillRead(tmp_path, monkeypatch, name):
+    waiting = engineWith(tmp_path, lambda request: None)
+    waiting.handleEvent(InboundEvent(type="sub", user="a"))
+    waiting.resolve(waiting.queue[0] | {"dropId": "landed"}, instant=True)
+    held, refused = holdFiles(monkeypatch)
+    held.add(name)
+    threading.Timer(0.1, held.clear).start()
+    engine = Engine(tmp_path)
+    assert refused.calls and (len(engine.queue), len(engine.recent)) == (1, 1)
+
+
+@pytest.mark.parametrize("isFreed", [True, False])
+def testBallsInAQueueFileThatStaysInUseAreNotOverwritten(tmp_path, monkeypatch, receiver, isFreed):
+    engineWith(tmp_path, lambda request: None).handleEvent(InboundEvent(type="sub", user="before"))
+    held, _ = holdFiles(monkeypatch)
+    held.add("queue.json")
+
+    async def run():
+        engine = Engine(tmp_path, transport=httpx.MockTransport(receiver.handler))
+        assert engine.queue == []
+        await engine.start()
+        engine.handleEvent(InboundEvent(type="sub", user="new"))
+        if isFreed:
+            held.clear()
+            await until(lambda: not engine.isQueueUnread)
+        await engine.stop()
+
+    asyncio.run(run())
+    held.clear()
+    assert [drop["user"] for drop in Engine(tmp_path).queue] == ["before", "new"][: 2 if isFreed else 1]
+
+
+def testADamagedQueueFileIsKeptAsACopy(tmp_path, monkeypatch):
+    damaged = '[{"dropId": "a", "us'
+    (tmp_path / "queue.json").write_text(damaged, encoding="utf-8")
+    held, _ = holdFiles(monkeypatch)
+    held.add("queue.broken.json")  # the copy can't be made yet, and that must not stop the start
+    engine = Engine(tmp_path)
+    engine.saveQueue()
+    assert (tmp_path / "queue.json").read_text(encoding="utf-8") == damaged
+    held.clear()
+    engine.catchUpFiles()
+    assert (tmp_path / "queue.broken.json").read_text(encoding="utf-8") == damaged
+    assert json.loads((tmp_path / "queue.json").read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize("isFreedBeforeTheStop", [True, False])
+def testALogThatIsInUseWhileABallLandsGetsItsLinesLater(tmp_path, monkeypatch, isFreedBeforeTheStop):
+    """The timer fails, so the record of that is all that is left of this result's time."""
+    held, _ = holdFiles(monkeypatch)
+
+    async def run():
+        engine = engineWith(tmp_path, Counter(status=500), {"name": "Timer"})
+        await engine.start()
+        engine.handleEvent(InboundEvent(type="sub", user="a"))
+        await until(lambda: engine.airborne)
+        held.add("results.jsonl")
+        await until(lambda: engine.recent and engine.recent[0]["deliveries"])
+        assert Engine(tmp_path).recent == deque()
+        if isFreedBeforeTheStop:
+            held.clear()
+            await until(lambda: Engine(tmp_path).recent)
+            await cutPower(engine)
+        else:
+            threading.Timer(0.1, held.clear).start()
+            await engine.stop()
+
+    asyncio.run(run())
+    revived = Engine(tmp_path)
+    assert (revived.stats["drops"], revived.queue) == (1, [])
+    assert revived.recent[0]["deliveries"]["Timer"]["status"] == 500
+
+
+def testALineThatIsInTheLogTwiceCountsOnce(tmp_path):
+    engine = engineWith(tmp_path, lambda request: None)
+    engine.resolve({"dropId": "a", "resultMs": 1000}, instant=True)
+    engine.logPath.write_bytes(engine.logPath.read_bytes() * 2)  # a full disk took the line and then refused the rest
+    revived = Engine(tmp_path)
+    assert (len(revived.recent), revived.stats["drops"]) == (1, 1)
+
+
+def testAnOutputThatWasNeverAskedIsNotCalledCutOff(tmp_path, receiver):
+    """A sent before the restart. B is set to send at the start of the fall only after it, so its time goes out. C is off."""
+    names = {"name": "A", "fireOn": "drop"}, {"name": "B", "fireOn": "land"}, {"name": "C", "fireOn": "drop", "enabled": False}
+
+    async def run():
+        first = engineWith(tmp_path, receiver.handler, *names)
+        await first.start()
+        first.handleEvent(InboundEvent(type="sub", user="a"))
+        await until(lambda: first.targetHealth)
+        await cutPower(first)
+        second = engineWith(tmp_path, receiver.handler, names[0], {**names[1], "fireOn": "drop"}, names[2])
+        await second.start()
+        await until(lambda: second.recent and len(second.recent[0]["deliveries"]) == 2)
+        await second.stop()
+        return second.recent[0]["deliveries"]
+
+    assert {name: record["ok"] for name, record in asyncio.run(run()).items()} == {"A": True, "B": True}
+    assert [request.url.path for request in receiver.requests] == ["/A", "/B"]
 
 
 def testABallThatLandedWhileTheQueueFileWasInUseDoesNotFallAgain(tmp_path, receiver, monkeypatch):
@@ -589,7 +735,7 @@ def testAFileInUseCostsNoLandingAndTheQueueIsSavedLater(client, receiver, monkey
     inUse.clear()
     assert waitFor(lambda: not client.engine.isQueueUnsaved) and json.loads((tmp_path / "queue.json").read_text()) == []
     printed = capsys.readouterr().out
-    assert printed.count("could not save queue.json") == 1 and "one landed line is missing" in printed
+    assert printed.count("could not save queue.json") == printed.count("could not write to results.jsonl") == 1
 
 
 @pytest.mark.parametrize("status, location, isOk, mayHaveApplied", [
@@ -608,8 +754,19 @@ def testAnAddressThatMovedIsNotASentResult(status, location, isOk, mayHaveApplie
 
     record = deliverThrough(respond, targetWith(retries=2))
     assert (record["ok"], record["status"], record.get("mayHaveApplied"), len(answers)) == (isOk, status, mayHaveApplied, 1)
-    if location and not isOk:
+    if location and location.startswith("https") and not isOk:
         assert "https://timer.local" in record["error"] and "fake-secret" not in record["error"]
+
+
+@pytest.mark.parametrize("location", ["http://timer.local/add/", "/add/", ""])
+def testARedirectToAnotherPathDoesNotNameTheAddressThatIsInUrlAlready(location):
+    record = deliverThrough(lambda request: httpx.Response(307, headers={"Location": location}), targetWith())
+    assert record["error"] == "HTTP 307: this address wants another path. Check the end of URL, often for a / that is missing or too much."
+
+
+def testARedirectToNoAddressAtAllMayHaveBeenApplied():
+    record = deliverThrough(lambda request: httpx.Response(302, headers={"Location": "mailto:a@example.com"}), targetWith(retries=2))
+    assert (record["ok"], record["attempts"], record["mayHaveApplied"]) == (False, 1, True)
 
 
 class Answer(BaseHTTPRequestHandler):

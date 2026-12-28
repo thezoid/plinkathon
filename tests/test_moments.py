@@ -385,7 +385,7 @@ def ghostEngine(tmp_path, dropMs=1500, **animation):
     engine.presence = "shown"
     engine.lastActivityMs = clock.now
     engine.calls = []
-    for name in ("dispatch", "notifyObs", "writeLog"):
+    for name in ("sendTo", "notifyObs", "writeLog"):
         setattr(engine, name, lambda *args, _name=name, **kwargs: engine.calls.append(_name))
     return engine, clock
 

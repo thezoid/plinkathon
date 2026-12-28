@@ -113,6 +113,7 @@ This is the one output that sends results to someone else's servers. It sends on
 | A name in **Recent results** that is red | That try failed | The error shows when you point at it. Fix the cause, then press **Resend failed** on that row |
 | `Plinkathon stopped while it sent this` when you point at a red name | Plinkathon was closed, or the PC went off, before your timer answered | Check your timer. If the time is missing, press **Resend failed** on that row |
 | `the address has moved` in the error | Your timer answers at another address, often the same one with `https` | Change the start of **URL** to the address in the error, press **Send test**, then save |
+| `this address wants another path` in the error | Your timer answers, but not at exactly this address | Compare the end of **URL** with your timer's own instructions. A `/` at the end is often missing or too much |
 | **Resend failed** asks a question first | An output that would be resent is not **Safe to resend**, so the timer may already have added the time | Check your timer first. Choose **Resend result** to send it again, or **Don't resend** |
 | A name followed by `skipped` | The ball landed on 0 seconds and **Skip results of 0 seconds** is on, so nothing was sent | Nothing to fix. Turn that setting off on the output's card if you want 0 second results sent |
 
