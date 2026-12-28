@@ -14,7 +14,7 @@ Most decisions below are taken and in the build, so they can wait. Nothing is pu
 - Step: Say "yes, open the PR" in this session, or open it yourself in PowerShell.
   - Run: `Set-Location E:\repos\plinkathon\.claude\worktrees\auto-20261220-171904; gh pr create --base main --head worktree-auto-20261220-171904 --draft --title "Windows download, sounds, big moments, timer presets, Twitch, Kick and the setup guide" --body "Phases 1 to 8 of the roadmap. docs/handoff.md has the status."`
   - Expect: a draft PR URL on github.com/thezoid/plinkathon.
-- Step: When you are happy with it, press Squash and merge on that page. Any other kind of merge also carries the old planning notes from "8: Windows profile name in branch history" into main.
+- Step: When you are happy with it, press Ready for review on that page (a draft can't be merged), then Squash and merge. Any other kind of merge also carries the old planning notes from "8: Windows profile name in branch history" into main.
   - Expect: one new commit on main, and https://github.com/thezoid/plinkathon/blob/main/docs/guide/README.md opens.
 - Status: later
 
@@ -198,7 +198,7 @@ Most decisions below are taken and in the build, so they can wait. Nothing is pu
   - Expect: a folder of PNG files.
 - Step: Look at `incomingSample.png`, `incomingLong560.png` and `incomingLong360.png` (the banner), `ghostInAir.png` (a ghost ball) and `zoomMidSlot3.png` (the jackpot zoom).
   - Expect: the banner reads well and is smaller than a jackpot, the ghost is faint but still a ball, and the board stays inside its box.
-- Step: Look at the slot table at 560 px (`slot*560.png`) and at `resendDialogLong560.png`.
+- Step: Look at the slot table at 560 px (`boardSlots560.png`) and at `resendDialogLong560.png`.
   - Expect: every field of a slot can be reached, the disabled buttons are readable, and the dialog is not crowded.
 - Step: Start a scratch copy in PowerShell. Open http://127.0.0.1:8790/overlay?bg in a second browser tab. On the Animations tab of the dashboard press Play big entrance, then turn on Ghost balls and the jackpot zoom and watch for a minute.
   - Run: `Set-Location E:\repos\plinkathon\.claude\worktrees\auto-20261220-171904; $env:PLINKATHON_DATA="$env:TEMP\pkLooks"; $env:PLINKATHON_PORT="8790"; E:\repos\plinkathon\.venv\Scripts\python.exe -m plinkathon`
@@ -308,7 +308,10 @@ Most decisions below are taken and in the build, so they can wait. Nothing is pu
 - Step: Downloaded script, page 11. If run.ps1 from a downloaded ZIP is refused, run the unblock command from the page.
   - Run: `Unblock-File .\run.ps1`
   - Expect: run.ps1 then starts.
-- Step: Docker, page 01. Close any running copy of Plinkathon first, because the container uses port 8777. Then start the container in the source folder.
+- Step: Docker, page 01. Windows on this PC has no `docker` command, so do the Docker steps in Ubuntu, or on a PC with Docker Desktop. Close any running copy of Plinkathon first, because the container uses port 8777. Open Ubuntu in the source folder.
+  - Run: `wsl -d Ubuntu-24.04 --cd E:\repos\plinkathon\.claude\worktrees\auto-20261220-171904`
+  - Expect: a Linux prompt whose path ends in auto-20261220-171904. Type the next commands there.
+- Step: Docker, page 01. Start the container.
   - Run: `docker compose up -d`
   - Expect: Docker builds the image and starts a container named plinkathon.
 - Step: Docker token, page 01 and the README. Open http://127.0.0.1:8777/dashboard. Do this when you are not streaming.
