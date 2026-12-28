@@ -256,7 +256,18 @@ Plans:
   2. Before the release, no real names, personal emails, user profile paths or secrets appear in tracked files (including `.planning/`) or in git history, gitleaks is clean, source links point at `thezoid/plinkathon`, and `data/` is absent from the zip
   3. The public repo has CI from the owner's bundle passing on Windows and Ubuntu, secret scanning and push protection on, and the source links in the app, README and SECURITY file resolving
   4. A dry run of the release workflow builds the wheel and the Windows zip, checks that the built exe starts, and uploads them without publishing; after the owner approves, pushing the first `v*` tag, which equals `plinkathon.__version__`, publishes a GitHub release with the wheel, the zip, checksums, release notes and provenance attestation
-**Plans**: TBD
+**Plans:** 4 plans
+
+Plans:
+**Wave 1**
+- [x] 08-01-PLAN.md: README media and how to check the download (wave 1)
+- [x] 08-02-PLAN.md: The release workflow and its dry run (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 08-03-PLAN.md: The search for private data, the links and the gate (wave 2)
+
+**Wave 3** *(waits for the owner: the bundle, the merges to main, the first tag)*
+- [ ] 08-04-PLAN.md: CI from the owner's bundle and the first release (wave 3)
 
 ## Progress
 

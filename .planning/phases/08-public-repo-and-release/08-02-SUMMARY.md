@@ -11,12 +11,13 @@ completed: 2026-12-28
 
 # Plan 08-02: the release workflow and its dry run
 
-A push that changes the release parts builds and tests everything on a GitHub machine and publishes nothing. A pushed tag `v*` that equals `plinkathon.__version__` runs the same build and then publishes.
+A push that changes the release parts builds the zip and the wheel on a GitHub machine, tests the zip, and publishes nothing. The wheel is compared with the package folder (since `c0671a0`) and not started, and pytest is not part of it. A pushed tag `v*` that equals `plinkathon.__version__` runs the same build and then publishes.
 
 ## What was built
 
 * `.github/workflows/release.yml`: the `build` job (Windows Server 2025, Python 3.13.13) runs `packaging/smokeTest.ps1 -Build`, builds the wheel with the pinned build tools, refuses a changed tree, writes `SHA256SUMS.txt` for both files and uploads them to the run. The `publish` job checks the sums again, attests the files and makes the release. It runs only for a pushed tag and is the only job with write access.
 * `packaging/releaseNotes.md`: how to check the download and what the Windows warning means. GitHub adds the list of changes below it.
+* Since `c0671a0` a tag that is more than `vN.N.N` becomes a prerelease.
 * `tests/test_release.py`: 4 tests that fail when the publish condition, the permissions or a pin changes.
 * `packaging/build.ps1` now names its file `SHA256SUMS.txt`, so it opens with a double-click.
 

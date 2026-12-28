@@ -8,13 +8,14 @@ Those runs found that the first ball of a stream could hang on the first peg wit
 Nothing ran in Streamer.bot, against real Twitch or against a live Kick channel. Those checks are below.
 Most decisions below are taken and in the build, so they can wait. Nothing is pushed to main, merged or published.
 
-### Release: open the phase 1 pull request to main
+### Release: one pull request to main
 - Type: publish
-- Why it waits for Zoid: a merge to main needs an explicit yes; phase branches 03, 04, 05, 06 and this session branch stack on it.
-- Step: Say "yes, open the phase 1 PR" in this session, or open it yourself in a terminal at the repo root.
-  - Run: `gh pr create --base main --head gsd/phase-01-foundations-and-windows-download --draft --fill`
+- Why it waits for Zoid: a merge to main needs an explicit yes. This session's branch holds phases 1 to 8, so one pull request brings everything. Merging the phase branches one by one does not work with squash merges: a trial run stopped at phase 3 with conflicts in 8 files. One squash of this branch onto main had none.
+- Step: Say "yes, open the PR" in this session, or open it yourself in PowerShell.
+  - Run: `Set-Location E:\repos\plinkathon\.claude\worktrees\auto-20261220-171904; gh pr create --base main --head worktree-auto-20261220-171904 --draft --title "Windows download, sounds, big moments, timer presets, Twitch, Kick and the setup guide" --body "Phases 1 to 8 of the roadmap. docs/handoff.md has the status."`
   - Expect: a draft PR URL on github.com/thezoid/plinkathon.
-- Step: After it merges, the stacked branches follow in order 03, 04, 05, 06.
+- Step: When you are happy with it, press Squash and merge on that page. Any other kind of merge also carries the old planning notes from "8: Windows profile name in branch history" into main.
+  - Expect: one new commit on main, and https://github.com/thezoid/plinkathon/blob/main/docs/guide/README.md opens.
 - Status: later
 
 ### 1: Settings import and secrets
@@ -28,7 +29,7 @@ Most decisions below are taken and in the build, so they can wait. Nothing is pu
 
 ### 1: Real-PC checks for the Windows download
 - Type: verify
-- Why it waits for Zoid: needs a clean Windows 11 PC, a Restricted execution policy and a physical Ctrl+C; none can be scripted here.
+- Why it waits for Zoid: needs a clean Windows 11 PC and a physical Ctrl+C. Neither can be scripted here. The Restricted policy and the `py` launcher without Python were tried by script on 2026-12-28 and are done.
 - Step: On a PC with Smart App Control or Defender on, unzip `dist\plinkathon-v0.2.0-windows.zip` from this worktree and double-click `plinkathon.exe`.
   - Expect: a console opens, the dashboard opens in the browser, the warning matches START-HERE.txt.
 - Step: Press Ctrl+C in the exe window, then do the same in a `run.bat` window.
@@ -84,9 +85,9 @@ Most decisions below are taken and in the build, so they can wait. Nothing is pu
 ### 5: Replay timer presets against the real apps
 - Type: verify
 - Why it waits for Zoid: the presets were checked against documentation only; Subathon Manager and Mix It Up are not installed for the agent.
-- Step: With Subathon Manager running, add its preset in the dashboard Outputs tab, then use Test send.
+- Step: With Subathon Manager running, open Send results in the dashboard, add its preset, save, and press Send test.
   - Expect: the timer gains the test seconds once.
-- Step: Repeat with the Mix It Up preset and a command named as in the README.
+- Step: With Mix It Up running, follow steps 1 to 5 of the README section on Mix It Up. One of them pastes your command's id over PASTE_COMMAND_ID in the address. Then press Send test.
   - Expect: the command runs once and adds the time.
 - Status: later
 
@@ -115,14 +116,14 @@ Most decisions below are taken and in the build, so they can wait. Nothing is pu
 
 ### 2: OBS 33 with its WebSocket server on
 - Type: decision
-- Why it waits for Zoid: text sources, clips, custom events and the sound level in the OBS mixer are proven against OBS 30.2.3 only. OBS's WebSocket server always listens on every network interface, so starting the test copy of OBS 33.0.3 with it on makes Windows ask about the firewall and add two rules that block that copy. The test copy is in the gitignored `local\obs33`, with a made-up password. Your installed OBS is not touched.
+- Why it waits for Zoid: text sources, clips, custom events and the sound level in the OBS mixer are proven against OBS 30.2.3 only. OBS's WebSocket server always listens on every network interface, so starting the test copy of OBS 33.0.3 with it on makes Windows ask about the firewall. If you refuse, Windows adds two rules that block that copy, and the test goes on. If you allow it, other PCs on your network could reach that test copy while it runs, behind a made-up password. The test copy is in the gitignored `local\obs33`, with a made-up password. Your installed OBS is not touched.
 - Step: Pick one option below.
 - Options: run it | leave it
 - My recommendation: run it (about 10 minutes for me, one Windows question for you to refuse, and the claim then covers current OBS too. Leaving it means the docs say 30.2.3 only).
 
 ### 2: Clean up after the test runs in Windows Firewall
 - Type: verify
-- Why it waits for Zoid: test runs of `plinkathon.exe` and the test copy of OBS made Windows ask about the firewall, and 58 rules for those test copies are left (56 for programs that no longer exist). They do no harm. For `plinkathon.exe` the cause was the test script, which started it open to the network in PowerShell 7. That is fixed, so new runs should not ask. OBS's WebSocket server always listens on the network. Removing them needs an administrator window, and changing the firewall is your call. Two of the questions may still be open on your desktop.
+- Why it waits for Zoid: test runs of `plinkathon.exe` and the test copy of OBS made Windows ask about the firewall, and 58 rules for those test copies are left (56 for programs that no longer exist). All 58 allow the program, on public networks too. The 56 do nothing while those programs are gone. The two for the test copy of OBS 30 would let other PCs reach its WebSocket server, so the test script now keeps that server off while they exist. For `plinkathon.exe` the cause was the test script, which started it open to the network in PowerShell 7. That is fixed, so new runs should not ask. OBS's WebSocket server always listens on the network. Removing them needs an administrator window, and changing the firewall is your call. Two of the questions may still be open on your desktop.
 - Step: If a Windows Security question about plinkathon.exe or OBS Studio is open on this PC, refuse it.
   - Expect: it closes. The test programs it asks about are not running, so nothing else changes.
 - Step: List the leftover rules in PowerShell opened as administrator. This changes nothing.
@@ -136,8 +137,8 @@ Most decisions below are taken and in the build, so they can wait. Nothing is pu
 ### 6: Live Twitch login and events
 - Type: verify
 - Why it waits for Zoid: needs your own Twitch app and channel; nothing in the build contacts real Twitch.
-- Step: In a terminal at the repo root, start a scratch copy on another port.
-  - Run: `$env:PLINKATHON_DATA="$env:TEMP\pkTwitch"; $env:PLINKATHON_PORT="8788"; python -m plinkathon`
+- Step: In PowerShell, start a scratch copy on another port.
+  - Run: `Set-Location E:\repos\plinkathon\.claude\worktrees\auto-20261220-171904; $env:PLINKATHON_DATA="$env:TEMP\pkTwitch"; $env:PLINKATHON_PORT="8788"; E:\repos\plinkathon\.venv\Scripts\python.exe -m plinkathon`
   - Expect: the dashboard at http://127.0.0.1:8788/dashboard.
 - Step: Register a test app by following `docs/guide/twitch.md` in the Twitch developer console. Note any label that differs from the page.
   - Expect: a Client ID for a Public app with redirect http://localhost:3000.
@@ -150,6 +151,9 @@ Most decisions below are taken and in the build, so they can wait. Nothing is pu
 - Step: Press Disconnect Twitch, confirm, then check the token file.
   - Run: `Test-Path "$env:TEMP\pkTwitch\tokens.json"`
   - Expect: `False`, and the app is gone from Connections in your Twitch settings.
+- Step: Once more with the Windows download, because it carries its own certificates: close the scratch copy, unzip `dist\plinkathon-v0.2.0-windows.zip` from this worktree to a new folder, open PowerShell in that folder and start the exe there. Paste the Client ID, save, press Connect Twitch and approve the code.
+  - Run: `$env:PLINKATHON_DATA="$env:TEMP\pkTwitchExe"; $env:PLINKATHON_PORT="8789"; .\plinkathon.exe`
+  - Expect: the card reads Connected. Press Disconnect Twitch after it.
 - Status: later
 
 ### 6: Twitch card screenshots
@@ -186,6 +190,30 @@ Most decisions below are taken and in the build, so they can wait. Nothing is pu
 - Decided: keep all three (10b2caf). Pick another option to change it.
 - Status: later
 
+### 3, 4 and 5: Looks and feel
+- Type: verify
+- Why it waits for Zoid: scripts proved that nothing overflows and the agent looked at the pictures, but whether it looks right on your stream is taste.
+- Step: Open the folder with the pictures of the last test run.
+  - Run: `explorer "E:\repos\plinkathon\.claude\worktrees\auto-20261220-171904\build\checks\looks"`
+  - Expect: a folder of PNG files.
+- Step: Look at `incomingSample.png`, `incomingLong560.png` and `incomingLong360.png` (the banner), `ghostInAir.png` (a ghost ball) and `zoomMidSlot3.png` (the jackpot zoom).
+  - Expect: the banner reads well and is smaller than a jackpot, the ghost is faint but still a ball, and the board stays inside its box.
+- Step: Look at the slot table at 560 px (`slot*560.png`) and at `resendDialogLong560.png`.
+  - Expect: every field of a slot can be reached, the disabled buttons are readable, and the dialog is not crowded.
+- Step: Start a scratch copy in PowerShell. Open http://127.0.0.1:8790/overlay?bg in a second browser tab. On the Animations tab of the dashboard press Play big entrance, then turn on Ghost balls and the jackpot zoom and watch for a minute.
+  - Run: `Set-Location E:\repos\plinkathon\.claude\worktrees\auto-20261220-171904; $env:PLINKATHON_DATA="$env:TEMP\pkLooks"; $env:PLINKATHON_PORT="8790"; E:\repos\plinkathon\.venv\Scripts\python.exe -m plinkathon`
+  - Expect: the entrance, the pause, the banner and the ball feel like one moment, and a ghost every 8 seconds is alive and not noisy.
+- Status: later
+
+### 5: API docs page
+- Type: decision
+- Why it waits for Zoid: the page at `/docs` ran a script from another company's server on Plinkathon's own address, where it could have read your API token and OBS password. It is off now, without asking you.
+- Step: Pick one option below.
+- Options: README list | own copy
+- My recommendation: README list (the dashboard links the list of endpoints in the README. An own copy brings the try-it page back, for about 1.5 MB more in the download and one more license notice).
+- Decided: README list (c3276f3). Pick another option to change it.
+- Status: later
+
 ### 6: Accepted token-holder risk
 - Type: decision
 - Why it waits for Zoid: the plan accepted this risk without asking you (06-SECURITY.md AR-01). Someone holding your API token could post a fake sub that hides one real Twitch sub inside 60 seconds.
@@ -209,7 +237,7 @@ Most decisions below are taken and in the build, so they can wait. Nothing is pu
 - Type: verify
 - Why it waits for Zoid: only the desktop app proves the documented variable names and menu labels, and its export closes roadmap criterion 1 (the import string).
 - Step: Close any running copy of Plinkathon, then start a scratch one on port 8777, because the action posts to that port.
-  - Run: `$env:PLINKATHON_DATA="$env:TEMP\pkKick"; $env:PLINKATHON_PORT="8777"; python -m plinkathon`
+  - Run: `Set-Location E:\repos\plinkathon\.claude\worktrees\auto-20261220-171904; $env:PLINKATHON_DATA="$env:TEMP\pkKick"; $env:PLINKATHON_PORT="8777"; E:\repos\plinkathon\.venv\Scripts\python.exe -m plinkathon`
   - Expect: the dashboard at http://127.0.0.1:8777/dashboard.
 - Step: On the Subs and gifts tab set Base time per Kick sub to 90 seconds and save.
   - Expect: Settings saved.
@@ -324,13 +352,28 @@ Most decisions below are taken and in the build, so they can wait. Nothing is pu
 - Why it waits for Zoid: five old versions of planning notes (phases 3 and 6) contain your Windows profile folder name. Current files are clean and `main` never had it, but the repo is public and the phase branches are pushed, so it can be read there today. On 2026-12-28 a search of every text file in every branch's history found no other private string: no real name, no personal or work email, no employer name, and gitleaks found no secrets. Changing pushed history needs your yes.
 - Step: Pick one option below.
 - Options: squash merge | rewrite | leave
-- My recommendation: squash merge (merge each phase branch as one commit and delete the branch after, so main stays clean with no force push; a rewrite gives the same result sooner but force pushes every stacked branch).
+- My recommendation: squash merge (one pull request from this session's branch, merged as one commit, see "Release: one pull request to main". Main stays clean with no force push. The old notes can still be read in the pushed branches until you delete those. A rewrite cleans them sooner, but force pushes every branch).
 
 ### 8: GitHub files bundle for the repo root
 - Type: dependency
 - Why it waits for Zoid: phase 8 needs `plinkathon-github-files.zip`, which is not to be recreated from memory.
 - Step: Put `plinkathon-github-files.zip` in the repo root of the main checkout (`E:\repos\plinkathon`) and say "bundle ready" in the session.
   - Expect: the next phase 8 run unpacks it into `.github`.
+- Status: blocked
+
+### 8: The first release
+- Type: publish
+- Why it waits for Zoid: a merge to main, a tag and a public download need your yes. The build is proven by a dry run on GitHub. The publish step runs only for a tag, so nothing has proven it yet.
+- Step: Wait until the pull requests are merged and CI from your bundle is green on main. Then read `THIRD_PARTY_NOTICES.txt` and `packaging/nativeNotices.txt` once, because they ship with the download.
+- Step: Pick the version below and say "release it" in the session. The agent sets the version, pushes the tag and watches the run.
+  - Expect: a release page with the wheel, the Windows zip, SHA256SUMS.txt and notes.
+- Step: Check the download in PowerShell, in the folder with the zip.
+  - Run: `gh attestation verify (Get-ChildItem plinkathon-*-windows.zip).Name --repo thezoid/plinkathon`
+  - Expect: a line that says verification succeeded.
+- Step: On a PC without Python, download the zip from the release page in a browser, unzip it and double-click `plinkathon.exe`.
+  - Expect: the dashboard opens, and Sub under Try it drops a ball in the preview.
+- Options: v0.3.0 | v1.0.0
+- My recommendation: v0.3.0 (the app calls itself 0.2.0 today and its notes call this work v0.3. Streamer.bot, Twitch and Kick have not run for real yet, and 1.0 should mean they have).
 - Status: blocked
 
 ### Signing after v1
