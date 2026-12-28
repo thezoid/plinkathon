@@ -10,14 +10,16 @@ param(
 $ErrorActionPreference = "Stop"
 Set-Location -Path $PSScriptRoot
 
-if (-not (Test-Path ".venv")) {
+if (-not (Test-Path ".venv\Scripts\python.exe")) {
   Write-Host "Setting up Plinkathon for the first time..."
   # Works in Windows PowerShell 5.1 and PowerShell 7
   $launcher = Get-Command py -ErrorAction SilentlyContinue
   $python = Get-Command python -ErrorAction SilentlyContinue
   if ($launcher) { & $launcher.Source -3 -m venv .venv }
   elseif ($python) { & $python.Source -m venv .venv }
-  else { Write-Error "Python 3.10 or newer is required. Get it from https://www.python.org/downloads/ and tick 'Add to PATH'." }
+  if (-not (Test-Path ".venv\Scripts\python.exe")) {  # no Python, or a py launcher that finds none
+    Write-Error "Python 3.10 or newer is required. Get it from https://www.python.org/downloads/ and tick 'Add to PATH'."
+  }
 }
 
 & .\.venv\Scripts\python.exe -m pip install --disable-pip-version-check -q -r requirements.txt

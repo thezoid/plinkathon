@@ -2,7 +2,7 @@
 rem SPDX-License-Identifier: AGPL-3.0-or-later
 rem Plinkathon for Windows: double-click to run. First run sets up a private Python environment.
 cd /d "%~dp0"
-if not exist .venv (
+if not exist .venv\Scripts\python.exe (
   echo Setting up Plinkathon for the first time...
   py -3 -m venv .venv 2>nul || python -m venv .venv
   if errorlevel 1 (
