@@ -11,7 +11,7 @@ From least to most effort.
 * **Text:** every word the overlay shows, with `{user}`, `{count}` and `{tier}`. **Incoming banner** is the line shown during a big moment's pause.
 * **Send results:** outputs with templated URL, headers and body.
 
-**Export** and **Import** move a setup between PCs or share it with other streamers. Exports leave out your token, signing secret, OBS password and output header values (the header names stay, and Import asks you to fill the values in again). Output URLs and bodies are included and may hold keys, so check them before you share a file. The server does the stripping (`POST /api/settings/export`), reading the schema hints, so the file you download is already clean.
+**Export** and **Import** move a setup between PCs or share it with other streamers. Exports leave out your token, signing secret, OBS password and output header values (the header names stay, and Import asks you to fill the values in again). Output URLs and bodies are included and may hold keys, so check them before you share a file. The server does the stripping (`POST /api/settings/export`), reading the schema hints, so the file you download is already clean. Import goes by the same hints: a token, signing secret or OBS password in a hand-made file is left out, and the ones on this PC stay.
 
 ## Theme files
 

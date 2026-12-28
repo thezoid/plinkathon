@@ -5,88 +5,25 @@
 
 It is not a pytest file (the name keeps pytest from collecting it). It needs Playwright with
 Chromium installed in the Python that runs it. Playwright is not a project dependency.
-The server it starts uses the project .venv Python, a scratch data folder and a free port,
-and is always stopped at the end.
+The server it starts uses the project .venv Python (or PLINKATHON_PYTHON), a scratch data folder
+and a free port, and is always stopped at the end.
 
 Checks: an export holds no secret and no header value but keeps header names and the URL, the
 message warns about keys, the exported file imports and saves with this PC's secrets unchanged,
-an output with no headers key imports as an empty box, and an outputs list that is not a list
-is refused without emptying the current outputs.
+a hand-made file cannot replace those secrets, an output with no headers key imports as an empty
+box, and an outputs list that is not a list is refused without emptying the current outputs.
 """
 
 import json
-import os
-import socket
-import subprocess
-import sys
 import tempfile
 import time
-import urllib.request
 from pathlib import Path
 
-repoRoot = Path(__file__).resolve().parent.parent
+from checkHarness import call, finish, freePort, portIsClosed, report, startServer, stopServer
+
 marker = "fake-header-value-7431"
 obsPassword = "fake-obs-password-5521"
 outputUrl = "http://127.0.0.1:9/hook?key=fake-url-key"
-startLimitS = 90  # a ceiling, not a target: see startLimitS in conftest.py
-failures = []
-
-
-def report(name, passed, detail=""):
-    print(f"{'ok  ' if passed else 'FAIL'} {name}" + ("" if passed else f": {detail}"))
-    if not passed:
-        failures.append(name)
-
-
-def venvPython():
-    for relative in ("Scripts/python.exe", "bin/python"):
-        path = repoRoot / ".venv" / relative
-        if path.exists():
-            return str(path)
-    raise SystemExit("No .venv found. Create it first: py -3.13 -m venv .venv, then pip install -r requirements-dev.txt")
-
-
-def freePort():
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
-
-
-def call(port, method, path, body=None):
-    request = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method=method, data=json.dumps(body).encode() if body is not None else None)
-    request.add_header("Content-Type", "application/json")
-    with urllib.request.urlopen(request, timeout=5) as resp:
-        return json.loads(resp.read())
-
-
-def logTail(logFile):
-    """The end of the server's output, because the scratch folder that holds the log is gone once the script exits."""
-    return Path(logFile.name).read_text(encoding="utf-8", errors="replace")[-2000:]
-
-
-def startServer(dataDir, port, logFile):
-    env = {**os.environ, "PYTHONPATH": str(repoRoot), "PLINKATHON_DATA": str(dataDir), "PLINKATHON_PORT": str(port), "PLINKATHON_HOST": "127.0.0.1", "PLINKATHON_OPEN_BROWSER": "0"}
-    process = subprocess.Popen([venvPython(), "-m", "plinkathon"], cwd=str(dataDir), env=env, stdout=logFile, stderr=subprocess.STDOUT)
-    end = time.time() + startLimitS
-    while time.time() < end:
-        if process.poll() is not None:
-            raise SystemExit("server exited early:\n" + logTail(logFile))
-        try:
-            call(port, "GET", "/api/health")
-            return process
-        except OSError:
-            time.sleep(0.2)
-    stopServer(process)
-    raise SystemExit(f"server did not answer /api/health in {startLimitS} seconds:\n" + logTail(logFile))
-
-
-def stopServer(process):
-    process.terminate()
-    try:
-        process.wait(timeout=10)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait()
 
 
 def secretsOf(settings):
@@ -170,6 +107,23 @@ def checkBadTargets(page, folder):
     report("import with some bad outputs keeps the good one", page.locator('[id="f-outputs.targets-0-name"]').input_value() == "Kept")
 
 
+def checkForeignSecrets(page, port, folder, before):
+    """A file made by hand can hold secrets. An import must not swap them for the ones on this PC."""
+    planted = {"access": {"apiToken": "fake-planted-token"}, "obs": {"password": "fake-planted-password", "port": 4460}, "outputs": {"signingSecret": "fake-planted-secret"}}
+    foreign = Path(folder) / "foreign.json"
+    foreign.write_text(json.dumps(planted), encoding="utf-8")
+    page.reload()
+    page.wait_for_selector("#tab-outputs")
+    page.set_input_files("#importFile", str(foreign))
+    message = waitForToast(page, "Imported")
+    report("an import with secrets says they were left out", "keeps its own token and passwords" in message, message)
+    page.click("#saveBtn")
+    waitForToast(page, "Settings saved")
+    after = call(port, "GET", "/api/settings")
+    report("an import with secrets keeps this PC's own", secretsOf(after) == secretsOf(before), "token, secret or password changed")
+    report("the rest of that file is imported", after["obs"]["port"] == 4460, after["obs"]["port"])
+
+
 def runChecks(port, folder):
     from playwright.sync_api import sync_playwright
 
@@ -183,16 +137,11 @@ def runChecks(port, folder):
         page.wait_for_selector("#tab-outputs")
         path = checkExport(page, port, folder, before)
         checkImportAndSave(page, port, path, before)
+        checkForeignSecrets(page, port, folder, before)
         checkMissingHeadersKey(page, path, folder)
         checkBadTargets(page, folder)
         browser.close()
     report("no page errors", not pageErrors, "; ".join(pageErrors))
-
-
-def portIsClosed(port):
-    with socket.socket() as probe:
-        probe.settimeout(1)
-        return probe.connect_ex(("127.0.0.1", port)) != 0
 
 
 def main():
@@ -210,8 +159,8 @@ def main():
                 stopServer(process)
         time.sleep(0.3)
         report("server stopped", portIsClosed(port), f"port {port} still listening")
-    return 1 if failures else 0
+    finish()
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

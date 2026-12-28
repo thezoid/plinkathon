@@ -90,7 +90,7 @@ Do not run two copies of Plinkathon on the same data folder, on one PC or two. E
 
 3. On the other copy of Plinkathon, press **Import** and pick the file.
 
-   You should see a message that starts `Imported`, the number of sections, and `Check them, then save`, and **Unsaved changes** at the bottom. Nothing is saved yet. **Discard** drops the import, and **Save changes** keeps it.
+   You should see a message that starts `Imported`, the number of sections, and `Check them, then save`, and **Unsaved changes** at the bottom. Nothing is saved yet. **Discard** drops the import, and **Save changes** keeps it. Your own API token, signing secret and *OBS* password stay as they are, even if the file has others in it. The message then says `This PC keeps its own token and passwords.`
 
 4. If your outputs had headers, the message tells you to fill in the header values. Open **Send results**, type the values again, and press **Save changes**.
 

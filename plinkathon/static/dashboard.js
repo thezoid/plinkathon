@@ -857,6 +857,14 @@ function completeTargets(targets) {
   });
 }
 
+// Takes out what the schema marks secret, so a file from someone else can't swap this PC's token or passwords for its own.
+function dropSecrets(section, values) {
+  const fields = Object.entries(resolveDef(ui.schema.properties[section]).properties);
+  const secret = fields.filter(([name, field]) => field.widget === "secret" && name in values).map(([name]) => name);
+  secret.forEach((name) => delete values[name]);
+  return secret.length > 0;
+}
+
 const hasEmptyHeaderValue = (targets) => targets.some((t) => t.headers.split("\n").some((line) => /^[^:]+:$/.test(line.trim())));
 
 async function importSettings(file) {
@@ -864,6 +872,7 @@ async function importSettings(file) {
     const data = JSON.parse(await file.text());
     const known = sectionOrder.filter((s) => data[s] && typeof data[s] === "object");
     if (!known.length) return toast("That file doesn't look like Plinkathon settings", true);
+    const hadSecrets = known.map((s) => dropSecrets(s, data[s])).includes(true);
     let needsHeaders = false;
     let badTargets = false;
     let skippedTargets = false;
@@ -884,7 +893,7 @@ async function importSettings(file) {
     for (const section of known) ui.draft[section] = { ...ui.draft[section], ...data[section] };
     renderSettings();
     twitchRefresh();
-    const count = `Imported ${known.length} section${known.length > 1 ? "s" : ""}.`;
+    const count = `Imported ${known.length} section${known.length > 1 ? "s" : ""}.${hadSecrets ? " This PC keeps its own token and passwords." : ""}`;
     if (badTargets) toast(`${count} The outputs list in that file isn't valid, so your current outputs were kept. Check the rest, then save.`, true, 9000);
     else if (skippedTargets) toast(`${count} Some outputs in that file weren't valid and were skipped. Check Send results, then save.`, true, 9000);
     else if (needsHeaders) toast(`${count} Fill in the header values under Send results, then save.`, false, 9000);
