@@ -9,13 +9,13 @@ fixed words, never an error text, because the word goes out on the public /ws.
 from __future__ import annotations
 
 import asyncio
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
 import httpx
 
+from .clock import nowMs, steadyMs
 from .config import Settings
 from .events import InboundEvent
 from .eventsub import EventSubSession, backoffDelay, createSubscription, subscriptionTypes
@@ -26,10 +26,6 @@ from .twitchtokens import TokenUpkeep
 
 statusWords = ("off", "connecting", "connected", "needsLogin", "error")
 deadLogin = ("revoked", "forbidden")  # session ends that mean the saved login is no longer good
-
-
-def nowMs() -> int:
-    return int(time.time() * 1000)
 
 
 def isoOf(ms: int) -> str:
@@ -299,6 +295,6 @@ class TwitchSource(TokenUpkeep):
         self.setStatus("connected")
 
     def onNotification(self, subscriptionType: str, event: dict, messageId: str) -> None:
-        mapped = self.mapper.interpret(subscriptionType, event, messageId, self.clock())
+        mapped = self.mapper.interpret(subscriptionType, event, messageId, steadyMs())
         if mapped is not None:
             self.handleEvent(mapped)

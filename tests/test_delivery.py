@@ -354,35 +354,123 @@ def testOutputCardFieldOrderAndCopy():
 # a restart, a locked file and a system proxy
 
 
-def testAnOutputThatFiresEarlyIsSentOnceWhenARestartHappensMidAir(tmp_path, receiver):
+async def until(check):
+    end = time.monotonic() + 6
+    while not check():
+        assert time.monotonic() < end, "timed out"
+        await asyncio.sleep(0.02)
+
+
+async def cutPower(engine):
+    """Ends an engine without stop(), so nothing gets a last chance to save."""
+    tasks = [*engine.tasks, *engine.inFlight.values(), *engine.outputs.tasks]
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
+
+
+@pytest.mark.parametrize("which, answer, sentTo, isOk", [
+    ("early", "ok", ["/early", "/late"], True),
+    ("early", "refused", ["/early", "/early", "/late"], True),  # nothing arrived, so a second try can't add the time twice
+    ("early", "error", ["/early", "/late"], False),
+    ("early", "never", ["/early", "/late"], False),
+    ("late", "never", ["/early", "/late"], False),
+])
+def testASendCutOffByARestartIsNeitherDoubledNorLost(tmp_path, which, answer, sentTo, isOk):
+    paths = []
+
+    async def respond(request):
+        paths.append(request.url.path)
+        if request.url.path != f"/{which}" or paths.count(request.url.path) > 1 or answer == "ok":
+            return httpx.Response(200)
+        if answer == "refused":
+            raise httpx.ConnectError("down", request=request)
+        if answer == "never":
+            await asyncio.sleep(60)
+        return httpx.Response(500)
+
     def makeEngine():
-        engine = Engine(tmp_path, transport=httpx.MockTransport(receiver.handler))
+        engine = Engine(tmp_path, transport=httpx.MockTransport(respond))
         engine.settings.animation.enterDurationMs = engine.settings.animation.beatMs = 0
         engine.settings.board.dropDurationMs = 800
-        engine.settings.outputs.targets = [targetWith(name="Early", fireOn="drop"), targetWith(name="Late", fireOn="land")]
-        engine.settings.outputs.targets[1].url = "http://timer.local/late"
+        engine.settings.outputs.targets = [targetWith(name="early", fireOn="drop", retries=0), targetWith(name="late", fireOn="land")]
+        for target in engine.settings.outputs.targets:
+            target.url = f"http://timer.local/{target.name}"
         return engine
-
-    async def until(check):
-        end = time.monotonic() + 6
-        while not check():
-            assert time.monotonic() < end, "timed out"
-            await asyncio.sleep(0.02)
 
     async def run():
         first = makeEngine()
         await first.start()
         first.handleEvent(InboundEvent(type="sub", user="a"))
-        await until(lambda: receiver.requests)
-        await first.stop()
-        assert len(receiver.requests) == 1 and json.loads(first.queuePath.read_text())[0]["state"] == "falling"
+        await until(lambda: f"/{which}" in paths and (answer == "never" or first.targetHealth))
+        await cutPower(first)
         second = makeEngine()
         await second.start()
-        await until(lambda: second.recent)
+        await until(lambda: second.recent and len(second.recent[0]["deliveries"]) == 2)
         await second.stop()
 
     asyncio.run(run())
-    assert [r.url.path for r in receiver.requests] == ["/add", "/late"]
+    assert paths == sentTo
+    [entry] = Engine(tmp_path).recent  # and the record is still there after one more restart
+    record = entry["deliveries"][which]
+    assert (record["ok"], record.get("mayHaveApplied")) == (isOk, None if isOk else True)
+
+
+def testABallThatLandedWhileTheQueueFileWasInUseDoesNotFallAgain(tmp_path, receiver, monkeypatch):
+    realReplace, inUse, tries = os.replace, set(), []
+
+    def replace(source, target):
+        if Path(target).name in inUse:
+            tries.append(target)
+            raise PermissionError(13, "in use")
+        return realReplace(source, target)
+
+    monkeypatch.setattr(os, "replace", replace)
+
+    (tmp_path / "results.jsonl").write_text('{"kind": "lan\n', encoding="utf-8")  # half a line from a power cut hides nothing after it
+
+    async def run():
+        engine = Engine(tmp_path, transport=httpx.MockTransport(receiver.handler))
+        engine.settings.animation.enterDurationMs = engine.settings.animation.beatMs = 0
+        engine.settings.board.dropDurationMs = 800
+        engine.settings.outputs.targets = [targetWith(name="Timer")]
+        await engine.start()
+        engine.handleEvent(InboundEvent(type="sub", user="a"))
+        inUse.add("queue.json")
+        await until(lambda: receiver.requests)
+        started = time.monotonic()
+        for i in range(50):
+            engine.handleEvent(InboundEvent(type="sub", user=f"raider{i}"))
+        assert time.monotonic() - started < 0.5  # a raid does not wait for the file once per ball
+        await cutPower(engine)
+
+    asyncio.run(run())
+    assert tries and len(json.loads((tmp_path / "queue.json").read_text())) == 1  # the file still holds the ball that landed
+    revived = Engine(tmp_path)
+    assert (len(revived.recent), revived.queue) == (1, [])
+
+
+@pytest.mark.parametrize("stepS", [-3600, 3600])
+def testACorrectedClockChangesNoWaitAndNoCount(client, monkeypatch, stepS):
+    """Windows sets its clock back or forward now and then. Every wait keeps its length, and a gift bomb still counts once."""
+    engine, realTime = client.engine, time.time
+    engine.settings.animation.autoHide, engine.presence = True, "hidden"
+    engine.settings.animation.enterDurationMs, engine.settings.board.dropDurationMs = 600, 800
+    engine.settings.events.giftBatchWindowMs = 500
+    gift, viewer = {"type": "gift", "user": "a", "source": "bot"}, {"user_id": "7", "user_name": "seven", "tier": "1000"}
+
+    def send(*events):
+        assert client.post("/api/events", headers=client.authHeaders, json=list(events)).status_code == 200
+
+    send({**gift, "count": 5}, {**gift, "user": "b"})  # a bomb whose five single gifts come later, and one gift in its batch window
+    client.portal.call(engine.twitch.onNotification, "channel.subscribe", {**viewer, "is_gift": False}, "m1")
+    assert waitFor(lambda: engine.presence == "entering")
+    monkeypatch.setattr(time, "time", lambda: realTime() + stepS)
+    send(*[gift] * 5)
+    client.portal.call(engine.twitch.onNotification, "channel.subscription.message", {**viewer, "cumulative_months": 2}, "m2")
+    assert waitFor(lambda: len(results(client)) == 3, timeout=9)
+    assert not engine.queue and sorted((r["user"], r["count"]) for r in results(client)) == [("a", 5), ("b", 1), ("seven", 1)]
+    assert abs(results(client)[0]["ts"] / 1000 - time.time()) < 60  # the times people see follow the clock
 
 
 def testAFileInUseCostsNoLandingAndTheQueueIsSavedLater(client, receiver, monkeypatch, tmp_path, capsys):
@@ -406,30 +494,52 @@ def testAFileInUseCostsNoLandingAndTheQueueIsSavedLater(client, receiver, monkey
     assert printed.count("could not save queue.json") == 1 and "one landed line is missing" in printed
 
 
-def testASystemProxyIsNotAskedForAnAddressOnThisPc(monkeypatch):
-    class Answer(BaseHTTPRequestHandler):
-        def do_GET(self):
-            self.send_response(204)
-            self.end_headers()
+class Answer(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.send_response(204)
+        self.end_headers()
 
-        def log_message(self, *args):
-            pass
+    do_POST = do_GET
 
-    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
-        monkeypatch.setenv(name, "http://127.0.0.1:9")  # nothing listens there
-    for name in ("NO_PROXY", "no_proxy"):
-        monkeypatch.delenv(name, raising=False)
+    def log_message(self, *args):
+        pass
+
+
+def deliverToARealServer(**over):
+    """Through the real transport, which checks more than the mock one."""
 
     async def run(port):
         dispatcher = OutputDispatcher()
         await dispatcher.start()
-        target = OutputTarget(url=f"http://127.0.0.1:{port}/add", method="GET", retries=0)
-        record = await dispatcher.deliver(target, sampleValues(), "secret")
-        await dispatcher.stop()
-        return record
+        try:
+            return await dispatcher.deliver(OutputTarget(url=f"http://127.0.0.1:{port}/add", retries=0, **over), sampleValues(), "secret")
+        finally:
+            await dispatcher.stop()
 
     with HTTPServer(("127.0.0.1", 0), Answer) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        record = asyncio.run(run(server.server_address[1]))
-        server.shutdown()
+        try:
+            return asyncio.run(run(server.server_address[1]))
+        finally:
+            server.shutdown()
+
+
+def testASystemProxyIsNotAskedForAnAddressOnThisPc(monkeypatch):
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
+        monkeypatch.setenv(name, "http://127.0.0.1:9")  # nothing listens there
+    for name in ("NO_PROXY", "no_proxy"):
+        monkeypatch.delenv(name, raising=False)
+    record = deliverToARealServer(method="GET")
     assert record["ok"], record["error"]
+
+
+def testAContentLengthLineIsLeftOut():
+    record = deliverToARealServer(headers="Content-Length: 3\nX-Room: 7")
+    assert record["ok"], record["error"]
+
+
+def testAnUnknownFailureIsARecordAndNotAnException():
+    record = deliverThrough(Counter(raises=lambda *args, **kwargs: RuntimeError("Authorization: fake-secret")), targetWith(retries=2))
+    assert (record["ok"], record["attempts"], record["mayHaveApplied"]) == (False, 1, True)
+    assert "RuntimeError" in record["error"] and "fake-secret" not in record["error"]

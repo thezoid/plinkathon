@@ -24,7 +24,7 @@ def parseHeaders(text: str) -> dict[str, str]:
         if ":" in line:
             key, value = line.split(":", 1)
             key, value = key.strip(), value.strip().replace("\r", "").replace("\n", "")
-            if key:
+            if key and key.lower() != "content-length":  # httpx sets the right one, and a wrong one breaks the request
                 headers[key] = value
     return headers
 
@@ -68,7 +68,7 @@ class OutputDispatcher:
 
     async def deliver(self, target: OutputTarget, values: dict, secret: str) -> dict:
         """Send with retries. Never raises; returns a delivery record."""
-        started = time.time()
+        started = time.monotonic()
         if target.skipZero and values.get("resultSeconds") == 0:
             return skippedRecord()
         if not target.url.strip().startswith(("http://", "https://")):
@@ -83,14 +83,14 @@ class OutputDispatcher:
             outcome = await self.attempt(target, request)
             status = outcome.get("status", status)
             if outcome["ok"]:
-                return {"ok": True, "status": status, "error": None, "attempts": attempts, "ms": int((time.time() - started) * 1000)}
+                return {"ok": True, "status": status, "error": None, "attempts": attempts, "ms": int((time.monotonic() - started) * 1000)}
             error = outcome["error"]
             mayHaveApplied = mayHaveApplied or outcome["maybeApplied"]
             if outcome["final"]:
                 break
             if attempt < target.retries:
                 await asyncio.sleep(0.5 * (3**attempt))
-        return {"ok": False, "status": status, "error": error, "attempts": attempts, "ms": int((time.time() - started) * 1000), "mayHaveApplied": mayHaveApplied}
+        return {"ok": False, "status": status, "error": error, "attempts": attempts, "ms": int((time.monotonic() - started) * 1000), "mayHaveApplied": mayHaveApplied}
 
     async def attempt(self, target: OutputTarget, request: dict) -> dict:
         """One try. `final` means retrying cannot help or could add the time twice.
@@ -120,6 +120,8 @@ class OutputDispatcher:
         except httpx.HTTPError as err:
             # A dropped connection or a reset after sending: the timer may have applied the request.
             return {"ok": False, "error": describeHttpError(err) + ("" if target.resendSafe else notRetriedText), "final": not target.resendSafe, "maybeApplied": True}
+        except Exception as err:  # nothing known gets here, and an output must never take a result down with it
+            return {"ok": False, "error": f"the request failed ({type(err).__name__})" + notRetriedText, "final": True, "maybeApplied": True}
         if resp.status_code < 400:
             return {"ok": True, "status": resp.status_code, "maybeApplied": False}
         retryable = resp.status_code >= 500 or resp.status_code == 429  # a 4xx won't fix itself on retry
@@ -136,6 +138,17 @@ def timeoutText(target: OutputTarget) -> str:
 def skippedRecord() -> dict:
     """A result that was deliberately not sent. ok is True so it is never shown as failed or offered for resend."""
     return {"ok": True, "skipped": True, "status": None, "error": None, "attempts": 0, "ms": 0}
+
+
+def cutOffRecord() -> dict:
+    """For a send that was under way when Plinkathon stopped. Nobody knows whether it arrived, so it is shown as failed and not sent again."""
+    error = "Plinkathon stopped while it sent this. Check your timer, then resend if it's missing."
+    return {"ok": False, "status": None, "error": error, "attempts": 1, "ms": 0, "mayHaveApplied": True}
+
+
+def neverArrived(record: dict | None) -> bool:
+    """True when sending can't add the time twice: nothing was sent, or the other side surely never got it."""
+    return record is None or (not record["ok"] and record.get("mayHaveApplied") is False)
 
 
 def describeHttpError(err: Exception) -> str:

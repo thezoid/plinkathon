@@ -11,20 +11,21 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
-import time
 import uuid
 from collections import deque
 from pathlib import Path
+from typing import Iterator
 
 import httpx
 from fastapi import WebSocket
 
 from . import __version__, paths
+from .clock import nowMs, steadyMs
 from .config import OutputTarget, Settings, SettingsStore, atomicWriteJson
 from .events import EventIntake, InboundEvent, planDrops
 from .moments import attractMessage, ghostDue, isBigUnit, momentMessage, nextQueued
 from .obs import ObsClient
-from .outputs import OutputDispatcher
+from .outputs import OutputDispatcher, cutOffRecord, neverArrived
 from .plinko import passThrough, rollDrop
 from .templates import buildPayload, render, templateValues
 from .twitch import TwitchSource
@@ -33,8 +34,14 @@ from .twitchauth import TwitchEndpoints
 packagedThemes = Path(__file__).parent / "themes"
 
 
-def nowMs() -> int:
-    return int(time.time() * 1000)
+def readLines(path: Path) -> Iterator[dict]:
+    """The lines of a .jsonl file. One that a power cut left half written is skipped, so it hides nothing after it."""
+    with path.open(encoding="utf-8", errors="replace") as fh:
+        for number, raw in enumerate(fh, 1):
+            try:
+                yield json.loads(raw)
+            except ValueError:
+                print(f"[plinkathon] {path.name} line {number} is unreadable, so it is skipped")
 
 
 def emptyStats() -> dict:
@@ -46,10 +53,10 @@ class Engine:
         self,
         root: Path | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
-        clock=nowMs,
+        clock=steadyMs,
         twitchEndpoints: TwitchEndpoints | None = None,
     ):
-        self.clock = clock
+        self.clock = clock  # for waits; the times on results are nowMs()
         self.root = root or paths.dataDir()
         self.store = SettingsStore(self.root / "settings.json")
         self.queuePath = self.root / "queue.json"
@@ -59,13 +66,13 @@ class Engine:
         self.intake = EventIntake()
         self.outputs = OutputDispatcher(transport)
         self.obs = ObsClient(lambda: self.settings.obs, self.onObsStatus, self.broadcastStatus)
-        self.twitch = TwitchSource(self.root, lambda: self.settings, self.handleEvent, self.onTwitchStatus, twitchEndpoints, clock)
+        self.twitch = TwitchSource(self.root, lambda: self.settings, self.handleEvent, self.onTwitchStatus, twitchEndpoints)
         self.clients: dict[WebSocket, str] = {}
         self.queue: list[dict] = []
         self.isQueueUnsaved = False  # the last save failed, so tickLoop saves again
         self.inFlight: dict[str, asyncio.Task] = {}
         self.airborne: dict[str, dict] = {}  # dropId -> result entry while the ball falls
-        self.lastTickMs = 0
+        self.earlySends: dict[str, dict] = {}  # dropId -> what was sent before a restart, for a ball that has to fall again
         self.lastLaunchMs = 0
         self.lastGhostLandsMs = 0  # when the latest ghost ball lands; ghosts touch nothing else
         self.recent: deque[dict] = deque(maxlen=200)
@@ -106,7 +113,7 @@ class Engine:
         await asyncio.gather(*self.tasks, *self.inFlight.values(), return_exceptions=True)
         for unit in self.intake.flushDue(self.clock(), force=True):
             self.enqueueUnit(unit)  # keep any half-open gift batch
-        self.saveQueue()
+        self.saveQueue(isRetry=True)
         await self.twitch.close()
         await self.outputs.stop()
 
@@ -315,13 +322,11 @@ class Engine:
             self.sendEarly(drop, entry)
 
     def sendEarly(self, drop: dict, entry: dict) -> None:
-        """Outputs that fire when the ball starts. Marked in queue.json first, so a restart while the ball falls can't add the time twice."""
-        if drop.get("sentEarly"):
-            return
-        if any(t.enabled and t.fireOn == "drop" for t in self.settings.outputs.targets):
-            drop["sentEarly"] = True
-            self.saveQueue()
-        self.dispatch(entry, "drop")
+        """Outputs that fire when the ball starts. A ball that falls again after a restart sends only what surely never arrived."""
+        entry["deliveries"] = self.earlySends.pop(drop["dropId"], {})
+        for target in self.settings.outputs.targets:
+            if target.enabled and target.fireOn == "drop" and neverArrived(entry["deliveries"].get(target.name)):
+                self.outputs.spawn(self.sendTo(target, entry))
 
     def maybeGhost(self) -> None:
         """Send a ghost ball's path to the overlays. Only a broadcast: no queue, result, output, OBS call or activity time."""
@@ -352,12 +357,12 @@ class Engine:
     def makeEntry(self, drop: dict, instant: bool) -> dict:
         keys = ["dropId", "user", "type", "tier", "count", "slotIndex", "label", "color", "mode", "slotValue", "baseMs", "resultMs", "jackpot", "source", "eventId"]
         entry = {k: drop.get(k) for k in keys}
-        entry.update({"ts": self.clock(), "instant": instant, "deliveries": {}})
+        entry.update({"ts": nowMs(), "instant": instant, "deliveries": {}})
         return entry
 
     def land(self, entry: dict) -> None:
-        entry["ts"] = self.clock()
-        self.lastActivityMs = entry["ts"]
+        entry["ts"] = nowMs()
+        self.lastActivityMs = self.clock()
         self.recent.appendleft(entry)
         self.byId[entry["dropId"]] = entry
         if len(self.byId) > 400:
@@ -379,10 +384,11 @@ class Engine:
     async def sendTo(self, target: OutputTarget, entry: dict) -> dict:
         values = templateValues(buildPayload(entry))
         previous = entry["deliveries"].get(target.name)
+        self.writeLog({"kind": "sending", "dropId": entry["dropId"], "target": target.name, "at": nowMs()})  # so a restart can tell what it cut off
         record = await self.outputs.deliver(target, values, self.settings.outputs.signingSecret)
         if previous and not previous["ok"] and previous.get("mayHaveApplied") is not False and not record["ok"]:
             record["mayHaveApplied"] = True  # an earlier try may have been applied, and a later failure does not undo that
-        record["at"] = self.clock()
+        record["at"] = nowMs()
         entry["deliveries"][target.name] = record
         if not record.get("skipped"):  # nothing was sent, so a skip says nothing about the output's health
             self.targetHealth[target.name] = {"ok": record["ok"], "at": record["at"], "error": record["error"]}
@@ -440,22 +446,7 @@ class Engine:
 
     # background loop
 
-    def followClock(self) -> None:
-        """When Windows sets the clock back, move every waiting time back with it, or nothing would fall until the old time comes round."""
-        now = self.clock()
-        shiftMs = now - self.lastTickMs
-        self.lastTickMs = now
-        if shiftMs >= 0:
-            return
-        for name in ("presenceUntil", "lastLaunchMs", "lastGhostLandsMs", "lastActivityMs", "peekUntil"):
-            setattr(self, name, getattr(self, name) + shiftMs)
-        for hold in self.holds.values():
-            hold["announceAt"] += shiftMs
-            hold["releaseAt"] += shiftMs
-        self.intake.shiftTimes(shiftMs)
-
     def tickOnce(self) -> None:
-        self.followClock()
         for unit in self.intake.flushDue(self.clock()):
             self.enqueueUnit(unit)
         self.updatePresence()
@@ -471,7 +462,7 @@ class Engine:
             try:
                 self.tickOnce()
                 if tick % 10 == 0 and self.isQueueUnsaved:
-                    self.saveQueue()
+                    self.saveQueue(isRetry=True)
                 if tick % 100 == 0:
                     self.broadcastStatus()
             except Exception as err:  # never let the loop die mid-stream
@@ -479,8 +470,11 @@ class Engine:
 
     # persistence
 
-    def saveQueue(self) -> None:
-        """Never raises for a disk problem: a result that lands now matters more than a queue file that is a second old."""
+    def saveQueue(self, isRetry: bool = False) -> None:
+        """Never raises for a disk problem: a result that lands now matters more than a queue file that is a second old.
+        While the file is in use only tickLoop and stop try again, because each try waits a moment and a raid saves hundreds of times."""
+        if self.isQueueUnsaved and not isRetry:
+            return
         try:
             atomicWriteJson(self.queuePath, self.queue)
             self.isQueueUnsaved = False
@@ -512,25 +506,28 @@ class Engine:
     def loadLog(self) -> None:
         if not self.logPath.exists():
             return
+        sends: dict[str, dict] = {}  # dropId -> output name -> record; an early output is sent before the landing
         try:
-            with self.logPath.open(encoding="utf-8") as fh:
-                for raw in fh:
-                    line = json.loads(raw)
-                    if line.get("kind") == "landed":
-                        entry = {k: v for k, v in line.items() if k != "kind"}
-                        entry["deliveries"] = {}
-                        self.recent.appendleft(entry)
-                        self.byId[entry["dropId"]] = entry
-                        self.countStats(entry)
-                    elif line.get("kind") == "delivery" and line.get("dropId") in self.byId:
-                        record = {k: line.get(k) for k in ("ok", "status", "error", "attempts", "ms", "at", "mayHaveApplied")}
-                        if line.get("skipped"):
-                            record["skipped"] = True
-                        self.byId[line["dropId"]]["deliveries"][line["target"]] = record
-            live = {e["dropId"] for e in self.recent}
-            self.byId = {k: v for k, v in self.byId.items() if k in live}
+            for line in readLines(self.logPath):
+                dropId, kind = line.get("dropId"), line.get("kind")
+                if kind == "landed":
+                    entry = {**{k: v for k, v in line.items() if k != "kind"}, "deliveries": sends.setdefault(dropId, {})}
+                    self.recent.appendleft(entry)
+                    self.byId[dropId] = entry
+                    self.countStats(entry)
+                elif kind == "sending":
+                    sends.setdefault(dropId, {})[line["target"]] = {**cutOffRecord(), "at": line["at"]}  # until its delivery line says more
+                elif kind == "delivery":
+                    record = {k: line.get(k) for k in ("ok", "status", "error", "attempts", "ms", "at", "mayHaveApplied")}
+                    if line.get("skipped"):
+                        record["skipped"] = True
+                    sends.setdefault(dropId, {})[line["target"]] = record
         except Exception as err:
             print(f"[plinkathon] results.jsonl partly unreadable ({err})")
+        self.queue = [d for d in self.queue if d["dropId"] not in self.byId]  # landed while queue.json could not be saved
+        self.earlySends = {d["dropId"]: sends[d["dropId"]] for d in self.queue if d["dropId"] in sends}
+        live = {e["dropId"] for e in self.recent}
+        self.byId = {k: v for k, v in self.byId.items() if k in live}
 
     def countStats(self, entry: dict) -> None:
         s = self.stats
