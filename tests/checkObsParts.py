@@ -49,11 +49,12 @@ def presenceIs(stage, wanted, seconds=40):
 
 
 def checkOverlay(stage):
+    what = "the source" if stage.obs.session else "the page in OBS"  # without the server the pictures come from its browser
     stage.look(plainLook)
     presenceIs(stage, "hidden")
     time.sleep(2)
     hidden, quietFrom = clearShare(stage.picture("hidden")), time.time()
-    report("the source is fully transparent while the widget is hidden", hidden == 1, f"{hidden:.1%} is clear")
+    report(f"{what} is fully transparent while the widget is hidden", hidden == 1, f"{hidden:.1%} is clear")
     time.sleep(3)
     quiet = stage.loudest(quietFrom)
     landed, start = stage.public()["stats"]["drops"], time.time()
@@ -66,7 +67,7 @@ def checkOverlay(stage):
     isGone = presenceIs(stage, "hidden")
     time.sleep(1)
     after = clearShare(stage.picture("after"))
-    report("the ball landed, the widget left and the source is clear again", isGone and after == 1 and stage.public()["stats"]["drops"] == landed + 1, f"{after:.1%} is clear, presence {stage.public()['presence']}")
+    report(f"the ball landed, the widget left and {what} is clear again", isGone and after == 1 and stage.public()["stats"]["drops"] == landed + 1, f"{after:.1%} is clear, presence {stage.public()['presence']}")
     longest = stage.inPage("__stall.longest")
     report("the first ball after OBS started never stands still", 0 < longest < stallLimitMs, f"one frame took {longest:.0f} ms")
     print(f"     the longest frame of the first ball took {longest:.0f} ms")
