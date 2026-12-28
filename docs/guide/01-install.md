@@ -10,8 +10,8 @@ This page gets Plinkathon running on your PC. On Windows it needs no typing.
 
 ## Windows, today
 
-<!-- release: when the first Windows zip is published, change this paragraph to point at it and move the section "Windows, without Python (the zip)" to the top. Change the install line in docs/guide/README.md too. -->
-There is no ready-made Windows download yet. For now Plinkathon starts from its source files with Python, and you never type a command: you install Python, download the ZIP, and double-click `run.bat`.
+<!-- release: when the first Windows zip is published, move the section "Windows, without Python (the zip)" to the top and shorten this paragraph. It is true before and after that day. -->
+Look at `https://github.com/thezoid/plinkathon/releases` first. If it lists a file that ends in `windows.zip`, use [Windows, without Python (the zip)](#windows-without-python-the-zip) below. If not, Plinkathon starts from its source files with Python, and you never type a command: you install Python, download the ZIP, and double-click `run.bat`.
 
 1. Install Python 3.10 or newer from `python.org/downloads`. On the Windows page, *python.org* offers the *Python install manager* first and the *Windows installer (64-bit)* second. Either works. The installer has an option to add Python to your PATH, which lets Plinkathon find it, so tick it. The install manager adds the `py` command, which `run.bat` looks for first.
 
@@ -58,7 +58,7 @@ Use this when a Windows zip exists, or if you build one yourself with `packaging
 
    You should see the window stay open, and the dashboard keep working.
 
-*Smart App Control*, a setting on some new Windows PCs, can block an unsigned program outright, with no way past. If that happens, use the Python route above. Never turn a protection off to run Plinkathon.
+*Smart App Control*, a setting on some new Windows PCs, can block an unsigned program outright, with no way past. The Python route above may work on such a PC, but *Microsoft* says it can block a downloaded `run.bat` as well, and neither was tried there. Never turn a protection off to run Plinkathon.
 
 ## Other ways
 

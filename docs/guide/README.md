@@ -16,7 +16,7 @@ Nothing else is bold, so a bold word is always safe to look for on your screen.
 
 ### Get started
 
-* [Install Plinkathon](01-install.md): get it running on Windows with Python and a double-click today, plus the Windows zip, pip and Docker.
+* [Install Plinkathon](01-install.md): get it running on Windows with a double-click, from the Windows zip or from the source files with Python, plus pip and Docker.
 * [First run](02-first-run.md): start Plinkathon, send a test sub, watch the ball drop in the preview, save a setting and find your data folder.
 * [Put the board in OBS](03-obs.md): add the overlay as a browser source and see your first ball on stream.
 

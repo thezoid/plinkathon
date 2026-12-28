@@ -111,6 +111,7 @@ This is the one output that sends results to someone else's servers. It sends on
 | :-- | :-- | :-- |
 | The top bar says an output's name and `failing`, and a message says `Stagetimer didn't accept a result` (with your output's name) | That output's last try did not work | Point at its red name in **Recent results** to read the error |
 | A name in **Recent results** that is red | That try failed | The error shows when you point at it. Fix the cause, then press **Resend failed** on that row |
+| `Plinkathon stopped while it sent this` when you point at a red name | Plinkathon was closed, or the PC went off, before your timer answered | Check your timer. If the time is missing, press **Resend failed** on that row |
 | **Resend failed** asks a question first | An output that would be resent is not **Safe to resend**, so the timer may already have added the time | Check your timer first. Choose **Resend result** to send it again, or **Don't resend** |
 | A name followed by `skipped` | The ball landed on 0 seconds and **Skip results of 0 seconds** is on, so nothing was sent | Nothing to fix. Turn that setting off on the output's card if you want 0 second results sent |
 

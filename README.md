@@ -57,7 +57,7 @@ Get-FileHash .\plinkathon-*-windows.zip
 
 The long value under **Hash** must be the one next to that file name in `SHA256SUMS.txt`. Capital letters do not matter. If it differs, delete the zip and download it again from the [releases page](https://github.com/thezoid/plinkathon/releases).
 
-Plinkathon is not signed yet, so Windows may say **Windows protected your PC** when you start it. If the value matched, choose **More info**, then **Run anyway**. Leave SmartScreen, Smart App Control and your antivirus on: if one of them still blocks the exe, use `run.bat` instead.
+Plinkathon is not signed yet, so Windows may say **Windows protected your PC** when you start it. If the value matched, choose **More info**, then **Run anyway**. Leave SmartScreen, Smart App Control and your antivirus on. If your antivirus still blocks the exe, `run.bat` from the source files is the other way. Smart App Control can block a downloaded `run.bat` too, and neither was tried on a PC that has it on.
 
 ## Add it to OBS
 
@@ -168,7 +168,7 @@ Send a list to post several at once. On the same PC, requests to `127.0.0.1` or 
 
 ## Get results out
 
-Add outputs under **Send results**. Each one is an HTTP request built from a template, sent when the ball lands (or when it starts falling, since the result is already decided: that one is sent at most once, also when Plinkathon restarts mid-air). **Send test** fires a sample result at it right from the form.
+Add outputs under **Send results**. Each one is an HTTP request built from a template, sent when the ball lands (or when it starts falling, since the result is already decided). **Send test** fires a sample result at it right from the form.
 
 ### Into Streamer.bot (then into any timer Streamer.bot can drive)
 
@@ -222,7 +222,7 @@ SAMMI, Marathon-Timer, Streamlabs, tawmae and other timers have no preset becaus
 * **Skip results of 0 seconds** sends nothing to that output when a ball settles on 0 seconds, and the result list shows it as skipped. It is on in the three timer presets and off everywhere else.
 * **Safe to resend** says the receiver ignores a repeated request, so sending the same result twice can't add the time twice. It is off in every preset, because none of them has been replayed to prove it.
 * When a request gets no answer in time, or the connection drops or resets after it was sent, the timer may already have added the time. An output that is not **Safe to resend** is therefore not retried in those cases. Refused connections and server errors are still retried, and a server error from a gateway in front of a timer can still add the time twice.
-* **Resend failed** in the dashboard asks first when an output that would be resent is not **Safe to resend**, whatever the reason its try failed (no answer in time, a dropped or refused connection, or an error answer), and names those outputs. The resend API, `POST /api/results/{dropId}/resend`, resends without asking.
+* **Resend failed** in the dashboard asks first when an output that would be resent is not **Safe to resend**, whatever the reason its try failed (no answer in time, a dropped or refused connection, or an error answer), and names those outputs. A send that was under way when Plinkathon stopped shows as failed after the next start, so check your timer and resend it if the time is missing. The resend API, `POST /api/results/{dropId}/resend`, resends without asking.
 
 ### Template variables
 
@@ -339,7 +339,7 @@ The folder holds:
 
 * `settings.json` your settings, including the API token
 * `queue.json` balls waiting to drop, with their results already rolled
-* `results.jsonl` an append-only log of every result and every delivery attempt
+* `results.jsonl` an append-only log of every result and every send
 * `tokens.json` your Twitch login, only while Twitch is connected (see [Twitch, without a bot](#twitch-without-a-bot)). Never shared, exported or sent to the overlay. Delete it, or press **Disconnect Twitch**, to sign out
 * `themes/` your theme files
 * `sounds/` your WAV and Ogg sound files (see [Sounds](#sounds))
@@ -360,7 +360,7 @@ Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 
 ## API
 
-Interactive docs at <http://127.0.0.1:8777/docs>.
+For a tool that reads OpenAPI, the full description is at <http://127.0.0.1:8777/openapi.json>.
 
 | Method | Path | Token | What it does |
 | :-- | :-- | :-- | :-- |
@@ -391,8 +391,8 @@ python -m pytest -q
 Run the tests with the project's own Python (the `.venv` that `run.bat` makes, or your own), not a `pytest` that belongs to another install.
 
 ```powershell
-powershell -File packaging\smokeTest.ps1 -Build
-powershell -File packaging\checkRunScripts.ps1
+powershell -ExecutionPolicy RemoteSigned -File packaging\smokeTest.ps1 -Build
+powershell -ExecutionPolicy RemoteSigned -File packaging\checkRunScripts.ps1
 ```
 
 * `smokeTest.ps1 -Build` builds the Windows zip, unpacks it, starts the exe with Python off `PATH` and checks pages, a sound file served from the data folder, the new scripts, the keyframe check, the timer presets, data folder, second copy, token rule, license and notices

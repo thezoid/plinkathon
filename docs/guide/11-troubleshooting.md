@@ -39,7 +39,7 @@ These tell you whether the problem is in front of Plinkathon (events are not arr
 | `Plinkathon can't write to` followed by a folder name | Plinkathon cannot save files in its data folder | Move that folder somewhere you can write to, or set `PLINKATHON_DATA` to another folder. [Back up, and move to another PC](09-backup-and-move.md) |
 | A message, then `Press Enter to close this window.` (the Windows zip) | Plinkathon stopped, and the window waits so you can read why | Read the lines above it, which name the cause, then press Enter. The other rows on this page cover the messages |
 | The window looks stuck (the Windows zip) | Windows pauses a console when you click inside it | Press Enter in the window. [Install Plinkathon](01-install.md) |
-| `Python 3.10 or newer is required.` in the window from `run.bat` or `run.ps1` | There is no Python on this PC, or it is not on the PATH | Install Python from python.org and tick the option to add it to PATH, then double-click `run.bat` again. [Install Plinkathon](01-install.md) |
+| `Python 3.10 or newer is required.` in the window from `run.bat` or `run.ps1` | There is no Python on this PC, it is not on the PATH, or only the `py` command is there | Install Python from python.org and tick the option to add it to PATH, then double-click `run.bat` again. [Install Plinkathon](01-install.md) |
 | Your settings are gone after a restart or an upgrade | Plinkathon started with a different data folder, or `settings.json` could not be read and was moved to `settings.broken.json` | Compare the `data folder:` line with the one from before, and copy the old folder back. [Upgrade Plinkathon](10-upgrade.md) |
 
 ## The board in OBS
@@ -85,15 +85,14 @@ These tell you whether the problem is in front of Plinkathon (events are not arr
 
 ## Windows warnings
 
-Nothing on this page asks you to turn off *SmartScreen*, *Smart App Control* or an antivirus. If a fix here seems to need that, use the Python route in [Install Plinkathon](01-install.md) instead.
+Nothing on this page asks you to turn off *SmartScreen*, *Smart App Control* or an antivirus. If a fix here seems to need that, stop there and ask on the project page.
 
 | You see | Why | What to do |
 | :-- | :-- | :-- |
 | *Windows* says it protected your PC when you start `plinkathon.exe` | The exe is not signed yet, so *Windows* has no history for it | Choose *More info*, then *Run anyway*, but only if the zip came from the project page. `SOURCE.txt` in the zip has the link. [Install Plinkathon](01-install.md) |
-| The exe is blocked and there is no *Run anyway* | *Smart App Control* blocks unsigned programs it does not know, or a policy on a work PC does. The *Microsoft* page read for this guide gives no way past it for one program | Use the Python route, which runs from source files. [Install Plinkathon](01-install.md). Whether *Smart App Control* blocks this exe has not been tried |
+| The exe is blocked and there is no *Run anyway* | *Smart App Control* blocks unsigned programs it does not know, or a policy on a work PC does. The *Microsoft* page read for this guide gives no way past it for one program | Try the Python route, which runs from source files. [Install Plinkathon](01-install.md). *Smart App Control* can block a downloaded `run.bat` as well, and neither was tried on a PC that has it on. If it blocks both, use a PC without it |
 | If your antivirus removes `plinkathon.exe` or a file next to it | An unsigned program it does not know can look suspicious to it. This was not seen | Do not turn the antivirus off. Download the zip again from the project page, or use the Python route. [Install Plinkathon](01-install.md) |
 | *PowerShell* refuses to run `run.ps1` | *Windows* refuses scripts that came from the web, and many PCs refuse every script by default | Double-click `run.bat` instead. It works either way, so leave the execution policy as it is. `Unblock-File .\run.ps1` helps only on a PC that already allows local scripts, and only use it for a file you downloaded from the project page. [Install Plinkathon](01-install.md) |
-| `run.ps1` prints an error that names `.venv\Scripts\python.exe` | *Windows* has the `py` command or its placeholder for Python, but no working Python, so the environment was not made, and the script does not check | Install Python, delete the `.venv` folder if there is one, and double-click `run.bat`. [Install Plinkathon](01-install.md) |
 
 ## Still stuck
 
@@ -110,6 +109,7 @@ Never post `settings.json`, `settings.broken.json` (an older copy with the same 
 Checked on 2026-12-20. The rows about the password and the source name were checked on 2026-12-28.
 
 * Run: the three checks, the labels at the top and the **Sub** test, in a Chromium browser driven by a script against a copy of Plinkathon on a spare port. The base time of 0, the happy hour multiplier at 0 and a tier 2 multiplier at 0 each answered `accepted` and dropped nothing, with no row. **Drop balls** off gave a row marked `board off`, **Resubs drop a ball** off answered `ignored`, and the token dialog appeared with **Trust this PC** off. A second copy on a port in use, a bad `PLINKATHON_PORT` and a data folder that is a file gave the messages quoted above.
-* Read but not run: the rest of the rows, from the code (`no animation (queue full)`, the two token messages, the `run.ps1` and `run.bat` messages), from the zip's own `START-HERE.txt` (the *Windows* warning, port and Enter), and from *Microsoft*'s *SmartScreen*, *Smart App Control* and *Unblock-File* pages and *OBS*'s browser source page, on 2026-12-20. *More info* and *Run anyway* are the names in `START-HERE.txt` and in users' reports.
+* Run on 2026-12-28: `run.bat` and `run.ps1` on a PC whose `py` command was made to find no Python, and `run.ps1` with every script refused (the *Restricted* policy).
+* Read but not run: the rest of the rows, from the code (`no animation (queue full)`, the two token messages), from the zip's own `START-HERE.txt` (the *Windows* warning, port and Enter), and from *Microsoft*'s *SmartScreen*, *Smart App Control* and *Unblock-File* pages and *OBS*'s browser source page, on 2026-12-20. *More info* and *Run anyway* are the names in `START-HERE.txt` and in users' reports.
 * Run in real *OBS* 30.2.3 by a script on 2026-12-28: a wrong password, and a source name that *OBS* does not have.
 * Not run: the exe, *Windows* warnings, the other *OBS* rows, *Streamer.bot*, any timer or an antivirus, so those rows say what the sources say and not what was seen. The antivirus row is a possibility and not a finding.
