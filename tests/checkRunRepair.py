@@ -3,7 +3,7 @@
 
 Run it by hand with any Python: python tests/checkRunRepair.py
 A stub stands in for the app and the requirements are empty, so it needs no network. packaging/checkRunScripts.ps1
-starts the real app from a fresh clone. Works in build/runRepair, which it removes. Takes a few minutes.
+starts the real app from a fresh clone. Works in build/runRepair, which it removes. Takes about five minutes.
 """
 
 import os
@@ -71,6 +71,17 @@ def makePythonGone(folder):
     config.write_text("\n".join(f"{name} = {gone.get(name, value)}" for name, _, value in lines))
 
 
+def makeInTheWay(folder):
+    (folder / ".venv").write_text("not a folder")
+
+
+def makeNotExtracted(folder):
+    """Explorer unpacks one file only when it is opened inside the ZIP."""
+    shutil.rmtree(folder / "packaging")
+
+
+noPython = {"PATH": str(Path(os.environ["SystemRoot"], "System32"))}
+batchPython = {"PATH": str(workDir / "shim") + os.pathsep + noPython["PATH"]}
 noLibrary = {"PYTHONHOME": str(workDir / "no library here")}
 
 # name -> how .venv starts out, whether it has to be made again, and the environment variables
@@ -83,6 +94,7 @@ cases = {
     "without pip": (makeWithoutPip, True, {}),
     "cut off in pip": (makeCutInPip, True, {}),
     "python gone": (makePythonGone, True, {}),
+    "python is a batch file": (makeNothing, True, batchPython),
     "folder [new]": (makeNothing, True, {}),
     "damaged": (makeDamaged, True, {}),
     "py finds no python": (makeNothing, True, {"PY_PYTHON": "3.99", "PY_PYTHON3": "3.99"}),
@@ -100,8 +112,16 @@ def makeFolder(folder, make):
     (folder / "plinkathon/__init__.py").write_text("")
     (folder / "plinkathon/__main__.py").write_text("import os, sys\nprint('ran', sys.prefix, 'in', os.getcwd())\n")
     make(folder)
-    if (folder / ".venv").exists():
+    if (folder / ".venv").is_dir():
         (folder / ".venv/marker").write_text("gone once the environment is made again")
+
+
+# name -> how the folder starts out, more variables, what the window has to say
+refusals = {
+    "no python": (makeNothing, noPython, "Python 3.10 or newer is required"),
+    "a file called .venv": (makeInTheWay, {}, "could not be made"),
+    "inside the ZIP": (makeNotExtracted, {}, "Extract the whole ZIP first"),
+}
 
 
 def startScript(shell, folder, variables=None, cwd=None):
@@ -124,6 +144,16 @@ def checkOne(case, shell):
     isKept = (folder / ".venv/marker").exists()
     areNotesKept = make is not makeLink or (folder / "linked/notes.txt").exists()
     return hasRun(folder, output) and isKept is not isMadeAgain and areNotesKept, f"{shell}, {case}", output
+
+
+def checkRefusal(case, shell):
+    make, variables, message = refusals[case]
+    folder = workDir / shell / case
+    makeFolder(folder, make)
+    process = startScript(shell, folder, variables)
+    output = process.communicate(timeout=300)[0]
+    said = [text for _, _, text in refusals.values() if text in " ".join(output.split())]
+    return said == [message] and "Another window" not in output and process.returncode == 1, f"{shell}, {case}: says why and stops", output
 
 
 def checkSecondStart(gapS, shell):
@@ -157,9 +187,13 @@ def main():
     shutil.rmtree(workDir, ignore_errors=True)
     subprocess.run(["py", "-3", "-m", "venv", str(wholeEnv)], check=True)
     subprocess.run(["py", "-3", "-m", "venv", "--without-pip", str(envWithoutPip)], check=True)
+    basePython = subprocess.run(["py", "-3", "-c", "import sys; print(sys.executable)"], check=True, capture_output=True, text=True).stdout.strip()
+    (workDir / "shim").mkdir()
+    (workDir / "shim/python.bat").write_text(f'@"{basePython}" %*\n')  # like the one of pyenv
     jobs = [(checkOne, case, shell) for case in cases for shell in shells if (case, shell) != ("damaged", "run.bat")]  # cmd could open a message box
+    jobs += [(checkRefusal, case, shell) for case in refusals for shell in shells]
     jobs.append((checkNetworkFolder, None, "run.bat"))
-    with ThreadPoolExecutor(6) as pool:
+    with ThreadPoolExecutor(12) as pool:
         results = list(pool.map(lambda job: job[0](*job[1:]), jobs))
     with ThreadPoolExecutor(3) as pool:  # apart from the others, because a busy PC would change what a gap means
         results += pool.map(lambda job: checkSecondStart(*job), [(gapS, shell) for gapS in (0.3, 3) for shell in shells])

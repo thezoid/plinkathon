@@ -14,6 +14,9 @@ Remove-Item Env:PYTHONHOME -ErrorAction SilentlyContinue  # left over from anoth
 $venv = Join-Path $PSScriptRoot ".venv"
 $venvPython = ".\.venv\Scripts\python.exe"
 $check = "packaging\checkPython.py"
+if (-not (Test-Path -LiteralPath "$PSScriptRoot\$check")) {
+  Write-Error "Files of Plinkathon are missing next to run.ps1. Extract the whole ZIP first, then start run.ps1 in the new folder."
+}
 
 # Runs a program and says whether it worked. One that is not there, or is damaged, did not.
 function testRun {
@@ -23,8 +26,7 @@ function testRun {
   return $LASTEXITCODE -eq 0
 }
 
-function setUp {
-  if (testRun $venvPython $check, "env") { return }  # another window may have finished this a moment ago
+function makeEnvironment {
   $hasLauncher = testRun "py" "-3", $check
   if (-not $hasLauncher -and -not (testRun "python" $check)) {
     Write-Error "Python 3.10 or newer is required. Get it from https://www.python.org/downloads/ and tick 'Add to PATH'."
@@ -37,16 +39,16 @@ function setUp {
   }
 }
 
-if (-not (testRun $venvPython $check, "env")) {
-  # The open file is a lock: no second window can open it, and Windows closes it together with this one.
-  try { $lock = [System.IO.File]::Open("$venv.lock", "OpenOrCreate", "Write", "None") } catch {
-    Write-Error "Another window is setting up Plinkathon already, or this folder can't be written to. $($_.Exception.InnerException.Message)"
-  }
-  try { setUp } finally { $lock.Dispose() }
-  Remove-Item -LiteralPath "$venv.lock" -ErrorAction SilentlyContinue
+# The open file is a lock: no second window can open it, and Windows closes it together with this one.
+try { $lock = [System.IO.File]::Open("$venv.lock", "OpenOrCreate", "Write", "None") } catch {
+  Write-Error "Another window is setting up Plinkathon already, or this folder can't be written to. $($_.Exception.InnerException.Message)"
 }
+try {
+  if (-not (testRun $venvPython $check, "env")) { makeEnvironment }
+  & $venvPython -m pip install --disable-pip-version-check -q -r requirements.txt  # without a network the packages that are there will do
+} finally { $lock.Dispose() }
+Remove-Item -LiteralPath "$venv.lock" -ErrorAction SilentlyContinue
 
-& $venvPython -m pip install --disable-pip-version-check -q -r requirements.txt
 $env:PLINKATHON_PORT = "$Port"
 $env:PLINKATHON_OPEN_BROWSER = if ($NoBrowser) { "0" } else { "1" }
 & $venvPython -m plinkathon

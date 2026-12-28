@@ -40,6 +40,7 @@ If something goes wrong:
 | The window says `Python 3.10 or newer is required` and waits for a key | `run.bat` found no usable Python | Install Python from `python.org/downloads`, then double-click `run.bat` again |
 | `Another window is setting up Plinkathon already` | `run.bat` was started twice | Wait for the first window, or close it and double-click `run.bat` again |
 | `Plinkathon can't run from a network folder` | The Plinkathon folder is on another PC or a NAS | Copy the folder to this PC and start it there |
+| `Files of Plinkathon are missing next to run.bat` | `run.bat` was opened inside the ZIP window, where Windows unpacks only that one file | Extract the whole ZIP, then double-click `run.bat` in the new folder |
 | Windows opens the Microsoft Store, or says Python was not found | Windows has a placeholder named Python that is not Python | Install Python from `python.org/downloads` instead |
 
 Python versions: `run.bat` and `run.ps1` were run with Python 3.14.4 on 2026-12-20, and Plinkathon's tests have run on Python 3.13. Python 3.15 was not run, and 3.10 to 3.12 were not run through `run.bat`.

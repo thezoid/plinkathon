@@ -13,5 +13,5 @@ if ! .venv/bin/python packaging/checkPython.py env 2>/dev/null; then
   if [ -L .venv ]; then rm .venv; fi  # only the link, and never what it points to
   python3 -m venv --clear .venv
 fi
-.venv/bin/python -m pip install --disable-pip-version-check -q -r requirements.txt
+.venv/bin/python -m pip install --disable-pip-version-check -q -r requirements.txt || echo "Starting with the packages that are here." >&2  # no network, or made with uv, which leaves pip out
 exec .venv/bin/python -m plinkathon

@@ -140,7 +140,7 @@ Inside the intake, `isKickSource` and `InboundEvent.isTierless` mark the unit, a
 | `plinkathon/static/twitchcopy.js` | The one table of Twitch strings the card and pill show. No text from Twitch is ever displayed, so every string is a row here chosen by a status word or a fixed failure code |
 | `plinkathon/static/twitchcard.css` | The card's rules, kept out of `dashboard.css` |
 | `plinkathon/themes/` | Example theme files, copied to `data/themes` on first run |
-| `packaging/` | Windows zip: `build.ps1` (PyInstaller, one folder, console, no UPX), `smokeTest.ps1` (proves the zip), `checkRunScripts.ps1` (proves `run.ps1` and `run.bat` from a fresh clone; `tests/checkRunRepair.py` proves them on a broken `.venv` and on a second start), `checkPython.py` (the test those scripts and `run.sh` use to accept a Python or a `.venv`), the lock file, notices. Build tools only, never an app dependency |
+| `packaging/` | Windows zip: `build.ps1` (PyInstaller, one folder, console, no UPX), `smokeTest.ps1` (proves the zip), `checkRunScripts.ps1` (proves `run.ps1` and `run.bat` from a fresh clone; `tests/checkRunRepair.py` proves them on a broken `.venv`, on a second start and on what they say when they can't go on), `checkPython.py` (the test those scripts and `run.sh` use to accept a Python or a `.venv`), the lock file, notices. Build tools only, never an app dependency |
 | `.github/workflows/release.yml` | Builds and tests the wheel and the zip on GitHub when a release part changes. Publishes only for a pushed tag that equals the version (decision 28) |
 
 ## `/ws` messages
