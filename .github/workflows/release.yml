@@ -44,11 +44,14 @@ jobs:
         shell: pwsh
         run: build\venv\Scripts\python.exe -m pip wheel --disable-pip-version-check --no-build-isolation --no-deps --wheel-dir dist .
       - name: Check that the wheel holds every file of the package
-        shell: pwsh
+        shell: python
         run: |
-          $inWheel = python -c "import glob, zipfile; print(*zipfile.ZipFile(glob.glob('dist/*.whl')[0]).namelist(), sep='\n')" | Where-Object { $_ -like 'plinkathon/*' }
-          $different = Compare-Object @(git ls-files plinkathon) @($inWheel)
-          if ($different) { throw "The wheel and the plinkathon folder differ: $($different | ForEach-Object { "$($_.InputObject) $($_.SideIndicator)" })" }
+          import glob, subprocess, sys, zipfile
+          listed = subprocess.run(["git", "ls-files", "-z", "plinkathon"], capture_output=True, check=True).stdout.decode()
+          inGit = {name for name in listed.split("\0") if name}
+          inWheel = {name for name in zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist() if name.startswith("plinkathon/")}
+          if inGit != inWheel:
+              sys.exit(f"The wheel and the plinkathon folder differ: missing {sorted(inGit - inWheel)}, extra {sorted(inWheel - inGit)}")
       - name: Refuse a changed tree and write the checksums of both files
         shell: pwsh
         run: |
