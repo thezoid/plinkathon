@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from test_eventsub import subscribeEvent
 
 import plinkathon.app as appModule
-from plinkathon.config import Settings, widget
+from plinkathon.config import Settings, SettingsStore, widget
 from plinkathon.tokens import TokenSet
 from plinkathon.twitch import TwitchSource
 from plinkathon.twitchauth import DeviceStart
@@ -127,6 +127,29 @@ def testHeaderNamesStayInOrderAndValuesGo(client):
 )
 def testPartialDraftsExportUnchanged(client, draft):
     assert exportOf(client, draft) == draft
+
+
+def testABrokenSettingsFileIsNamedWithoutItsValues(tmp_path, capsys):
+    stored = Settings().model_dump()
+    stored["access"]["apiToken"] = {"nested": "fake-api-token"}
+    stored["obs"]["password"] = ["fake-obs-password"]
+    stored["outputs"]["targets"] = [{"name": "Timer", "headers": {"Authorization": "fake-header-key"}}]
+    target = tmp_path / "settings.json"
+    target.write_text(json.dumps(stored), encoding="utf-8")
+    SettingsStore(target)
+    line = capsys.readouterr().out
+    assert "fake-" not in line
+    for name in ("access.apiToken", "obs.password", "outputs.targets.0.headers", "settings.broken.json"):
+        assert name in line
+    assert json.loads((tmp_path / "settings.broken.json").read_text(encoding="utf-8")) == stored
+
+
+def testASettingsFileThatIsNotJsonIsNamedWithoutItsText(tmp_path, capsys):
+    target = tmp_path / "settings.json"
+    target.write_text('{"access": {"apiToken": "fake-api-token", }', encoding="utf-8")
+    SettingsStore(target)
+    line = capsys.readouterr().out
+    assert "fake-" not in line and "Invalid JSON" in line
 
 
 def testExportNeedsAccess(client):

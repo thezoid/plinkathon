@@ -32,7 +32,7 @@ import secrets
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationError, ValidationInfo, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
 from . import keyframes, paths
@@ -672,6 +672,14 @@ class Settings(BaseModel):
         }
 
 
+def loadProblem(err: Exception) -> str:
+    """What is wrong with a settings file, by setting name. Never the value: it can be a token or a password."""
+    if not isinstance(err, ValidationError):
+        return type(err).__name__
+    problems = err.errors(include_url=False, include_input=False, include_context=False)
+    return "; ".join(": ".join(filter(None, [".".join(map(str, p["loc"])), p["msg"]])) for p in problems)
+
+
 def atomicWriteJson(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
@@ -691,7 +699,7 @@ class SettingsStore:
             except Exception as err:  # bad hand edit: keep a copy, start fresh
                 backup = self.path.with_suffix(".broken.json")
                 os.replace(self.path, backup)
-                print(f"[plinkathon] settings.json was invalid ({err}); moved to {backup.name}")
+                print(f"[plinkathon] settings.json was invalid ({loadProblem(err)}); moved to {backup.name}")
         settings = Settings()
         atomicWriteJson(self.path, settings.model_dump())
         return settings

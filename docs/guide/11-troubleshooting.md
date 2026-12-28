@@ -99,7 +99,7 @@ Nothing on this page asks you to turn off *SmartScreen*, *Smart App Control* or 
 Open an issue on the project page, `https://github.com/thezoid/plinkathon/issues`. Write down:
 
 * What you did and what you expected.
-* The text of the Plinkathon window, copied from it. Read it before you post it. Take out your Windows user name wherever a folder path shows it (the `data folder:` line, the line that says `ready` and any error text), and anything after `token=`. If it says `settings.json was invalid`, also take out everything after `input_value=`, because that can quote a password or a token. In lines that start with `[plinkathon] output`, take out viewer names and anything that looks like a key.
+* The text of the Plinkathon window, copied from it. Read it before you post it. Take out your Windows user name wherever a folder path shows it (the `data folder:` line, the line that says `ready` and any error text), and anything after `token=`. In lines that start with `[plinkathon] output`, take out viewer names and anything that looks like a key.
 * The version, from the dashboard footer or from `http://127.0.0.1:8777/api/health` (use your own port if it is not 8777).
 
 Never post `settings.json`, `settings.broken.json` (an older copy with the same secrets), `tokens.json`, `results.jsonl` (it names your viewers), your API token, an *OBS* password, or an address or header that holds a key.
