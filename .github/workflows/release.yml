@@ -43,12 +43,12 @@ jobs:
       - name: Build the wheel with the pinned build tools
         shell: pwsh
         run: build\venv\Scripts\python.exe -m pip wheel --disable-pip-version-check --no-build-isolation --no-deps --wheel-dir dist .
-      - name: Refuse a changed tree and write the checksums
+      - name: Refuse a changed tree and write the checksums of both files
         shell: pwsh
         run: |
           $changes = git status --porcelain
           if ($changes) { throw "The build changed tracked files or left new ones: $changes" }
-          $lines = Get-ChildItem dist -File | Sort-Object Name | ForEach-Object { "$((Get-FileHash -Algorithm SHA256 $_).Hash.ToLower())  $($_.Name)" }
+          $lines = Get-ChildItem dist\*.whl, dist\*.zip | Sort-Object Name | ForEach-Object { "$((Get-FileHash -Algorithm SHA256 $_).Hash.ToLower())  $($_.Name)" }
           if ($lines.Count -ne 2) { throw "Expected the zip and the wheel in dist, found: $lines" }
           [System.IO.File]::WriteAllText("$PWD\dist\SHA256SUMS.txt", ($lines -join "`n") + "`n")
           $lines

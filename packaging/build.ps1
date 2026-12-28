@@ -212,7 +212,7 @@ function makeZip {
   if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
   writeZip $stage $zip
   $hash = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLower()
-  writeText (Join-Path $dist "SHA256SUMS") "$hash  $($info.name).zip`n"
+  writeText (Join-Path $dist "SHA256SUMS.txt") "$hash  $($info.name).zip`n"
   return $zip
 }
 
