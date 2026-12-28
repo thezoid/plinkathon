@@ -10,26 +10,43 @@ param(
 $ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
 
-# pip is the last thing a new environment gets, so without it the setup was cut off. This is also false when the Python it was made with is gone.
-function testEnvironment {
-  if (-not (Test-Path ".venv\Scripts\python.exe")) { return $false }
-  & .\.venv\Scripts\python.exe -c "import importlib.metadata as m; raise SystemExit(not any(d.files for d in m.distributions(name='pip')))"
+Remove-Item Env:PYTHONHOME -ErrorAction SilentlyContinue  # left over from another program, it gives this Python the wrong standard library
+$venv = Join-Path $PSScriptRoot ".venv"
+$venvPython = ".\.venv\Scripts\python.exe"
+$check = "packaging\checkPython.py"
+
+# Runs a program and says whether it worked. One that is not there, or is damaged, did not.
+function testRun {
+  param([string]$program, [string[]]$arguments)
+  $ErrorActionPreference = "SilentlyContinue"
+  try { & $program @arguments 2>&1 | Out-Null } catch { return $false }
   return $LASTEXITCODE -eq 0
 }
 
-if (-not (testEnvironment)) {
-  Write-Host "Setting up Plinkathon for the first time..."
-  # Works in Windows PowerShell 5.1 and PowerShell 7
-  $launcher = Get-Command py -ErrorAction SilentlyContinue
-  $python = Get-Command python -ErrorAction SilentlyContinue
-  if ($launcher) { & $launcher.Source -3 -m venv --clear .venv }
-  if ($python -and -not (testEnvironment)) { & $python.Source -m venv --clear .venv }  # no py launcher, or one that finds no Python
-  if (-not (testEnvironment)) {
+function setUp {
+  if (testRun $venvPython $check, "env") { return }  # another window may have finished this a moment ago
+  $hasLauncher = testRun "py" "-3", $check
+  if (-not $hasLauncher -and -not (testRun "python" $check)) {
     Write-Error "Python 3.10 or newer is required. Get it from https://www.python.org/downloads/ and tick 'Add to PATH'."
+  }
+  try { [System.IO.Directory]::Delete($venv) } catch { }  # removes .venv only when it is a link (or empty), and never what the link points to
+  Write-Host "Setting up Plinkathon for the first time..."
+  if ($hasLauncher) { & py -3 -m venv --clear .venv } else { & python -m venv --clear .venv }
+  if (-not (testRun $venvPython $check, "env")) {
+    Write-Error "The .venv folder in the Plinkathon folder could not be made. The lines above say why."
   }
 }
 
-& .\.venv\Scripts\python.exe -m pip install --disable-pip-version-check -q -r requirements.txt
+if (-not (testRun $venvPython $check, "env")) {
+  # The open file is a lock: no second window can open it, and Windows closes it together with this one.
+  try { $lock = [System.IO.File]::Open("$venv.lock", "OpenOrCreate", "Write", "None") } catch {
+    Write-Error "Another window is setting up Plinkathon already, or this folder can't be written to. $($_.Exception.InnerException.Message)"
+  }
+  try { setUp } finally { $lock.Dispose() }
+  Remove-Item -LiteralPath "$venv.lock" -ErrorAction SilentlyContinue
+}
+
+& $venvPython -m pip install --disable-pip-version-check -q -r requirements.txt
 $env:PLINKATHON_PORT = "$Port"
 $env:PLINKATHON_OPEN_BROWSER = if ($NoBrowser) { "0" } else { "1" }
-& .\.venv\Scripts\python.exe -m plinkathon
+& $venvPython -m plinkathon
