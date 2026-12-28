@@ -71,7 +71,7 @@ Plans:
 - [x] 02-02-PLAN.md: tests/checkObs.py and the runs on OBS 30.2.3 and 33.0.3 (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 02-03-PLAN.md: Records, guide pages, owner queue and the phase gate (wave 3)
+- [x] 02-03-PLAN.md: Records, guide pages, owner queue and the phase gate (wave 3)
 
 ### Phase 3: Slot effects and sound packs
 **Goal**: A streamer can make the board sound and look their own: audio files replace the synthesized sounds, and each slot can land with its own sound, confetti and floating number color
@@ -264,7 +264,7 @@ Plans:
 - [x] 08-02-PLAN.md: The release workflow and its dry run (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 08-03-PLAN.md: The search for private data, the links and the gate (wave 2)
+- [x] 08-03-PLAN.md: The search for private data, the links and the gate (wave 2)
 
 **Wave 3** *(waits for the owner: the bundle, the merges to main, the first tag)*
 - [ ] 08-04-PLAN.md: CI from the owner's bundle and the first release (wave 3)
@@ -279,10 +279,13 @@ Phase 2 needs the owner to have installed OBS and Streamer.bot, and no later pha
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundations and Windows download | 5/5 | In Progress | - |
-| 2. Real-world verification | 0/0 | Not started | - |
+| 2. Real-world verification | 3/3 | In Progress | - |
 | 3. Slot effects and sound packs | 7/7 | In Progress | - |
 | 4. Bigger moments | 7/7 | In Progress | - |
 | 5. Timer presets | 5/5 | In Progress | - |
 | 6. Native Twitch intake | 7/7 | In Progress | - |
 | 7. Kick through Streamer.bot | 2/2 | In Progress | - |
-| 8. Public repo and release | 0/0 | Not started | - |
+| 07.1 Setup guide | 5/5 | In Progress | - |
+| 8. Public repo and release | 3/4 | In Progress | - |
+
+Phases 1 to 7 and 07.1 are built, and each waits for checks only the owner can do. Plan 08-04 waits for the owner too. `.planning/v1.0-MILESTONE-AUDIT.md` has the state per requirement.

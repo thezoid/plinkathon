@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.0
-current_phase: 2
-current_phase_name: Real-world verification
+current_phase: 8
+current_phase_name: Public repo and release
 status: executing
-stopped_at: Paused in plan 02-02, see .planning/HANDOFF.json
-last_updated: "2026-12-21T11:24:57.857Z"
-last_activity: 2026-12-21
-last_activity_desc: Phase 02 execution started
-state_head: a87f6e0987f0d08e827f92a3295c4da2a9ed8476
+stopped_at: Plan 08-04 waits for the owner, see .planning/HUMAN-QUEUE.md
+last_updated: "2026-12-28T19:24:35.000Z"
+last_activity: 2026-12-28
+last_activity_desc: Phase 2 finished for OBS, phase 8 done up to the owner's part, milestone audited
+state_head: 089cd5b4820189b9d18c00449aabdd3318b2f5ee
 progress:
   total_phases: 9
   completed_phases: 0
-  total_plans: 41
-  completed_plans: 39
+  total_plans: 45
+  completed_plans: 44
 ---
 
 # Project State
@@ -23,16 +23,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-08)
 
 **Core value:** A streamer can make the board their own without touching code, and every sub reliably becomes a ball on stream and the right number of seconds in their timer.
-**Current focus:** Phase 2, real-world verification
+**Current focus:** Phase 8, the owner's part of the first release
 
 ## Current Position
 
-Phase: 02 (Real-world verification), executing
-Plan: 2 of 3
-Status: Paused in plan 02-02, the audio fix is unfinished (see .planning/HANDOFF.json)
-Last activity: 2026-12-21, OBS runs on 30.2.3 and 33.0.3
+Phase: 08 (Public repo and release), waiting for the owner
+Plan: 4 of 4
+Status: Plan 08-04 needs the GitHub files bundle, a merge to main and the first tag (see .planning/HUMAN-QUEUE.md)
+Last activity: 2026-12-28, milestone audit: 36 of 40 requirements met, the other 4 wait for the owner
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█████████░] 97%
 
 ## Performance Metrics
 

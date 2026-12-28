@@ -13,12 +13,12 @@
 
 ### Verification
 
-- [ ] **VER-01**: The overlay runs as a browser source in OBS 30 and in current OBS with transparency, entrance, drops, sound and exit working
-- [ ] **VER-02**: The overlay's idle CPU cost in OBS is measured and recorded
-- [ ] **VER-03**: Text updates, media triggers and custom events work against real OBS with password auth
+- [x] **VER-01**: The overlay runs as a browser source in OBS 30 and in current OBS with transparency, entrance, drops, sound and exit working
+- [x] **VER-02**: The overlay's idle CPU cost in OBS is measured and recorded
+- [x] **VER-03**: Text updates, media triggers and custom events work against real OBS with password auth
 - [ ] **VER-04**: A sub sent from a real Streamer.bot action drops a ball, and the result arrives in a Streamer.bot action with the right seconds
 - [x] **VER-05**: `run.bat` and `run.ps1` start the app from a fresh clone in Windows PowerShell 5.1 and PowerShell 7
-- [ ] **VER-06**: After an app upgrade, OBS loads the new overlay without the streamer clearing a cache
+- [x] **VER-06**: After an app upgrade, OBS loads the new overlay without the streamer clearing a cache
 
 ### Release
 
@@ -26,13 +26,13 @@
 - [ ] **REL-02**: A streamer can download a zip, unzip it and start Plinkathon on Windows without Python
 - [ ] **REL-03**: Pushing a `v*` tag builds the wheel and Windows zip, checks that the built exe starts, and attaches both to a GitHub release with notes and checksums
 - [x] **REL-04**: The Windows zip carries the license, a link to its exact source and third-party notices
-- [ ] **REL-05**: The README shows an overlay GIF and a dashboard screenshot, and explains the SmartScreen warning
+- [x] **REL-05**: The README shows an overlay GIF and a dashboard screenshot, and explains the SmartScreen warning
 
 ### Setup guide
 
-- [ ] **DOC-01**: A streamer can follow a step-by-step guide in `docs/guide/` from download to the first ball on stream
-- [ ] **DOC-02**: Every v1 feature has a guide page with numbered steps, exact UI names and what success looks like
-- [ ] **DOC-03**: The guide shows how to register your own Twitch app and connect it, because Plinkathon ships no Client ID
+- [x] **DOC-01**: A streamer can follow a step-by-step guide in `docs/guide/` from download to the first ball on stream
+- [x] **DOC-02**: Every v1 feature has a guide page with numbered steps, exact UI names and what success looks like
+- [x] **DOC-03**: The guide shows how to register your own Twitch app and connect it, because Plinkathon ships no Client ID
 
 ### Slot effects
 
@@ -103,20 +103,20 @@ Each v1 requirement maps to exactly one phase.
 | FND-01 | Phase 1 | Complete |
 | FND-02 | Phase 1 | Complete |
 | FND-03 | Phase 1 | Complete |
-| VER-01 | Phase 2 | Pending |
-| VER-02 | Phase 2 | Pending |
-| VER-03 | Phase 2 | Pending |
+| VER-01 | Phase 2 | Complete |
+| VER-02 | Phase 2 | Complete |
+| VER-03 | Phase 2 | Complete |
 | VER-04 | Phase 2 | Pending |
 | VER-05 | Phase 1 | Complete |
-| VER-06 | Phase 2 | Pending |
+| VER-06 | Phase 2 | Complete |
 | REL-01 | Phase 8 | Pending |
 | REL-02 | Phase 1 | Pending |
 | REL-03 | Phase 8 | Pending |
 | REL-04 | Phase 1 | Complete |
-| REL-05 | Phase 8 | Pending |
-| DOC-01 | Phase 07.1 | Pending |
-| DOC-02 | Phase 07.1 | Pending |
-| DOC-03 | Phase 07.1 | Pending |
+| REL-05 | Phase 8 | Complete |
+| DOC-01 | Phase 07.1 | Complete |
+| DOC-02 | Phase 07.1 | Complete |
+| DOC-03 | Phase 07.1 | Complete |
 | SLOT-01 | Phase 3 | Complete |
 | SLOT-02 | Phase 3 | Complete |
 | SLOT-03 | Phase 3 | Complete |

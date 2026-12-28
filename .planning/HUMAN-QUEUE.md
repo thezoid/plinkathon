@@ -3,10 +3,11 @@
 UAT board: https://claude.ai/artifact/1YJiLZbe5F9sRaiuEgcckL#plinkathon
 
 ## Run summary
-Autonomous run on branch `worktree-auto-20261220-171904` (stacked on gsd/phase-06-native-twitch-intake). Phases 1, 3, 4, 5, 6, 7 and 07.1 are built. Phase 2 is done for OBS: the board runs in real OBS 30.2.3 and 33.0.3, and texts, clips and custom events work against 30.2.3.
-Those runs found that the first ball of a stream could hang on the first peg with sound on. That is fixed. Three older faults are fixed too: a board that skipped its entrance, an import that could replace your token, and an error line that quoted passwords.
-Nothing ran in Streamer.bot, against real Twitch or against a live Kick channel. Those checks are below.
-Most decisions below are taken and in the build, so they can wait. Nothing is pushed to main, merged or published.
+Autonomous run on branch `worktree-auto-20261220-171904`, checked at `089cd5b`: 700 tests, 16 browser scripts and the smoke test of the Windows zip pass. Everything that can be built without you is built: 36 of 40 requirements are met. The other four need Streamer.bot on your PC, your GitHub files bundle, the merge to main and the first tag.
+Phase 2 is done for OBS: the board runs in real OBS 30.2.3 and 33.0.3. Phase 8 is done up to your part: the README has its clip and picture, and the release workflow builds on GitHub without publishing.
+The reviews found faults a streamer would have met, all fixed: the first ball of a stream could hang on the first peg, a restart during a drop could lose or double its time without a word, a file held by a backup or antivirus could cost results, and `run.bat` never recovered from a first start that was cut off.
+Nothing ran in Streamer.bot, against real Twitch or against a live Kick channel. Those checks are below. Nothing is pushed to main, merged or published.
+Start with "Release: one pull request to main". Most decisions below are taken and in the build, so they can wait.
 
 ### Release: one pull request to main
 - Type: publish
@@ -16,7 +17,6 @@ Most decisions below are taken and in the build, so they can wait. Nothing is pu
   - Expect: a draft PR URL on github.com/thezoid/plinkathon.
 - Step: When you are happy with it, press Ready for review on that page (a draft can't be merged), then Squash and merge. Any other kind of merge also carries the old planning notes from "8: Windows profile name in branch history" into main.
   - Expect: one new commit on main, and https://github.com/thezoid/plinkathon/blob/main/docs/guide/README.md opens.
-- Status: later
 
 ### 1: Settings import and secrets
 - Type: decision
