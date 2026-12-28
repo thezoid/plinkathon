@@ -141,6 +141,13 @@ def checkMoveTwitch(page, port, folder):
     page.set_input_files("#importFile", str(moved))
     message = waitForToast(page, "Imported 1 section.")
     report("a new PC takes the Twitch Client ID from the file", page.evaluate("ui.draft.twitch.clientId") == "fakeMovedClientId" and "keeps" not in message, message)
+    call(port, "PUT", "/api/settings", {"twitch": {"clientId": "fakeOwnClientId"}})
+    page.reload()
+    page.wait_for_selector("#tab-outputs")
+    page.evaluate("ui.draft.twitch.clientId = ''")
+    page.set_input_files("#importFile", str(moved))
+    message = waitForToast(page, "Imported 1 section.")
+    report("an emptied Client ID field takes the one from the file", page.evaluate("ui.draft.twitch.clientId") == "fakeMovedClientId" and "keeps" not in message, message)
 
 
 def checkUnshowable(page, folder):

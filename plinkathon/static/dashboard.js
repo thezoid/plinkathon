@@ -885,8 +885,8 @@ async function importSettings(file) {
     if (known.map((s) => dropSecrets(s, data[s])).includes(true)) kept.push("its own token and passwords");
     // The password stays on this PC, so the address it is sent to stays too: a file from someone else can't point it at their computer.
     if (known.includes("obs") && dropOwn("obs", data.obs, ["host", "port"])) kept.push("its own OBS host and port");
-    // Saving another Client ID, or none, signs out of Twitch.
-    if (known.includes("twitch") && ui.saved.twitch.clientId && dropOwn("twitch", data.twitch, ["clientId"])) kept.push("its own Twitch Client ID");
+    // Saving another Client ID, or none, signs out of Twitch. An emptied field asks for a new one.
+    if (known.includes("twitch") && ui.saved.twitch.clientId && ui.draft.twitch.clientId && dropOwn("twitch", data.twitch, ["clientId"])) kept.push("its own Twitch Client ID");
     let needsHeaders = false;
     let badTargets = false;
     let skippedTargets = false;
