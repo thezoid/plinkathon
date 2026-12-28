@@ -18,7 +18,10 @@ The steps below use `http://127.0.0.1:8777`. If your Plinkathon window prints a 
 
    ![The Widget panel of the dashboard with the board preview, the Show on stream for 10 s button and the four links, each with a Copy button.](images/widget-links.png)
 
-2. In *OBS*, find the *Sources* box and press the + under it. Choose *Browser*. If *OBS* asks for a name, any name works.
+2. In *OBS*, find the *Sources* box and press the + under it. The next step depends on your version:
+
+   * *OBS* 33: pick *Browser* in the *Source Type* list, then press *Add a new Browser*.
+   * *OBS* 32 and older: choose *Browser* in the menu. A window named *Create/Select Source* asks for a name. Any name works, so confirm it.
 
    You should see a window with fields named *URL*, *Width* and *Height*, among others.
 
@@ -66,8 +69,9 @@ If the source stays blank, shows an error or has no sound, [When something is wr
 
 ## What was checked
 
-Checked on 2026-12-20.
+Checked on 2026-12-28.
 
-* Run: the dashboard steps (**Copy**, the top bar, **Show on stream for 10 s**, **Sub**, and turning off **Hide the widget when nothing is happening**), with a script-driven Chromium browser standing in for the *OBS* source, against a copy of Plinkathon on a spare port with a scratch data folder.
-* Read but not run: the *OBS* names (the + under *Sources*, *Browser*, *URL*, *Width*, *Height*, *Control audio via OBS* and *Shutdown source when not visible*), in the *OBS 33.0* documentation and source on 2026-12-20. They were not compared with *OBS 30*.
-* Not run: *OBS* itself, so the window that opens after *Browser*, how a confirmed source looks, and the audio mixer have not been seen. The *OBS* documentation does not say why to leave *Shutdown source when not visible* off, so this page gives no reason.
+* Run in real *OBS*, 30.2.3 and 33.0.3, on *Windows 11*, by a script that puts the browser source into a scene file and starts *OBS* with it: 640 by 900, *Control audio via OBS* on and *Shutdown source when not visible* off. In both versions the source was fully transparent while the board was hidden, the board came in, balls dropped and landed with sound, and it was transparent again after the board left. Pictures from both versions were looked at. In 30.2.3 the sound level was also read from *OBS* itself. In 33.0.3 it was not.
+* Run on 2026-12-20: the dashboard steps (**Copy**, the top bar, **Show on stream for 10 s**, **Sub**, and turning off **Hide the widget when nothing is happening**), with a script-driven Chromium browser standing in for the *OBS* source.
+* Read but not run: the clicks in *OBS*. The names are from the English text files that come with 30.2.3 and 33.0.3, and the order of the clicks in step 2 is from the source code of 33.0.3. The window in step 2 changed between 32.1.0 and 33.0.0.
+* The *OBS* documentation does not say why to leave *Shutdown source when not visible* off, so this page gives no reason.

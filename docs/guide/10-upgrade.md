@@ -90,8 +90,9 @@ A dashboard that was open during the upgrade does not load itself, so nothing yo
 
 ## What was checked
 
-Checked on 2026-12-20, against version 0.2.0.
+Checked on 2026-12-20, against version 0.2.0. The part about *OBS* was checked on 2026-12-28.
 
+* Run in real *OBS* 30.2.3 and 33.0.3 by a script: a copy with the made-up version 0.0.1 was replaced by one with 0.0.2 on the same port, and the open board loaded the new one by itself.
 * Run: two scratch data folders and two spare ports. A new, empty folder started with a default base time and a new API token. The same folder with the old one copied in before the first start kept the base time and the API token. A `settings.json` that was not valid JSON was moved to `settings.broken.json` and Plinkathon started with defaults. Three balls waiting at a stop dropped again after a restart. All three were 1x before and after, so this shows little about other results. The run scripts were started from a fresh copy and their data folder read by `packaging/checkRunScripts.ps1` earlier today, and the exe by its smoke test, `packaging/smokeTest.ps1`, in the phase that built it.
-* Read but not run: the folder rules for the exe and for pip (from `plinkathon/paths.py` and the README), what pip prints, and the Docker steps (from `docker-compose.yml`). That Compose ties the volume to the folder name was read in the Compose documentation, and the volume name was not looked at on a running install.
+* Read but not run: the exception for 0.2.0 and older (from the code), the folder rules for the exe and for pip (from `plinkathon/paths.py` and the README), what pip prints, and the Docker steps (from `docker-compose.yml`). That Compose ties the volume to the folder name was read in the Compose documentation, and the volume name was not looked at on a running install.
 * Not run: a real upgrade from one published version to the next, since there is no earlier release. The `git pull` route was not run.

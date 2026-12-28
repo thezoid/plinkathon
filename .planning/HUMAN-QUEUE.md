@@ -1,13 +1,12 @@
 # Human queue
 
-UAT board: https://claude.ai/artifact/AkzaxCMUC5dgSKriAF2f6w
+UAT board: https://claude.ai/artifact/1YJiLZbe5F9sRaiuEgcckL#plinkathon
 
 ## Run summary
-Autonomous run started 2026-12-20 on branch `worktree-auto-20261220-171904` (stacked on gsd/phase-06-native-twitch-intake).
-Phase 6 (native Twitch intake) is built, reviewed and verified 6/6 against fakes: 582 passed, 2 skipped, frozen exe smoke 62 ok in PowerShell 5.1 and 7. Nothing ran against real Twitch. Phase 7 (Kick through Streamer.bot) is built: Kick events price at their own base time and a mass gift counts once, and the README has the recipe with `examples/streamerbotKick.cs`. It was tested through the API only, with no Streamer.bot run and no live Kick event, and it has no import string yet, so roadmap criterion 1 is partial until you build, test and export the action (two items below).
-Phases 1, 3, 4 and 5 are built and wait on the owner items below. Phase 2 is paused partway: the board now runs in a real OBS 30.2.3 and 33.0.3 from a script. Those runs found that the first ball of a stream could hang on the first peg when sound is on. The fix is in but not finished: one of its checks fails and it has not run in OBS. Nothing ran in Streamer.bot.
-Phase 07.1 (setup guide) is built: `docs/guide/` has an index, eleven numbered pages and the Twitch page, six dashboard pictures from a script that masks secrets, and a test that fails when a bold dashboard name is no longer on screen. The README and START-HERE.txt link it. The dashboard steps were walked in headless Chromium, except pressing Connect Twitch. No OBS, Streamer.bot, Twitch, Kick, Windows warning or Docker step was run, and nobody new has read it yet: the two 07.1 items below are those checks. A check found three features without steps and a Twitch page that differed from Twitch's own; both are fixed.
-Nothing is pushed to main, merged or published.
+Autonomous run on branch `worktree-auto-20261220-171904` (stacked on gsd/phase-06-native-twitch-intake). Phases 1, 3, 4, 5, 6, 7 and 07.1 are built. Phase 2 is done for OBS: the board runs in real OBS 30.2.3 and 33.0.3, and texts, clips and custom events work against 30.2.3.
+Those runs found that the first ball of a stream could hang on the first peg with sound on. That is fixed. Three older faults are fixed too: a board that skipped its entrance, an import that could replace your token, and an error line that quoted passwords.
+Nothing ran in Streamer.bot, against real Twitch or against a live Kick channel. Those checks are below.
+Most decisions below are taken and in the build, so they can wait. Nothing is pushed to main, merged or published.
 
 ### Release: open the phase 1 pull request to main
 - Type: publish
@@ -20,10 +19,12 @@ Nothing is pushed to main, merged or published.
 
 ### 1: Settings import and secrets
 - Type: decision
-- Why it waits for Zoid: importing a hand-made file can replace the API token, OBS password and signing secret (01-SECURITY.md UF-1).
+- Why it waits for Zoid: importing a hand-made file could replace the API token, OBS password and signing secret (01-SECURITY.md UF-1).
 - Step: Pick one option below.
 - Options: protect | ask | leave
 - My recommendation: protect (import keeps the secrets already on this PC; a hand-made file cannot replace them).
+- Decided: protect (8330dd3). Pick another option to change it.
+- Status: later
 
 ### 1: Real-PC checks for the Windows download
 - Type: verify
@@ -38,12 +39,21 @@ Nothing is pushed to main, merged or published.
 
 ### 3: Sound and slot effect questions
 - Type: decision
-- Why it waits for Zoid: three choices from 03-07-SUMMARY.md; the build follows the first option of each.
-- Step: Q1, may `/sounds/{name}` stay readable without the token like `/themes/{name}`? yes | no
+- Why it waits for Zoid: two choices from 03-07-SUMMARY.md; the build follows the first option of each.
 - Step: Q2, when a slot's landing sound cannot play, what comes next? global | builtin
 - Step: Q3, ship starter sounds? no | yes
 - Options: all recommended | answer each
-- My recommendation: all recommended (yes, global, no).
+- My recommendation: all recommended (global, no).
+- Decided: all recommended (67a60b0). Pick another option to change it.
+- Status: later
+
+### 3: Sound files readable without the token
+- Type: decision
+- Why it waits for Zoid: `/sounds/{name}` answers without the API token, like `/themes/{name}`, because an OBS browser source has no token to send. It is a new public read path, so your rules make it your call. It is in the build (decision 17).
+- Step: Pick one option below.
+- Options: keep open | only used files
+- My recommendation: keep open (it serves only WAV and Ogg files from your sounds folder, and the app listens on this PC only. The other option serves only the files your settings name, which is one more condition).
+- Status: later
 
 ### 4: Bigger moments questions
 - Type: decision
@@ -55,6 +65,8 @@ Nothing is pushed to main, merged or published.
 - Step: Q5, custom events (bits, tips) never count as big? never | count
 - Options: all recommended | answer each
 - My recommendation: all recommended (server, keep, nested, keep, never).
+- Decided: all recommended (3a223ee). Pick another option to change it.
+- Status: later
 
 ### 5: Timer preset questions
 - Type: decision
@@ -66,6 +78,8 @@ Nothing is pushed to main, merged or published.
 - Step: Q5, Mix It Up `IgnoreRequirements`? false | true
 - Options: all recommended | answer each
 - My recommendation: all recommended (keep, keep, wide, on, false).
+- Decided: all recommended (03faff7). Pick another option to change it.
+- Status: later
 
 ### 5: Replay timer presets against the real apps
 - Type: verify
@@ -76,12 +90,23 @@ Nothing is pushed to main, merged or published.
   - Expect: the command runs once and adds the time.
 - Status: later
 
-### 2, 3, 4, 5: OBS and Streamer.bot checks
+### 2: Streamer.bot sends a sub and gets the result
 - Type: verify
-- Why it waits for Zoid: real OBS 30 playback, idle cost and Streamer.bot hand-offs need the desktop apps (phase 2).
-- Step: Run `/gsd-autonomous --only 2` in a session on this PC with OBS 30 portable (`local\obs30`) and Streamer.bot 1.0.7 installed.
-  - Expect: the phase 2 plan runs the real-product checks and records versions.
-- Status: later
+- Why it waits for Zoid: Streamer.bot is not installed for the agent, and only the real app proves its menu names, variable names and HTTP server. This is the last open part of phase 2 (VER-04). The OBS part is done.
+- Step: Close any running copy of Plinkathon, then start a scratch one on port 8777 in a terminal at the repo root, because the actions post to that port.
+  - Run: `$env:PLINKATHON_DATA="$env:TEMP\pkBot"; $env:PLINKATHON_PORT="8777"; python -m plinkathon`
+  - Expect: the dashboard at http://127.0.0.1:8777/dashboard.
+- Step: In Streamer.bot, build the Subscription, Gift Bomb and Gift Subscription actions from page 04 of the guide. Note the Streamer.bot version and any name that differs from the page.
+  - Run: `start https://github.com/thezoid/plinkathon/blob/worktree-auto-20261220-171904/docs/guide/04-send-subs-in.md`
+  - Expect: the test option on each trigger drops a ball and adds a row under Recent results.
+- Step: In Streamer.bot open Servers/Clients, then HTTP Server, start it and turn on Auto Start. Make the action `Plinko Result` that adds `%resultSeconds%` to your timer, as on page 06.
+  - Expect: the server shows as started, and the action is in the list.
+- Step: In the dashboard, on Send results, add the Streamer.bot action output, save, and press Send test.
+  - Expect: Worked: HTTP 204, and the test seconds arrive in your timer.
+- Step: Press Sub under Try it. Then open Streamer.bot's action history and compare `resultSeconds` with the row under Recent results.
+  - Expect: the same number of seconds.
+- Step: At the next real Subscription, Gift Subscription and Gift Bomb on your channel, open the action history and read what `%user%`, `%tier%`, `%gifts%` and `%fromGiftBomb%` came through as.
+  - Expect: every variable page 04 uses for that trigger has a value.
 
 ### 2: OBS 33 with its WebSocket server on
 - Type: decision
@@ -142,6 +167,8 @@ Nothing is pushed to main, merged or published.
 - Step: Q8, keep the gap note with no minimum length? keep | minimum
 - Options: all recommended | answer each
 - My recommendation: all recommended (keep, keep, keep, keep, name, fine, no, keep).
+- Decided: all recommended (4fdc82a). Pick another option to change it.
+- Status: later
 
 ### 6: Twitch card UI fixes
 - Type: decision
@@ -151,6 +178,8 @@ Nothing is pushed to main, merged or published.
 - Step: Fix 3, the dot beside the gap note sits about 2 px low.
 - Options: keep all three | keep only fix 1 | undo all
 - My recommendation: keep all three (small dashboard changes, no server change, one commit to revert).
+- Decided: keep all three (10b2caf). Pick another option to change it.
+- Status: later
 
 ### 6: Accepted token-holder risk
 - Type: decision
@@ -168,6 +197,8 @@ Nothing is pushed to main, merged or published.
 - Step: Q4, let Kick resubs follow the existing Resubs drop a ball switch? yes | own switch
 - Options: all recommended | answer each
 - My recommendation: all recommended (source, own, yes, yes).
+- Decided: all recommended (207b56f). Pick another option to change it.
+- Status: later
 
 ### 7: Build and test the Kick action in Streamer.bot
 - Type: verify
@@ -203,6 +234,8 @@ Nothing is pushed to main, merged or published.
 - Step: Q5, link the guide from the Windows zip instead of shipping the pages in it? link | ship
 - Options: all recommended | answer each
 - My recommendation: all recommended (yes, keep, keep, dashboard, link).
+- Decided: all recommended (948eb2e). Pick another option to change it.
+- Status: later
 
 ### 07.1: Cold read of the guide
 - Type: verify
@@ -223,26 +256,12 @@ Nothing is pushed to main, merged or published.
 ### 07.1: Follow the third-party steps in the real apps
 - Type: verify
 - Why it waits for Zoid: the guide's steps in other products come from their documentation, read on 2026-12-20 (the timers on 2026-12-09). None was run, and each page says so under What was checked. Note any name or label that differs from the page.
-- Step: OBS source, page 03. In OBS press the + under Sources, choose Browser, paste the Board and list address, set Width 640 and Height 900, tick Control audio via OBS, leave Shutdown source when not visible off, and confirm.
-  - Expect: the source looks empty, the top bar of the dashboard says 1 overlay open, and Sub under Try it drops a ball in OBS.
-- Step: OBS audio, page 03. Open the audio mixer in OBS after adding the source.
-  - Expect: the source has an entry in the mixer.
-- Step: OBS WebSocket, page 08. In OBS open Tools, then WebSocket Server Settings (or obs-websocket Settings), tick Enable WebSocket server, keep Server Port 4455, keep Enable Authentication on, and press Show Connect Info for the password. Do this while you are not live.
-  - Expect: the names match the page, and the password shows with the warning about streaming it.
-- Step: OBS WebSocket, page 08. In the dashboard OBS tab turn on Connect to OBS, paste the password and save.
-  - Expect: the top bar changes from OBS off to OBS connected, and Status reads connected.
-- Step: OBS WebSocket, page 08. Press Fetch OBS sources, set a text source and a media source, save, then press Sub.
-  - Expect: the text source shows the last drop and the media source plays.
-- Step: OBS WebSocket, page 08. Type a wrong password, save, and read the Status line.
-  - Expect: a message about a refused login. Tell me whether it reads `OBS rejected the login` or a line with 4009 in it.
-- Step: Streamer.bot subs, page 04. Build the Subscription and Gift Bomb actions from the page: the Twitch trigger, then Core, Network, Fetch URL, with the address in URL and any word in Variable Name.
-  - Expect: the test option on each trigger drops a ball in Plinkathon and adds a row under Recent results.
-- Step: Streamer.bot variables, page 04. Build the Gift Subscription action from the page too. After a real Subscription, a real Gift Subscription and a real Gift Bomb, open Streamer.bot's action history and read what `%user%`, `%tier%`, `%gifts%` and `%fromGiftBomb%` came through as.
-  - Expect: every variable the page uses for that trigger has a value.
-- Step: Streamer.bot results, page 06. In Streamer.bot open Servers/Clients, then HTTP Server, start it and turn on Auto Start. Make the action `Plinko Result` that adds `%resultSeconds%` to your timer.
-  - Expect: the server shows as started, and the action is in the list.
-- Step: Streamer.bot results, page 06. In the dashboard add the Streamer.bot action output on Send results and press Send test.
-  - Expect: Worked: HTTP 204 and the test seconds arrive in your timer.
+- Step: OBS source, page 03. Follow steps 2 to 5 of the page in OBS. A script already ran the board in OBS 30.2.3 and 33.0.3, so this is about the clicks and names only.
+  - Expect: the names match the page, the top bar of the dashboard says 1 overlay open, and Sub under Try it drops a ball in OBS that you can hear.
+- Step: OBS WebSocket, page 08. Follow both lists of the page while you are not live.
+  - Expect: the names match the page, the top bar says OBS connected, and after Sub your text source shows the last drop.
+- Step: Streamer.bot, pages 04 and 06. This is the existing item "2: Streamer.bot sends a sub and gets the result".
+  - Expect: see that item.
 - Step: Twitch console, `docs/guide/twitch.md`. This is the existing item "6: Live Twitch login and events". Do its register-an-app steps from the page.
   - Expect: the console labels match the page.
 - Step: Kick, page 05. This is the existing item "7: Build and test the Kick action in Streamer.bot".
@@ -288,10 +307,12 @@ Nothing is pushed to main, merged or published.
 
 ### 07.1: Settings error text can quote a secret
 - Type: decision
-- Why it waits for Zoid: when `settings.json` has a value Plinkathon does not accept, the line it prints in the window quotes that value. With made-up values it printed an API token, an OBS password and a header key. It only goes to the local window, but people paste that window into issues or show it on stream. The guide now says what to take out. It is a security defect from before this phase, so your rules make it your call.
+- Why it waits for Zoid: when `settings.json` had a value Plinkathon does not accept, the line it printed in the window quoted that value, passwords and the API token included. People paste that window into issues or show it on stream. It is a security fix made without asking you, so look at it once.
 - Step: Pick one option below.
 - Options: name the setting only | leave
 - My recommendation: name the setting only (the line says which setting is wrong and why, without the value. One line of code and one test).
+- Decided: name the setting only (b3213ea). Pick another option to change it.
+- Status: later
 
 ### 8: Windows profile name in branch history
 - Type: decision

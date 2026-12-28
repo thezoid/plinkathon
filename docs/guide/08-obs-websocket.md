@@ -63,8 +63,9 @@ Point at the label in the top bar, or read the `Status:` line, for the exact wor
 
 ## What was checked
 
-Checked on 2026-12-20.
+Checked on 2026-12-28.
 
-* Run: the dashboard side, against a stand-in obs-websocket server written for this check (it asks for a password and answers the version and source list, like the one in the tests). It showed **OBS off**, then `OBS connected` and the `Status:` line, **Fetch OBS sources** with two names offered, and the stand-in receiving the text, media and custom event after **Sub**. A port where nothing listens gave the not reachable text, and the stand-in gave the other messages. The stand-in closed the connection with `received 4009 (private use) Authentication failed` for a wrong password, which is the second form in the table. `OBS rejected the login` is in Plinkathon's code and was not seen.
-* Read but not run: the *OBS* names (*Tools*, *WebSocket Server Settings*, *Enable WebSocket server*, *Server Port*, *Enable Authentication*, *Show Connect Info*, *Copy*, the live warning) in the *OBS 33.0* documentation and source on 2026-12-20. They were not compared with older versions. The `host.docker.internal` name is from the comment in `docker-compose.yml`.
-* Not run: *OBS* itself, so how its window looks and what its password looks like are not seen.
+* Run against real *OBS* 30.2.3 with its WebSocket server and a password on, by a script: the login, the version in the top bar's data, the last drop written into a *Text (GDI+)* source and a *Text (FreeType 2)* source, a clip that starts from the beginning on a landing, one *CustomEvent* for each landing, and eight landings close together that end on the last one. A source name that does not exist was named. A wrong password was tried once in 12 seconds and gave the text in the table, and the right one connected after a save. After *OBS* was closed and opened again, Plinkathon connected by itself and the next landing updated the text.
+* Run on 2026-12-20: the dashboard side, against a stand-in server: **OBS off**, `OBS connected`, the `Status:` line and **Fetch OBS sources** with two names offered. A port where nothing listens gave the not reachable text.
+* Read but not run: the *OBS* names, in the English text files that come with 30.2.3 and 33.0.3. They are the same in both. The clicks in the *OBS* window were not done by hand. The `host.docker.internal` name is from the comment in `docker-compose.yml`.
+* Not run: the steps on this page against *OBS* 33. The board itself was run there, see [Put the board in OBS](03-obs.md#what-was-checked). *Streamer.bot*, *SAMMI* and *Advanced Scene Switcher* were not run either.

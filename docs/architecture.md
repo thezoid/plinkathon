@@ -50,7 +50,7 @@ The server decides every part. A unit (one event, or one gift batch) is marked b
 
 Ghost balls are an `attract` message: `maybeGhost` runs last in each tick, and when `ghostDue` says so it broadcasts a path picked with the slot weights and sets one timestamp (`lastGhostLandsMs`). It touches no queue, result, output, OBS state, activity or presence, so invariant 1 (the server decides every result) keeps its wording: the overlay still only animates what the server tells it. With auto-hide on, a ghost is sent only if it lands before the widget wants to hide (`ghostFitsBeforeHide`).
 
-The overlay's render loop runs on demand: `redraw()` for a one-off change, `keepAnimating()` for lasting motion, both through `requestDraw()`, and `frame` reschedules itself only while something moves. Idle with ghost balls off costs no frames. The measured figures are in `docs/handoff.md` and are from headless Chromium, not OBS.
+The overlay's render loop runs on demand: `redraw()` for a one-off change, `keepAnimating()` for lasting motion, both through `requestDraw()`, and `frame` reschedules itself only while something moves. Idle with ghost balls off costs no frames. The measured figures are in `docs/handoff.md`, from OBS 30.2.3 and 33.0.3 (`tests/checkObs.py`) and from headless Chromium (`tests/checkIdle.py`).
 
 ## Timer presets and resend safety
 
@@ -110,7 +110,7 @@ Inside the intake, `isKickSource` and `InboundEvent.isTierless` mark the unit, a
 | `plinkathon/templates.py` | Result payload shape, `{placeholder}` rendering with context-aware escaping. `dropGuid` is the uuid5 of the `dropId` under a fixed namespace, so a resend carries the same id and two results never share one. It is added to the template values only, not to `{json}`, `/ws` or OBS payloads |
 | `plinkathon/presets.py` | `outputPresets`, the one list of Add output presets, as plain data: ready-filled `OutputTarget` values, and for the timer presets a `check` record (product, version, how, date, source) and two `help` lines. `config.py` hands it to the dashboard as `presets` on the `targets` schema property. No vendor code anywhere; it must not import `config.py` |
 | `plinkathon/sounds.py` | Lists `data/sounds`, gives each file a status (`ok`, `tooBig`, `notAudio`, `tooLong`, `badName`), reads clip length from the WAV and Ogg headers, and `findSound`, the one place that decides what `/sounds/{name}` serves. Holds the limits (2 MB, 15 seconds, 60 files) |
-| `plinkathon/obs.py` | Minimal obs-websocket v5 client (auth, requests, reconnect) |
+| `plinkathon/obs.py` | Minimal obs-websocket v5 client. One queue and one worker for each connection, so requests reach OBS in the order of the landings, and the queue, the last text and the missing sources start empty after a reconnect. A refused login (close code 4009) stops the retries until the settings are saved or **Fetch OBS sources** is pressed. A source OBS does not have (status 600) is kept by name in `sourceProblems`. Its error text is written here and never holds the address |
 | `plinkathon/tokens.py` | `TokenSet` and `TokenStore`: the Twitch login in `tokens.json`. Atomic write with fsync before the new token is used, loaded only for the Client ID that issued it, a foreign or unreadable file is deleted, and `repr` hides both tokens (decision 21) |
 | `plinkathon/twitchauth.py` | The one seam for every Twitch HTTP call (`TwitchEndpoints`, `TwitchTimings`, `makeClient`), and the device login: start, one poll at a time, validate, `refreshTokens`, `revokeToken`. Public client, no secret ever sent, nothing in it logs a code, a token or an answer body |
 | `plinkathon/twitchmap.py` | Pure mapping from an EventSub notification to an `InboundEvent` (`mapNotification`), and `TwitchMapper` with `SubMemory`, the same-viewer window that counts a returning subscriber once (decision 23). Returns nothing for anything unknown or malformed |
@@ -124,7 +124,7 @@ Inside the intake, `isKickSource` and `InboundEvent.isTierless` mark the unit, a
 | `plinkathon/moments.py` | Pure helpers for big moments and ghost balls: `isBigUnit`, `nextQueued`, `momentMessage`, `attractMessage`, `ghostDue`, `ghostFitsBeforeHide`. Engine state and calls stay in `engine.py` |
 | `plinkathon/static/overlay.*` | Canvas board, effects, sound, presence animations, live preview hook |
 | `plinkathon/static/dashboard.*` | Schema-driven settings, outputs editor, results with delivery status, preview |
-| `plinkathon/static/sound.js` | `soundFiles`: fetch, check, decode, cache and play sound files from `/sounds/{name}`, and the page's one `AudioContext`. Shared by the overlay and the dashboard's Play sound. Applies the 15 second limit again after decoding |
+| `plinkathon/static/sound.js` | `soundFiles`: fetch, check, decode, cache and play sound files from `/sounds/{name}`, and the page's one `AudioContext`, opened asleep on load and put back to sleep 20 s after the last sound started (decision 26). Shared by the overlay and the dashboard's Play sound. Applies the 15 second limit again after decoding |
 | `plinkathon/static/landing.js` | Pure functions that turn the current config and a landing slot into choices: the slot, the sound choices in fallback order, whether to throw confetti, the number color |
 | `plinkathon/static/soundfield.js` | The dashboard's sound file field: file list from `/api/sounds`, status line, Play sound (it reads the volume fields, it does not draw them) |
 | `plinkathon/static/moments.js` | Overlay helpers: `sequenceOf`, `entranceMs` (mirrors the server's `entranceTotalMs`), `fillIncoming`, `customKeyframes` (allowlist and easing mapping), `sampleIncomingDrop` |
@@ -145,7 +145,7 @@ All JSON with a `type`. Public: no secrets, no URLs, no delivery error text.
 
 | type | When | Payload |
 | :-- | :-- | :-- |
-| `hello` | on connect | `config` (public view), `recent`, `status`, `stats`, `presence` |
+| `hello` | on connect | `version`, `config` (public view), `recent`, `status`, `stats`, `presence`. An overlay that sees a version other than its first one reloads once (decision 25) |
 | `config` | settings saved | `config` |
 | `widget` | presence changes | `state`: `enter`, `exit`. On `enter`, `sequence`: `normal` or `big` |
 | `moment` | a big ball is about to launch | `kind` `incoming`, `durationMs`, `drop`: `dropId`, `user`, `type`, `tier`, `count` (the whole batch) |
@@ -153,7 +153,7 @@ All JSON with a `type`. Public: no secrets, no URLs, no delivery error text.
 | `drop` | a ball launches | `drop`: result fields plus `path`, `slotCount`, `durationMs` |
 | `landed` | a result settles | `entry`, `stats` |
 | `delivery` | an output answered, or was skipped | `dropId`, `target`, `ok`, `status`, `skipped` (boolean, true when the output skipped a 0 second result) |
-| `status` | periodically and on change | OBS state, `twitch` (one of `off`, `connecting`, `connected`, `needsLogin`, `error`, nothing else), overlay count, queue, failing outputs |
+| `status` | periodically and on change | OBS state, `obsProblems` (how many source names OBS does not have, a count only: the names are at `GET /api/obs/problems`, which needs the token), `twitch` (one of `off`, `connecting`, `connected`, `needsLogin`, `error`, nothing else), overlay count, queue, failing outputs |
 
 Clients identify with `?role=overlay|preview|dashboard|client`. Only `overlay` counts toward "overlays open".
 
