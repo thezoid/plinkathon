@@ -6,8 +6,8 @@ current_phase_name: Public repo and release
 status: executing
 stopped_at: Plan 08-04 waits for the owner, see .planning/HUMAN-QUEUE.md
 last_updated: "2026-12-28T19:24:35.000Z"
-last_activity: 2026-12-28
-last_activity_desc: Phase 2 finished for OBS, phase 8 done up to the owner's part, milestone audited
+last_activity: 2026-12-30
+last_activity_desc: Phases 1 to 8 merged to main as one commit
 state_head: 089cd5b4820189b9d18c00449aabdd3318b2f5ee
 progress:
   total_phases: 9
@@ -29,8 +29,8 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 Phase: 08 (Public repo and release), waiting for the owner
 Plan: 4 of 4
-Status: Plan 08-04 needs the GitHub files bundle, a merge to main and the first tag (see .planning/HUMAN-QUEUE.md)
-Last activity: 2026-12-28, milestone audit: 36 of 40 requirements met, the other 4 wait for the owner
+Status: Plan 08-04 needs the GitHub files bundle and the first tag (see .planning/HUMAN-QUEUE.md). The merge to main is done
+Last activity: 2026-12-30, phases 1 to 8 merged to main. 36 of 40 requirements met, the other 4 wait for the owner
 
 Progress: [█████████░] 97%
 

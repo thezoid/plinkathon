@@ -3,20 +3,12 @@
 UAT board: https://claude.ai/artifact/1YJiLZbe5F9sRaiuEgcckL#plinkathon
 
 ## Run summary
-Autonomous run on branch `worktree-auto-20261220-171904`, checked at `089cd5b`: 700 tests, 16 browser scripts and the smoke test of the Windows zip pass. Everything that can be built without you is built: 36 of 40 requirements are met. The other four need Streamer.bot on your PC, your GitHub files bundle, the merge to main and the first tag.
+Autonomous run on branch `worktree-auto-20261220-171904`, checked at `089cd5b`: 700 tests, 16 browser scripts and the smoke test of the Windows zip pass. Everything that can be built without you is built: 36 of 40 requirements are met. The other four need Streamer.bot on your PC, your GitHub files bundle and the first tag.
 Phase 2 is done for OBS: the board runs in real OBS 30.2.3 and 33.0.3. Phase 8 is done up to your part: the README has its clip and picture, and the release workflow builds on GitHub without publishing.
 The reviews found faults a streamer would have met, all fixed: the first ball of a stream could hang on the first peg, a restart during a drop could lose or double its time without a word, a file held by a backup or antivirus could cost results, and `run.bat` never recovered from a first start that was cut off.
-Nothing ran in Streamer.bot, against real Twitch or against a live Kick channel. Those checks are below. Nothing is pushed to main, merged or published.
-Start with "Release: one pull request to main". Most decisions below are taken and in the build, so they can wait.
-
-### Release: one pull request to main
-- Type: publish
-- Why it waits for Zoid: a merge to main needs an explicit yes. This session's branch holds phases 1 to 8, so one pull request brings everything. Merging the phase branches one by one does not work with squash merges: a trial run stopped at phase 3 with conflicts in 8 files. One squash of this branch onto main had none.
-- Step: Say "yes, open the PR" in this session, or open it yourself in PowerShell.
-  - Run: `Set-Location E:\repos\plinkathon\.claude\worktrees\auto-20261220-171904; gh pr create --base main --head worktree-auto-20261220-171904 --draft --title "Windows download, sounds, big moments, timer presets, Twitch, Kick and the setup guide" --body "Phases 1 to 8 of the roadmap. docs/handoff.md has the status."`
-  - Expect: a draft PR URL on github.com/thezoid/plinkathon.
-- Step: When you are happy with it, press Ready for review on that page (a draft can't be merged), then Squash and merge. Any other kind of merge also carries the old planning notes from "8: Windows profile name in branch history" into main.
-  - Expect: one new commit on main, and https://github.com/thezoid/plinkathon/blob/main/docs/guide/README.md opens.
+You approved the merge on 2026-12-30, and phases 1 to 8 went to main as one commit. Nothing is tagged or released.
+Nothing ran in Streamer.bot, against real Twitch or against a live Kick channel. Those checks are below.
+Start with "8: GitHub files bundle for the repo root", because the first release waits for it. Most decisions below are taken and in the build, so they can wait.
 
 ### 1: Settings import and secrets
 - Type: decision
@@ -99,7 +91,7 @@ Start with "Release: one pull request to main". Most decisions below are taken a
   - Run: `Set-Location E:\repos\plinkathon\.claude\worktrees\auto-20261220-171904; $env:PLINKATHON_DATA="$env:TEMP\pkBot"; $env:PLINKATHON_PORT="8777"; E:\repos\plinkathon\.venv\Scripts\python.exe -m plinkathon`
   - Expect: the dashboard at http://127.0.0.1:8777/dashboard.
 - Step: In Streamer.bot, build the Subscription, Resubscription, Gift Subscription and Gift Bomb actions from page 04 of the guide, with the token from the scratch copy's API access tab. Note any name that differs from the page.
-  - Run: `start https://github.com/thezoid/plinkathon/blob/worktree-auto-20261220-171904/docs/guide/04-send-subs-in.md`
+  - Run: `start https://github.com/thezoid/plinkathon/blob/main/docs/guide/04-send-subs-in.md`
   - Expect: four actions, one for each trigger.
 - Step: Use the test option on each trigger, with Gift Bomb last. For a minute after a bomb, single gifts from the same name count as part of it and drop nothing.
   - Expect: each test drops a ball and adds a row under Recent results.
@@ -274,11 +266,8 @@ Start with "Release: one pull request to main". Most decisions below are taken a
 - Type: verify
 - Why it waits for Zoid: only someone who has never used Plinkathon can show where the pages lose a new reader.
 - Step: Find one person who has never used Plinkathon and sit them at a PC with OBS. Tell them only: "start at the guide index and get a ball falling in OBS". Do not help.
-- Step: Before they start, download the build that matches the guide on their PC, because the project page still offers the older one from main. Hand them this ZIP at the download step.
-  - Run: `start https://github.com/thezoid/plinkathon/archive/refs/heads/worktree-auto-20261220-171904.zip`
-  - Expect: a ZIP whose folder holds run.bat and docs\guide.
-- Step: Open the guide index for them on GitHub, on this session's branch, because main does not have it yet.
-  - Run: `start https://github.com/thezoid/plinkathon/blob/worktree-auto-20261220-171904/docs/guide/README.md`
+- Step: Open the guide index for them on GitHub.
+  - Run: `start https://github.com/thezoid/plinkathon/blob/main/docs/guide/README.md`
   - Expect: the guide index opens in the browser, and its pages show their pictures.
 - Step: Watch without speaking. Write down the first step where they stopped, and any name on a page that they could not find on screen.
   - Expect: they reach a ball falling in OBS, or you have the step and the name where they got stuck.
@@ -352,10 +341,12 @@ Start with "Release: one pull request to main". Most decisions below are taken a
 
 ### 8: Windows profile name in branch history
 - Type: decision
-- Why it waits for Zoid: five old versions of planning notes (phases 3 and 6) contain your Windows profile folder name. Current files are clean and `main` never had it, but the repo is public and the phase branches are pushed, so it can be read there today. On 2026-12-28 a search of every text file in every branch's history found no other private string: no real name, no personal or work email, no employer name, and gitleaks found no secrets. Changing pushed history needs your yes.
-- Step: Pick one option below.
-- Options: squash merge | rewrite | leave
-- My recommendation: squash merge (one pull request from this session's branch, merged as one commit, see "Release: one pull request to main". Main stays clean with no force push. The old notes can still be read in the pushed branches until you delete those. A rewrite cleans them sooner, but force pushes every branch).
+- Why it waits for Zoid: five old versions of planning notes (phases 3 and 6) contain your Windows profile folder name. `main` is clean, and so is the pull request: it was made from a fresh branch with one commit, because GitHub keeps every commit of a pull request for good, also after its branch is deleted. The old notes can still be read in five pushed branches. Deleting a pushed branch or changing its history needs your yes.
+- Step: Pick one option below. For delete, say "delete the old branches" in the session, or run this yourself.
+  - Run: `git -C E:\repos\plinkathon push origin --delete gsd/phase-03-slot-effects-and-sound-packs gsd/phase-04-bigger-moments gsd/phase-05-timer-presets gsd/phase-06-native-twitch-intake worktree-auto-20261220-171904`
+  - Expect: five lines that say deleted. Your local copies of the branches stay.
+- Options: delete | rewrite | leave
+- My recommendation: delete (every file in them is on main. The cost: the notes name commits by their short id, and those then open only in your local copy. GitHub can still show a commit to someone who has its id until it cleans up. A rewrite needs a force push of every branch and gains nothing over deleting them).
 
 ### 8: GitHub files bundle for the repo root
 - Type: dependency
@@ -366,8 +357,8 @@ Start with "Release: one pull request to main". Most decisions below are taken a
 
 ### 8: The first release
 - Type: publish
-- Why it waits for Zoid: a merge to main, a tag and a public download need your yes. The build is proven by a dry run on GitHub. The publish step runs only for a tag, so nothing has proven it yet.
-- Step: Wait until the pull requests are merged and CI from your bundle is green on main. Then read `THIRD_PARTY_NOTICES.txt` and `packaging/nativeNotices.txt` once, because they ship with the download.
+- Why it waits for Zoid: a tag and a public download need your yes. The build is proven by a dry run on GitHub. The publish step runs only for a tag, so nothing has proven it yet.
+- Step: Wait until CI from your bundle is green on main. Then read `THIRD_PARTY_NOTICES.txt` and `packaging/nativeNotices.txt` once, because they ship with the download.
 - Step: Pick the version below and say "release it" in the session. The agent sets the version, pushes the tag and watches the run.
   - Expect: a release page with the wheel, the Windows zip, SHA256SUMS.txt and notes.
 - Step: Check the download in PowerShell, in the folder with the zip.
