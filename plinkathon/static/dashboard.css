@@ -19,6 +19,9 @@
 
 * { box-sizing: border-box; }
 
+/* The fixed save bar covers the bottom of the window, so a field scrolled or focused into view stops above it. */
+html { scroll-padding-bottom: 128px; }
+
 body { margin: 0; background: var(--plum); color: var(--cream); font: 16px/1.5 var(--body); padding-bottom: 110px; }
 
 h2 { font-size: 20px; line-height: 1.25; margin: 0 0 6px; }
@@ -159,6 +162,12 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
 .inline { display: flex; gap: 8px; align-items: center; }
 .inline input[type="color"] { width: 46px; height: 40px; padding: 3px; flex: none; cursor: pointer; }
 
+.soundStatus, .keyframeStatus { display: flex; gap: 8px; margin-top: 4px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.soundStatus .statusDot, .keyframeStatus .statusDot, .twitchStatus .statusDot { flex: none; width: 8px; height: 8px; margin-top: 4px; border-radius: 50%; background: var(--lilac); }
+.soundControl button { flex: none; white-space: nowrap; }
+.statusDot.ok { background: var(--mint); }
+.statusDot.problem { background: var(--candy); }
+
 .switchField { grid-template-columns: 1fr auto; align-items: center; column-gap: 16px; }
 .switchField .hint { grid-column: 1 / -1; }
 .switch { position: relative; width: 50px; height: 28px; flex: none; }
@@ -174,7 +183,7 @@ input[type="range"] { padding: 0; accent-color: var(--candy); }
 
 /* slot table */
 
-.slotTable { width: 100%; border-collapse: collapse; }
+.slotTable { width: 100%; min-width: 760px; border-collapse: collapse; }
 .slotTable th { text-align: left; font-size: 13px; color: var(--muted); font-weight: 400; padding: 0 6px 6px; }
 .slotTable td { padding: 4px 6px; vertical-align: middle; }
 .slotTable td.odds { color: var(--muted); font-size: 14px; white-space: nowrap; width: 70px; }
@@ -184,8 +193,19 @@ input[type="range"] { padding: 0; accent-color: var(--candy); }
 .slotTable input[type="number"] { max-width: 120px; }
 .slotTable select { max-width: 160px; }
 .slotTable .swatchCell input:not([type="color"]) { max-width: 110px; }
+.slotActions { display: flex; gap: 8px; }
+.slotActions button { white-space: nowrap; }
+.slotTable .slotDetail td { padding: 8px 8px 16px; }
+div:has(> .slotTable) { container-type: inline-size; }
+.slotDetailBox { background: var(--plum); border-radius: 12px; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px 24px; position: sticky; left: 0; width: min(100%, calc(100cqw - 16px)); box-sizing: border-box; }
+.slotDetailBox select { max-width: none; }
+.slotDetailBox .inline button { flex: none; white-space: nowrap; }
+.soundControl button:disabled, .slotDetailBox button:disabled { opacity: 0.65; }
+.slotDetailBox .inline input:not([type="color"]) { min-width: 0; }
+.slotDetailBox .hint { grid-column: 1 / -1; margin: 0; }
 .slotTools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
 .slotTools select { width: auto; }
+.presetNote, .twitchNotes { display: grid; gap: 4px; margin-top: 8px; max-width: 75ch; }
 
 .oddsBar { display: flex; height: 26px; border-radius: 8px; overflow: hidden; margin-top: 14px; gap: 2px; }
 .oddsBar span { min-width: 2px; }
@@ -199,6 +219,8 @@ input[type="range"] { padding: 0; accent-color: var(--candy); }
 
 .outputCard { border: 1px solid var(--line); border-radius: 14px; padding: 16px; background: rgba(30, 20, 51, 0.55); }
 .outputCard.off { opacity: 0.65; }
+/* Most output fields are short, so narrower columns put Name, On, Send when and Method on one row and the four settings above Safe to resend on another. */
+.outputCard .fieldGrid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .cardHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
 .cardHead h3 { margin-right: auto; font: 18px/1.2 var(--display); }
 .cardResult { font-size: 13px; padding: 4px 10px; border-radius: 99px; background: var(--raised); color: var(--muted); }
@@ -211,8 +233,11 @@ input[type="range"] { padding: 0; accent-color: var(--candy); }
 /* animation timeline */
 
 .timeline { display: flex; height: 34px; border-radius: 10px; overflow: hidden; margin-top: 10px; font-size: 12px; font-weight: 700; color: var(--plum); }
-.timeline span { display: flex; align-items: center; justify-content: center; min-width: 0; overflow: hidden; white-space: nowrap; padding: 0 6px; }
+.timeline span { display: block; min-width: 0; overflow: hidden; white-space: nowrap; padding: 0 8px; line-height: 34px; text-align: center; }
+.timeline span.tight { color: transparent; }
 .timelineLegend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.timelineRowLabel { display: block; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.timelineRow + .timelineRow { margin-top: 16px; }
 
 /* theme presets */
 
@@ -222,6 +247,8 @@ input[type="range"] { padding: 0; accent-color: var(--candy); }
 .presetSwatches span { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); }
 
 .extraBox { margin-top: 22px; padding: 16px; border-radius: 12px; background: var(--plum); display: grid; gap: 12px; }
+.obsProblems { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--candy); font-size: 14px; overflow-wrap: anywhere; }
+.obsProblems:empty { display: none; }
 .snippet { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: start; }
 .snippet pre { margin: 0; padding: 10px 12px; background: var(--panel); border-radius: 10px; overflow-x: auto; font: 13px/1.5 var(--mono); white-space: pre-wrap; word-break: break-all; }
 .snippetLabel { font-size: 14px; color: var(--muted); }
@@ -237,6 +264,8 @@ input[type="range"] { padding: 0; accent-color: var(--candy); }
 dialog { background: var(--panel); color: var(--cream); border: 1px solid var(--line); border-radius: 18px; padding: 24px; max-width: 460px; }
 dialog::backdrop { background: rgba(10, 5, 20, 0.7); }
 dialog p { color: var(--muted); margin: 8px 0 16px; }
+#confirmTitle { overflow-wrap: anywhere; }
+#confirmText { white-space: pre-line; overflow-wrap: anywhere; }
 
 .toast {
   position: fixed; right: 20px; top: 20px; background: var(--cream); color: var(--plum); font-weight: 700;
@@ -244,7 +273,7 @@ dialog p { color: var(--muted); margin: 8px 0 16px; }
   transition: opacity 0.2s, transform 0.2s; pointer-events: none; z-index: 20; max-width: 420px;
 }
 
-.toast.show { opacity: 1; transform: none; }
+.toast.show { opacity: 1; transform: none; pointer-events: auto; cursor: pointer; }
 .toast.error { background: var(--candy); }
 
 @media (max-width: 1100px) {

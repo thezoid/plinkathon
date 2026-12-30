@@ -4,7 +4,9 @@
 Binds to 127.0.0.1 by default. On top of that:
   * Cross-site browser requests are rejected (Origin must match Host), so a random
     website can't POST to your local timer.
-  * Requests from this PC can skip the token (toggle in settings).
+  * Requests from this PC can skip the token (toggle in settings). "From this PC" needs all four:
+    a loopback client address, a Host of 127.0.0.1, localhost or [::1], no forwarded or proxy
+    headers, and no "Origin: null".
   * Everything else needs the API token: Authorization: Bearer <token>,
     X-Plinkathon-Token: <token>, or ?token=<token>.
   * GET hooks (for tools that can only do GETs) always need the token.
@@ -13,15 +15,44 @@ Binds to 127.0.0.1 by default. On top of that:
 from __future__ import annotations
 
 import hmac
+import ipaddress
+import re
 from urllib.parse import urlparse
 
 from fastapi import HTTPException, Request
 
-localHosts = {"127.0.0.1", "::1", "localhost"}
+# Host header values that mean "this PC": exactly these names, with an optional port.
+localHostHeader = re.compile(r"(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?", re.IGNORECASE)
+
+# Headers a proxy or tunnel adds. Any of them means the request did not start on this PC.
+forwardedHeaders = frozenset({
+    "forwarded", "via", "x-real-ip", "x-client-ip", "true-client-ip", "cf-connecting-ip",
+    "cf-connecting-ipv6", "fastly-client-ip", "x-cluster-client-ip", "x-original-forwarded-for",
+})
+
+
+def isLoopbackAddress(host: str) -> bool:
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:  # "testclient", hostnames, unix sockets
+        return False
+    return (getattr(address, "ipv4_mapped", None) or address).is_loopback
+
+
+def hasForwardedHeader(request: Request) -> bool:
+    return any(name in forwardedHeaders or name.startswith("x-forwarded-") for name in request.headers.keys())
 
 
 def isLocal(request: Request) -> bool:
-    return bool(request.client) and request.client.host in localHosts
+    """Judged on this request alone: nothing is remembered between requests."""
+    if not request.client or not isLoopbackAddress(request.client.host):
+        return False
+    hosts = request.headers.getlist("host")
+    if len(hosts) != 1 or not localHostHeader.fullmatch(hosts[0]):
+        return False
+    if request.headers.get("origin") == "null":
+        return False
+    return not hasForwardedHeader(request)
 
 
 def presentedToken(request: Request) -> str:

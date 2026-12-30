@@ -15,4 +15,8 @@ Plinkathon runs on a streamer's PC and is built to be safe on that PC by default
 
 ## Defaults worth knowing
 
-Listens on 127.0.0.1 only, refuses cross-site Origins, requires the API token for writes from other machines and for every GET hook, and signs outgoing requests with HMAC SHA-256 when enabled.
+Listens on 127.0.0.1 only, refuses cross-site Origins, requires the API token for every GET hook, and signs outgoing requests with HMAC SHA-256 when enabled.
+
+Writes skip the token only when they come from this PC: a loopback client address, a Host of `127.0.0.1`, `localhost` or `[::1]`, no forwarded or proxy header, and no `Origin: null`. Anything else needs the token, including most requests through a tunnel or proxy.
+
+Known gap: a tunnel that sends `localhost` as the host and adds none of those headers looks the same as this PC, so the token is skipped. Plinkathon can't tell it apart. Turn **Trust this PC** off before you use a tunnel or proxy.

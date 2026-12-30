@@ -5,33 +5,19 @@
 
 const $ = (id) => document.getElementById(id);
 
-const sectionOrder = ["board", "events", "overlay", "animation", "text", "outputs", "obs", "access"];
-const secretFields = { outputs: ["signingSecret"], obs: ["password"], access: ["apiToken"] };
+const sectionOrder = ["board", "events", "twitch", "overlay", "animation", "text", "outputs", "obs", "access"];
 const fieldExtras = {
   "obs.lastDropTextSource": { list: "obsInputs" },
   "obs.dropMediaSource": { list: "obsInputs" },
   "obs.jackpotMediaSource": { list: "obsInputs" },
 };
-const rangeFields = { "overlay.soundVolume": { min: 0, max: 100, step: 1 }, "overlay.pegScale": { min: 0.4, max: 2.5, step: 0.05 }, "overlay.ballScale": { min: 0.4, max: 2.5, step: 0.05 }, "overlay.rowSpacing": { min: 0.5, max: 1.6, step: 0.05 } };
+const rangeFields = { "overlay.soundVolume": { min: 0, max: 100, step: 1 }, "overlay.tickVolume": { min: 0, max: 100, step: 1 }, "overlay.landVolume": { min: 0, max: 100, step: 1 }, "overlay.jackpotVolume": { min: 0, max: 100, step: 1 }, "overlay.pegScale": { min: 0.4, max: 2.5, step: 0.05 }, "overlay.ballScale": { min: 0.4, max: 2.5, step: 0.05 }, "overlay.rowSpacing": { min: 0.5, max: 1.6, step: 0.05 } };
 
 const slotPresets = {
   classic: { name: "Classic 9 (default)", slots: [["5x", 5, 1, "#FF5D8F"], ["2x", 2, 8, "#F2C14E"], ["1.5x", 1.5, 28, "#3DDC97"], ["1x", 1, 56, "#5BC0EB"], ["0.5x", 0.5, 70, "#9B8AC4"], ["1x", 1, 56, "#5BC0EB"], ["1.5x", 1.5, 28, "#3DDC97"], ["2x", 2, 8, "#F2C14E"], ["5x", 5, 1, "#FF5D8F"]] },
   even: { name: "Even odds 7", slots: [["3x", 3, 1, "#FF5D8F"], ["0.5x", 0.5, 1, "#9B8AC4"], ["1.5x", 1.5, 1, "#3DDC97"], ["1x", 1, 1, "#5BC0EB"], ["1.5x", 1.5, 1, "#3DDC97"], ["0.5x", 0.5, 1, "#9B8AC4"], ["3x", 3, 1, "#FF5D8F"]] },
   bonus: { name: "Flat bonuses 5", slots: [["+5m", 300, 1, "#FF5D8F", "add"], ["+1m", 60, 3, "#3DDC97", "add"], ["+0", 0, 4, "#5BC0EB", "add"], ["+1m", 60, 3, "#3DDC97", "add"], ["+5m", 300, 1, "#FF5D8F", "add"]] },
   spicy: { name: "Spicy 11", slots: [["10x", 10, 1, "#FF5D8F"], ["3x", 3, 10, "#F2C14E"], ["1.5x", 1.5, 45, "#3DDC97"], ["1x", 1, 120, "#5BC0EB"], ["0.5x", 0.5, 210, "#9B8AC4"], ["0x", 0, 252, "#45386E"], ["0.5x", 0.5, 210, "#9B8AC4"], ["1x", 1, 120, "#5BC0EB"], ["1.5x", 1.5, 45, "#3DDC97"], ["3x", 3, 10, "#F2C14E"], ["10x", 10, 1, "#FF5D8F"]] },
-};
-
-const outputPresets = {
-  streamerbot: {
-    label: "Streamer.bot action",
-    target: {
-      name: "Streamer.bot", method: "POST", url: "http://127.0.0.1:7474/DoAction", sign: false, fireOn: "land",
-      bodyTemplate: '{\n  "action": { "name": "Plinko Result" },\n  "args": {\n    "user": "{user}",\n    "resultSeconds": {resultSeconds},\n    "bonusSeconds": {bonusSeconds},\n    "multiplier": {multiplier},\n    "label": "{label}",\n    "count": {count}\n  }\n}',
-    },
-  },
-  webhook: { label: "Webhook (full JSON)", target: { name: "Webhook", method: "POST", url: "http://127.0.0.1:9000/plinkathon", bodyTemplate: "{json}", sign: true } },
-  getUrl: { label: "Simple GET link", target: { name: "GET link", method: "GET", url: "http://127.0.0.1:8080/add?seconds={resultSeconds}&user={user}", sign: false } },
-  blank: { label: "Blank", target: {} },
 };
 
 const themePresets = [
@@ -55,14 +41,21 @@ function debounce(fn, ms) {
   return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), ms); };
 }
 
-function toast(message, isError = false) {
+function toast(message, isError = false, ms = isError ? 5500 : 2400) {
   const box = $("toast");
   box.textContent = message;
   box.classList.toggle("error", isError);
   box.classList.add("show");
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => box.classList.remove("show"), isError ? 5500 : 2400);
+  toast.timer = setTimeout(hideToast, ms);
 }
+
+// A toast covers whatever sits under the top right corner, so a click on it puts it away at once.
+function hideToast() {
+  clearTimeout(toast.timer);
+  $("toast").classList.remove("show");
+}
+$("toast").addEventListener("click", hideToast);
 
 function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);
@@ -124,12 +117,6 @@ function randomToken() {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function stripSecrets(data) {
-  const out = clone(data);
-  for (const [section, keys] of Object.entries(secretFields)) keys.forEach((k) => out[section] && delete out[section][k]);
-  return out;
-}
-
 // API
 
 class ApiError extends Error {
@@ -157,19 +144,22 @@ async function apiFetch(path, options = {}) {
 function askForToken() {
   return new Promise((resolve) => {
     const dialog = $("tokenDialog");
-    $("tokenInput").value = storageGet("plinkathonToken") || "";
     dialog.addEventListener("close", () => { storageSet("plinkathonToken", $("tokenInput").value.trim()); resolve(); }, { once: true });
-    if (!dialog.open) dialog.showModal();
+    if (dialog.open) return; // another request asked first, and someone may be typing
+    $("tokenInput").value = storageGet("plinkathonToken") || "";
+    dialog.showModal();
   });
 }
 
-function confirmAction(title, text, okLabel = "Confirm") {
+function confirmAction(title, text, okLabel = "Confirm", cancelLabel = "Cancel") {
   return new Promise((resolve) => {
     const dialog = $("confirmDialog");
     $("confirmTitle").textContent = title;
     $("confirmText").textContent = text;
     $("confirmOk").textContent = okLabel;
+    $("confirmCancel").textContent = cancelLabel;
     dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok"), { once: true });
+    dialog.returnValue = "";  // Escape leaves returnValue as it was, so a stale "ok" would count as confirmed
     dialog.showModal();
   });
 }
@@ -187,8 +177,10 @@ function setStatus(status) {
   const obsPill = $("obsPill");
   obsPill.classList.toggle("good", obs === "connected");
   obsPill.classList.toggle("bad", obs.startsWith("error"));
-  obsPill.querySelector(".pillText").textContent = obs === "connected" ? `OBS connected${status.obsVersion ? ` (${status.obsVersion})` : ""}` : obs === "disabled" ? "OBS off" : obs === "connecting" ? "Connecting to OBS" : "OBS not reachable";
+  obsPill.querySelector(".pillText").textContent = obsPillText(obs, status.obsVersion);
   obsPill.title = obs;
+  twitchSetPill(status.twitch);
+  twitchStatusChanged(status.twitch);
 
   const overlayPill = $("overlayPill");
   overlayPill.classList.toggle("good", status.overlays > 0);
@@ -207,6 +199,23 @@ function setStatus(status) {
   $("queuePill").textContent = `${waiting} ball${waiting === 1 ? "" : "s"} in play`;
   const line = $("obsStatusLine");
   if (line) line.textContent = `Status: ${obs}`;
+  refreshObsProblems();
+}
+
+function obsPillText(obs, version) {
+  if (obs === "connected") return `OBS connected${version ? ` (${version})` : ""}`;
+  if (obs === "disabled") return "OBS off";
+  if (obs === "connecting") return "Connecting to OBS";
+  return obs.includes("password") ? "Check the OBS password" : "OBS not reachable";
+}
+
+// Sources OBS doesn't have. The status only says how many there are, because their names need the token.
+async function refreshObsProblems() {
+  if (!ui.saved) return; // the settings load asks for the token first
+  const turn = refreshObsProblems.turn = (refreshObsProblems.turn || 0) + 1;
+  const { problems } = ui.status?.obsProblems ? await apiFetch("/api/obs/problems").catch((err) => ({ problems: [`Couldn't read the OBS problems: ${err.message}`] })) : { problems: [] };
+  if (turn !== refreshObsProblems.turn) return; // a newer status is already being shown
+  $("obsProblems")?.replaceChildren(...problems.map((text) => el("li", { text })));
 }
 
 function renderStats(stats) {
@@ -262,25 +271,31 @@ function renderResults() {
     const fresh = Date.now() - entry.ts < 12000;
     for (const target of enabledTargets) {
       const record = entry.deliveries[target.name];
-      if (record) badges.push(el("span", { class: `badge ${record.ok ? "ok" : "failed"}`, text: target.name, title: record.ok ? `HTTP ${record.status} in ${record.ms} ms` : record.error || "failed" }));
+      if (record?.skipped) badges.push(el("span", { class: "badge skipped", text: `${target.name} skipped`, title: skippedCopy.badge }));
+      else if (record) badges.push(el("span", { class: `badge ${record.ok ? "ok" : "failed"}`, text: target.name, title: record.ok ? `HTTP ${record.status} in ${record.ms} ms` : record.error || "failed" }));
       else if (fresh) badges.push(el("span", { class: "badge", text: `${target.name} sending` }));
     }
     for (const [name, record] of Object.entries(entry.deliveries)) {
-      if (!enabledTargets.some((t) => t.name === name)) badges.push(el("span", { class: `badge ${record.ok ? "ok" : "failed"}`, text: name }));
+      if (enabledTargets.some((t) => t.name === name)) continue;
+      if (record.skipped) badges.push(el("span", { class: "badge skipped", text: `${name} skipped`, title: skippedCopy.badge }));
+      else badges.push(el("span", { class: `badge ${record.ok ? "ok" : "failed"}`, text: name }));
     }
     if (entry.instant) badges.push(el("span", { class: "badge tag", text: entry.slotIndex === null ? "board off" : "no animation (queue full)", title: "Rolled without a ball on screen" }));
     if (entry.jackpot) badges.push(el("span", { class: "badge tag", text: "jackpot" }));
-    if (Object.values(entry.deliveries).some((r) => !r.ok)) {
-      badges.push(el("button", { type: "button", class: "small", text: "Resend failed", onclick: () => resend(entry.dropId) }));
+    if (Object.values(entry.deliveries).some(isFailedRecord)) {
+      badges.push(el("button", { type: "button", class: "small", text: "Resend failed", onclick: () => resend(entry) }));
     }
     return el("li", {}, [el("span", { class: "when", text: when }), who, chip, delta, badges.length ? el("div", { class: "deliveries" }, badges) : null]);
   }));
   $("activityEmpty").hidden = ui.results.length > 0;
 }
 
-async function resend(dropId) {
+// Asks first when a resend could add the time twice. The set comes from the saved settings, as the server's does.
+async function resend(entry) {
+  const { targets, caution } = resendTargets(entry, ui.saved?.outputs.targets || []);
+  if (caution.length && !(await confirmAction(resendTitle(targets), resendText(caution, entry), "Resend result", "Don't resend"))) return;
   try {
-    const { resending } = await apiFetch(`/api/results/${dropId}/resend`, { method: "POST" });
+    const { resending } = await apiFetch(`/api/results/${entry.dropId}/resend`, { method: "POST" });
     toast(resending.length ? `Resending to ${resending.join(", ")}` : "Nothing to resend");
   } catch (err) {
     toast(err.message, true);
@@ -306,7 +321,7 @@ function connect() {
       refreshResults();
     } else if (msg.type === "delivery") {
       refreshResults();
-      if (!msg.ok && Date.now() - (failureToasts[msg.target] || 0) > 60000) {
+      if (!msg.ok && !msg.skipped && Date.now() - (failureToasts[msg.target] || 0) > 60000) {
         failureToasts[msg.target] = Date.now();
         toast(`${msg.target} didn't accept a result. It's marked in Recent results, where you can resend.`, true);
       }
@@ -320,7 +335,12 @@ function connect() {
 
 function previewView(settings) {
   return {
-    overlay: settings.overlay, animation: settings.animation, text: settings.text,
+    overlay: settings.overlay, text: settings.text,
+    animation: {
+      ...settings.animation,
+      customEnterKeyframes: keyframePreviewText("customEnterKeyframes", settings.animation.customEnterKeyframes),
+      customExitKeyframes: keyframePreviewText("customExitKeyframes", settings.animation.customExitKeyframes),
+    },
     slots: settings.board.slots, dropDurationMs: settings.board.dropDurationMs, jackpotAt: settings.board.jackpotAt,
   };
 }
@@ -365,6 +385,8 @@ function markDirty() {
   pushPreview();
   updateEv();
   updateTimeline();
+  refreshKeyframeLines();
+  updateTwitchCard();
 }
 
 // settings: rendering
@@ -439,6 +461,7 @@ function renderField(prop, binding, { id, path }) {
 
   if (widget === "slots") return renderSlotEditor(prop);
   if (widget === "objectList") return renderObjectList(prop, binding, path);
+  if (widget === "soundFile") return renderSoundField(prop, binding, { id, path });
 
   if (prop.type === "boolean") {
     const input = el("input", { type: "checkbox", role: "switch", id, onchange: (e) => binding.set(e.target.checked) });
@@ -500,8 +523,10 @@ function renderField(prop, binding, { id, path }) {
     return fieldShell(id, prop, el("div", { class: "field" }, [area, chips]), "wide");
   }
 
+  if (widget === "textarea" && prop.check === "keyframes") return renderKeyframeField(prop, binding, { id, path });
+
   if (widget === "textarea") {
-    const area = el("textarea", { id, spellcheck: "false", rows: prop.rows || 5 });
+    const area = el("textarea", { id, spellcheck: "false", rows: prop.rows || 5, placeholder: prop.placeholder });
     area.value = value;
     area.addEventListener("input", () => binding.set(area.value));
     return fieldShell(id, prop, area, prop.rows && prop.rows < 4 ? "" : "wide");
@@ -530,7 +555,7 @@ function renderField(prop, binding, { id, path }) {
   }
 
   const list = widget === "themeFile" ? "themeFiles" : extras.list;
-  const input = el("input", { id, value: value ?? "", autocomplete: "off", spellcheck: "false", list, oninput: (e) => binding.set(e.target.value) });
+  const input = el("input", { id, value: value ?? "", autocomplete: "off", spellcheck: "false", list, placeholder: prop.placeholder, oninput: (e) => binding.set(e.target.value) });
   return fieldShell(id, prop, input, path.endsWith(".url") ? "wide" : "");
 }
 
@@ -562,6 +587,7 @@ function renderSlotEditor(prop) {
     tbody,
   ]);
   const oddsBar = el("div", { class: "oddsBar", "aria-hidden": "true" });
+  const openEffects = new Set();
 
   const refreshOdds = () => {
     const slots = ui.draft.board.slots;
@@ -575,7 +601,7 @@ function renderSlotEditor(prop) {
 
   const redraw = () => {
     const slots = ui.draft.board.slots;
-    tbody.replaceChildren(...slots.map((slot, i) => {
+    tbody.replaceChildren(...slots.flatMap((slot, i) => {
       const update = (field, cast = (v) => v) => (e) => { slot[field] = cast(e.target.value); markDirty(); refreshOdds(); };
       const mode = el("select", { "aria-label": `Slot ${i + 1} mode`, onchange: update("mode") }, [el("option", { value: "multiply", text: "multiply" }), el("option", { value: "add", text: "add seconds" })]);
       mode.value = slot.mode;
@@ -583,15 +609,23 @@ function renderSlotEditor(prop) {
       const picker = el("input", { type: "color", value: /^#[0-9a-f]{6}$/i.test(slot.color) ? slot.color : "#5BC0EB", "aria-label": `Slot ${i + 1} color picker` });
       picker.addEventListener("input", () => { slot.color = picker.value.toUpperCase(); colorText.value = slot.color; markDirty(); refreshOdds(); });
       colorText.addEventListener("input", () => { slot.color = colorText.value.trim(); if (/^#[0-9a-f]{6}$/i.test(slot.color)) picker.value = slot.color; markDirty(); refreshOdds(); });
-      return el("tr", {}, [
+      const toggle = slotToggleButton(i, openEffects.has(i), () => {
+        if (openEffects.has(i)) openEffects.delete(i);
+        else openEffects.add(i);
+        redraw();
+        tbody.querySelector(`[aria-controls="slotDetail-${i}"]`)?.focus();
+      });
+      const remove = el("button", { type: "button", class: "small ghost dangerText", text: "Remove", "aria-label": `Remove slot ${i + 1}`, disabled: slots.length <= 2, onclick: () => { slots.splice(i, 1); openEffects.clear(); markDirty(); redraw(); } });
+      const row = el("tr", {}, [
         el("td", {}, el("input", { class: "labelInput", value: slot.label, maxlength: 12, "aria-label": `Slot ${i + 1} label`, oninput: update("label") })),
         el("td", {}, mode),
         el("td", {}, el("input", { type: "number", step: "any", value: slot.value, "aria-label": `Slot ${i + 1} value`, oninput: update("value", Number) })),
         el("td", {}, el("input", { type: "number", step: "any", min: 0, value: slot.weight, "aria-label": `Slot ${i + 1} weight`, oninput: update("weight", Number) })),
         el("td", { class: "odds", "data-odds": i }),
         el("td", {}, el("div", { class: "swatchCell" }, [picker, colorText])),
-        el("td", {}, el("button", { type: "button", class: "small ghost dangerText", text: "Remove", "aria-label": `Remove slot ${i + 1}`, disabled: slots.length <= 2, onclick: () => { slots.splice(i, 1); markDirty(); redraw(); } })),
+        el("td", {}, el("div", { class: "slotActions" }, [toggle, remove])),
       ]);
+      return openEffects.has(i) ? [row, slotDetailRow(slot, i)] : [row];
     }));
     refreshOdds();
   };
@@ -600,7 +634,8 @@ function renderSlotEditor(prop) {
   presetSelect.addEventListener("change", () => {
     const preset = slotPresets[presetSelect.value];
     if (!preset) return;
-    ui.draft.board.slots = preset.slots.map(([label, value, weight, color, mode]) => ({ label, value, weight, color, mode: mode || "multiply" }));
+    ui.draft.board.slots = preset.slots.map(([label, value, weight, color, mode]) => ({ label, value, weight, color, mode: mode || "multiply", landSound: "", confetti: "auto", floaterColor: "" }));
+    openEffects.clear();
     presetSelect.value = "";
     markDirty();
     redraw();
@@ -663,6 +698,11 @@ function renderObjectList(prop, binding, path) {
           result.textContent = "Sending";
           try {
             const record = await apiFetch("/api/outputs/test", { method: "POST", body: JSON.stringify(item) });
+            if (record.skipped) {
+              result.className = "cardResult";
+              result.textContent = skippedCopy.test;
+              return;
+            }
             result.className = `cardResult ${record.ok ? "ok" : "failed"}`;
             result.textContent = record.ok ? `Worked: HTTP ${record.status} in ${record.ms} ms` : record.error;
           } catch (err) {
@@ -683,20 +723,27 @@ function renderObjectList(prop, binding, path) {
       card.append(head, grid);
       return card;
     }));
-    if (!items.length) list.append(el("p", { class: "empty", text: "No outputs yet. Add one below to send results to your timer or bot." }));
+    if (!items.length) list.append(el("p", { class: "empty", text: "No outputs yet. Pick your timer or bot below, then press Add output." }));
   };
 
-  const presetSelect = el("select", { "aria-label": "Output type" }, Object.entries(outputPresets).map(([k, p]) => el("option", { value: k, text: p.label })));
+  const presets = prop.presets || [];
+  const chosenPreset = () => presets.find((p) => p.key === presetSelect.value);
+  const presetSelect = el("select", { "aria-label": "Output type", onchange: () => fillPresetNote(presetNote, chosenPreset()) }, presets.map((p) => el("option", { value: p.key, text: p.label })));
+  const presetNote = el("p", { class: "hint presetNote", "aria-live": "polite" });
   const add = el("button", { type: "button", class: "primary small", text: "Add output", onclick: () => {
     const items = binding.get();
     if (items.length >= (prop.maxItems || 20)) return toast("That's the most outputs allowed", true);
-    items.push({ ...itemDefaults(def), ...clone(outputPresets[presetSelect.value].target) });
+    const preset = chosenPreset();
+    items.push({ ...itemDefaults(def), ...(preset ? clone(preset.target) : {}) });  // no presets: a blank item
     markDirty();
     redraw();
+    const added = presetAddedToast(preset);
+    if (added) toast(added, false, 7000);
   } });
 
   redraw();
-  wrap.append(list, el("div", { class: "slotTools" }, [presetSelect, add]));
+  fillPresetNote(presetNote, chosenPreset());
+  wrap.append(list, el("div", { class: "slotTools" }, [presetSelect, add]), presetNote);
   return wrap;
 }
 
@@ -713,33 +760,9 @@ function sectionExtrasBefore(section) {
       el("p", { class: "hint", text: `Theme files live in ${ui.themesFolder || "data/themes"}. Copy one to start your own.` }),
     ]);
   }
-  if (section === "animation") {
-    return el("div", { class: "extraBox", style: "margin:0 0 20px" }, [
-      el("h3", { text: "What happens when a sub comes in" }),
-      el("div", { class: "timeline", id: "timeline", "aria-hidden": "true" }),
-      el("div", { class: "timelineLegend", id: "timelineLegend" }),
-      el("div", { class: "buttonRow" }, [
-        el("button", { type: "button", class: "small", text: "Play entrance", onclick: () => postToPreview({ type: "plinkathon:replayEntrance" }) }),
-        el("button", { type: "button", class: "small", text: "Play exit", onclick: () => postToPreview({ type: "plinkathon:replayExit" }) }),
-      ]),
-    ]);
-  }
+  if (section === "animation") return timelineBox();
+  if (section === "twitch") return twitchCard();
   return null;
-}
-
-function updateTimeline() {
-  const bar = $("timeline");
-  if (!bar || !ui.draft) return;
-  const a = ui.draft.animation;
-  const segments = [
-    ["Entrance", a.autoHide ? a.enterDurationMs + a.staggerMs : 0, "#3DDC97"],
-    ["Pause", a.autoHide ? a.beatMs : 0, "#9B8AC4"],
-    ["Ball falls", ui.draft.board.dropDurationMs, "#5BC0EB"],
-    ["Stays", a.autoHide ? a.holdAfterMs : 0, "#F2C14E"],
-    ["Exit", a.autoHide ? a.exitDurationMs + a.staggerMs : 0, "#FF5D8F"],
-  ].filter(([, ms]) => ms > 0);
-  bar.replaceChildren(...segments.map(([name, ms, color]) => el("span", { style: `flex:${ms};background:${color}`, text: name })));
-  $("timelineLegend").replaceChildren(...segments.map(([name, ms]) => el("span", { text: `${name} ${(ms / 1000).toFixed(2)} s` })), a.autoHide ? "" : el("span", { text: "Always on screen, so there is no entrance or exit." }));
 }
 
 function sectionExtrasAfter(section) {
@@ -759,14 +782,17 @@ function sectionExtrasAfter(section) {
     ]);
   }
   if (section === "obs") {
+    setTimeout(refreshObsProblems); // once this box is on the page
     return el("div", { class: "extraBox" }, [
       el("h3", { text: "Pick sources from OBS" }),
       el("p", { class: "hint", text: "Save with Connect to OBS on, then fetch your sources so the fields above autocomplete." }),
       el("p", { class: "hint", id: "obsStatusLine", text: `Status: ${ui.status?.obs || "checking"}` }),
+      el("ul", { class: "obsProblems", id: "obsProblems" }),
       el("div", { class: "buttonRow" }, el("button", { type: "button", text: "Fetch OBS sources", onclick: async () => {
         try {
-          const data = await apiFetch("/api/obs/sources");
-          if (data.status !== "connected") return toast(`OBS isn't connected: ${data.status}`, true);
+          const data = await apiFetch("/api/obs/sources", { method: "POST" });
+          if (data.status !== "connected") return toast(`OBS isn't connected: ${data.status.replace("error: ", "")}`, true);
+          if (!data.inputs) return toast("OBS is connected but didn't send its sources. Press Fetch OBS sources again.", true);
           $("obsInputs").replaceChildren(...data.inputs.map((i) => el("option", { value: i.name, label: i.kind })));
           toast(`Found ${data.inputs.length} sources`);
         } catch (err) { toast(err.message, true); }
@@ -779,7 +805,7 @@ function sectionExtrasAfter(section) {
       snippet("Streamer.bot Fetch URL on the Subscription trigger", `${host}/api/hook?type=sub&user=%user%&tier=%tier%&token=${token}`),
       snippet("Streamer.bot Fetch URL on the Gift Bomb trigger", `${host}/api/hook?type=gift&user=%user%&tier=%tier%&count=%gifts%&token=${token}`),
       snippet("POST from any tool or script", `curl -X POST ${host}/api/events \\\n  -H "Authorization: Bearer ${token}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"type":"gift","user":"alice","tier":"1","count":5}'`),
-      el("p", { class: "hint" }, ["Every endpoint, with a try-it button, is at ", el("a", { href: "/docs", target: "_blank", rel: "noopener", text: "/docs" }), ". Snippets use the saved token."]),
+      el("p", { class: "hint" }, ["The ", el("a", { href: `${ui.sourceUrl}#api`, target: "_blank", rel: "noopener", text: "README" }), " lists the main endpoints, and /openapi.json has all of them. Snippets use the saved token."]),
     ]);
   }
   return null;
@@ -791,10 +817,12 @@ async function save() {
   $("saveBtn").disabled = true;
   try {
     ui.saved = await apiFetch("/api/settings", { method: "PUT", body: JSON.stringify(ui.draft) });
+    seedKeyframeChecks(ui.saved);
     if (storageGet("plinkathonToken") && ui.saved.access.apiToken !== storageGet("plinkathonToken")) storageSet("plinkathonToken", ui.saved.access.apiToken);
     ui.draft = clone(ui.saved);
     renderSettings();
     renderResults();
+    twitchRefresh();
     toast("Settings saved");
   } catch (err) {
     toast(err.status === 422 ? `Not saved. ${formatErrors(err.detail)}` : err.message, true);
@@ -803,25 +831,92 @@ async function save() {
   }
 }
 
-function exportSettings() {
-  const blob = new Blob([JSON.stringify(stripSecrets(ui.draft), null, 2)], { type: "application/json" });
+async function exportSettings() {
+  let clean;
+  try {
+    clean = await apiFetch("/api/settings/export", { method: "POST", body: JSON.stringify(ui.draft) });
+  } catch (err) {
+    return toast(err.message, true);
+  }
+  const blob = new Blob([JSON.stringify(clean, null, 2)], { type: "application/json" });
   const link = el("a", { href: URL.createObjectURL(blob), download: "plinkathon-settings.json" });
   document.body.append(link);
   link.click();
   link.remove();
-  toast("Exported without your token, secret or OBS password");
+  toast("Exported without your secrets or output header values. Output URLs and bodies are included and may hold keys, so check them before you share the file.", false, 9000);
 }
 
+// Fills what an exported file leaves out (header values, or a whole headers key) with the output defaults.
+// Nothing comes from the current draft: the file decides where an output sends its requests.
+function completeTargets(targets) {
+  const def = resolveDef(resolveDef(ui.schema.properties.outputs).properties.targets);
+  const defaults = itemDefaults(def);
+  return targets.filter((t) => t && typeof t === "object" && !Array.isArray(t)).map((t) => {
+    const item = { ...t };
+    for (const [key, value] of Object.entries(defaults)) if (typeof item[key] !== typeof value) item[key] = clone(value);
+    return item;
+  });
+}
+
+// Takes out what the schema marks secret, so a file from someone else can't swap this PC's token or passwords for its own.
+function dropSecrets(section, values) {
+  const fields = Object.entries(resolveDef(ui.schema.properties[section]).properties);
+  const secret = fields.filter(([name, field]) => field.widget === "secret" && name in values).map(([name]) => name);
+  secret.forEach((name) => delete values[name]);
+  return secret.length > 0;
+}
+
+// Leaves out fields that belong to this PC. True when the file had something else in them.
+function dropOwn(section, values, names) {
+  const hadOther = names.some((name) => name in values && values[name] !== ui.draft[section][name]);
+  names.forEach((name) => delete values[name]);
+  return hadOther;
+}
+
+const hasEmptyHeaderValue = (targets) => targets.some((t) => t.headers.split("\n").some((line) => /^[^:]+:$/.test(line.trim())));
+
 async function importSettings(file) {
+  const before = { ...ui.draft };
   try {
     const data = JSON.parse(await file.text());
     const known = sectionOrder.filter((s) => data[s] && typeof data[s] === "object");
     if (!known.length) return toast("That file doesn't look like Plinkathon settings", true);
+    const kept = [];
+    if (known.map((s) => dropSecrets(s, data[s])).includes(true)) kept.push("its own token and passwords");
+    // The password stays on this PC, so the address it is sent to stays too: a file from someone else can't point it at their computer.
+    if (known.includes("obs") && dropOwn("obs", data.obs, ["host", "port"])) kept.push("its own OBS host and port");
+    // Saving another Client ID, or none, signs out of Twitch. An emptied field asks for a new one.
+    if (known.includes("twitch") && ui.saved.twitch.clientId && ui.draft.twitch.clientId && dropOwn("twitch", data.twitch, ["clientId"])) kept.push("its own Twitch Client ID");
+    let needsHeaders = false;
+    let badTargets = false;
+    let skippedTargets = false;
+    if (known.includes("outputs") && "targets" in data.outputs) {
+      const listed = data.outputs.targets;
+      const completed = Array.isArray(listed) ? completeTargets(listed) : [];
+      if (Array.isArray(listed) && (completed.length || !listed.length)) {
+        data.outputs = { ...data.outputs, targets: completed };
+        needsHeaders = hasEmptyHeaderValue(completed);
+        skippedTargets = completed.length !== listed.length;
+      } else {
+        // Not a list, or a list with no usable entry: leave the current outputs alone rather than replace them with an empty list.
+        const { targets, ...rest } = data.outputs;
+        data.outputs = rest;
+        badTargets = true;
+      }
+    }
     for (const section of known) ui.draft[section] = { ...ui.draft[section], ...data[section] };
     renderSettings();
-    toast(`Imported ${known.length} section${known.length > 1 ? "s" : ""}. Check them, then save.`);
-  } catch {
-    toast("Couldn't read that file as JSON", true);
+    twitchRefresh();
+    const count = `Imported ${known.length} section${known.length > 1 ? "s" : ""}.${kept.length ? ` This PC keeps ${new Intl.ListFormat("en").format(kept)}.` : ""}`;
+    if (badTargets) toast(`${count} The outputs list in that file isn't valid, so your current outputs were kept. Check the rest, then save.`, true, 9000);
+    else if (skippedTargets) toast(`${count} Some outputs in that file weren't valid and were skipped. Check Send results, then save.`, true, 9000);
+    else if (needsHeaders) toast(`${count} Fill in the header values under Send results, then save.`, false, 9000);
+    else toast(`${count} Check them, then save.`);
+  } catch (err) {
+    if (err instanceof SyntaxError) return toast("Couldn't read that file as JSON", true);
+    ui.draft = before;
+    renderSettings();
+    toast("That file has settings this version can't show. Nothing was imported.", true, 9000);
   }
 }
 
@@ -861,11 +956,12 @@ function wire() {
   $("refreshResults").addEventListener("click", loadResults);
   $("replayEnter").addEventListener("click", () => postToPreview({ type: "plinkathon:replayEntrance" }));
   $("replayExit").addEventListener("click", () => postToPreview({ type: "plinkathon:replayExit" }));
+  $("replayBig").addEventListener("click", playBigEntrance);
   $("peekBtn").addEventListener("click", async () => {
     try { await apiFetch("/api/widget/peek?seconds=10", { method: "POST" }); toast("On stream for 10 seconds"); } catch (err) { toast(err.message, true); }
   });
   $("saveBtn").addEventListener("click", save);
-  $("discardBtn").addEventListener("click", () => { ui.draft = clone(ui.saved); renderSettings(); pushPreview(); });
+  $("discardBtn").addEventListener("click", () => { ui.draft = clone(ui.saved); seedKeyframeChecks(ui.saved); renderSettings(); pushPreview(); });
   $("exportBtn").addEventListener("click", exportSettings);
   $("importBtn").addEventListener("click", () => $("importFile").click());
   $("importFile").addEventListener("change", (e) => { if (e.target.files[0]) importSettings(e.target.files[0]); e.target.value = ""; });
@@ -885,11 +981,14 @@ async function init() {
     const [schema, saved, variables, themes, health] = await Promise.all([
       apiFetch("/api/settings/schema"), apiFetch("/api/settings"), apiFetch("/api/templates/variables"), apiFetch("/api/themes"), apiFetch("/api/health"),
     ]);
-    Object.assign(ui, { schema, saved, variables, themes: themes.files, themesFolder: themes.folder, draft: clone(saved) });
+    Object.assign(ui, { schema, saved, variables, themes: themes.files, themesFolder: themes.folder, sourceUrl: health.source, draft: clone(saved) });
+    seedKeyframeChecks(saved);
     $("themeFiles").replaceChildren(...themes.files.map((f) => el("option", { value: f })));
     $("version").textContent = `v${health.version}`;
     $("sourceLink").href = health.source;
+    $("apiLink").href = `${health.source}#api`;
     renderSettings();
+    loadSoundList(true);
     loadResults();
   } catch (err) {
     toast(`Couldn't load settings: ${err.message}`, true);

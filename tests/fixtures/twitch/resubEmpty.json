@@ -1,0 +1,42 @@
+{
+  "metadata": {
+    "message_id": "fixture-message-04",
+    "message_type": "notification",
+    "message_timestamp": "2026-12-09T12:00:00.000000000Z",
+    "subscription_type": "channel.subscription.message",
+    "subscription_version": "1"
+  },
+  "payload": {
+    "subscription": {
+      "id": "fixture-subscription-04",
+      "status": "enabled",
+      "type": "channel.subscription.message",
+      "version": "1",
+      "cost": 0,
+      "condition": {
+        "broadcaster_user_id": "1337"
+      },
+      "transport": {
+        "method": "websocket",
+        "session_id": "fixture-session"
+      },
+      "created_at": "2026-12-09T11:00:00.000000000Z"
+    },
+    "event": {
+      "user_id": "4242",
+      "user_login": "fixture_viewer",
+      "user_name": "Fixture_Viewer",
+      "broadcaster_user_id": "1337",
+      "broadcaster_user_login": "fixture_streamer",
+      "broadcaster_user_name": "Fixture_Streamer",
+      "tier": "2000",
+      "message": {
+        "text": "",
+        "emotes": null
+      },
+      "cumulative_months": 7,
+      "streak_months": 3,
+      "duration_months": 1
+    }
+  }
+}

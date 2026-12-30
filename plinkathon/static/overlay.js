@@ -18,6 +18,7 @@ const els = {
   boardBlock: document.getElementById("boardBlock"),
   canvas: document.getElementById("board"),
   banner: document.getElementById("banner"),
+  incoming: document.getElementById("incoming"),
   feed: document.getElementById("feedBlock"),
   settingsVars: document.getElementById("settingsVars"),
   themeLink: document.getElementById("themeLink"),
@@ -35,11 +36,19 @@ const tuning = {
   bucketPulseMs: 700,
   flashMs: 500,
   confettiMs: 2300,
+  maxConfetti: 600, // confetti pieces on screen at once, so a flood of jackpots cannot swamp the stream PC
   hop: 0.9, // bounce height off each peg, in rows
   trailLength: 8,
   nameTagMaxChars: 16,
   tickThrottleMs: 28, // minimum gap between peg tick sounds
+  landGapMs: 70, // minimum gap between landing sounds, so a flood of instant results is one sound
+  jackpotGapMs: 400, // minimum gap between jackpot sounds
+  maxFileVoices: 6, // sound files playing at once; past this a sound stays quiet
   boardCornerRadius: 28,
+  incomingMinMs: 1200, // the incoming banner stays at least this long, even when the pause is shorter
+  ghostAlpha: 0.45, // how faint a ghost ball and its trail are
+  zoomScale: 1.25, // jackpot zoom: how far the board scales toward the winning slot
+  zoomMs: 1200, // jackpot zoom: in, hold and back out
 };
 
 const state = {
@@ -52,10 +61,15 @@ const state = {
   pegs: new Map(),
   buckets: new Map(),
   flashAt: 0,
+  lastCelebrateAt: -Infinity, // when flash, shake and banner last ran, for the jackpot gap
+  zoom: null, // the jackpot zoom's animation, so a second jackpot does not restart it
   feed: [],
   presence: "hidden",
   animateUntil: 0,
   dirty: true,
+  framePending: false, // a frame is already waiting, so there is never a second one
+  replayTimers: [], // the preview's replay timers, so a second replay cancels the first
+  replayFrame: 0,
 };
 
 // helpers
@@ -95,7 +109,10 @@ function escapeHtml(text) {
 const anim = () => state.config.animation;
 const motionOk = () => !anim().reduceMotion;
 const easeOutBack = (t) => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
-const keepAnimating = (ms) => { state.animateUntil = Math.max(state.animateUntil, performance.now() + ms); };
+const keepAnimating = (ms) => {
+  state.animateUntil = Math.max(state.animateUntil, performance.now() + ms);
+  requestDraw();
+};
 
 // config and theming
 
@@ -118,13 +135,17 @@ function readPalette() {
     displayFont: v("--displayFont"), bodyFont: v("--bodyFont"),
     nameTagBg: v("--nameTagBackground"), nameTagText: v("--nameTagText"), shadow: v("--shadow"),
   };
-  state.dirty = true;
+  redraw();
   loadFonts();
 }
 
 function applyConfig(config) {
   const previousTheme = state.config?.overlay.themeFile;
   state.config = config;
+  if (sound.on()) {
+    soundFiles.open();
+    soundFiles.preload(referencedSounds(config));
+  }
   const o = config.overlay;
   els.settingsVars.textContent = cssVarBlock(o);
   els.customCss.textContent = o.customCss || "";
@@ -171,32 +192,48 @@ function layoutBoard() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   state.geometry = { n, rows, width, height, slotW, rowGap, pegR, ballR, topY, bucketTop, bucketH, cx: width / 2 };
   state.balls = state.balls.filter((b) => b.rows === rows);
-  state.dirty = true;
+  redraw();
 }
 
 const pegX = (g, row, j) => g.cx + ((2 * j - row) * g.slotW) / 2;
 const pegY = (g, row) => g.topY + row * g.rowGap;
 const slotX = (g, i) => g.cx + ((2 * i - g.rows) * g.slotW) / 2;
 
-// sound: synthesized with Web Audio, so there are no files to ship or license
+// sound: synthesized with Web Audio, so there are no files to ship or license. A file chosen in the
+// settings plays instead when it is ready (static/sound.js); anything else plays the synthesized note.
 
 const sound = {
-  ctx: null,
-  lastTick: 0,
+  lastAt: {}, // when each kind of sound last played, for its minimum gap
   on() {
     const o = state.config?.overlay;
     return o && o.soundEnabled && o.soundVolume > 0 && !params.has("mute") && (!isPreview || params.has("sound"));
   },
   audio() {
-    if (!this.ctx) {
-      const Ctor = window.AudioContext || window.webkitAudioContext;
-      if (!Ctor) return null;
-      this.ctx = new Ctor();
-    }
-    if (this.ctx.state === "suspended") this.ctx.resume();
-    return this.ctx;
+    return soundFiles.audio();
   },
-  note(freq, { at = 0, length = 0.12, type = "triangle", gain = 0.2 } = {}) {
+  // The one place that combines the master volume with one sound's own volume (both in percent).
+  level(volumePercent) {
+    return (state.config.overlay.soundVolume / 100) * ((volumePercent ?? 100) / 100);
+  },
+  gapFor(kind) {
+    if (kind === "tick") return tuning.tickThrottleMs;
+    return kind === "jackpot" ? tuning.jackpotGapMs : tuning.landGapMs;
+  },
+  // Every sound goes through here: on, gap, level, then the file or the synthesized note.
+  playKind(kind, fileName, volumePercent, synth) {
+    if (!this.on()) return;
+    const now = performance.now();
+    if (now - (this.lastAt[kind] ?? -Infinity) < this.gapFor(kind)) return;
+    this.lastAt[kind] = now;
+    const level = this.level(volumePercent);
+    if (!(level > 0)) return; // a ramp to 0 throws, and a throw here would end the render loop
+    if (fileName && soundFiles.isReady(fileName)) {
+      soundFiles.play(fileName, level, tuning.maxFileVoices); // a full voice cap stays quiet
+      return;
+    }
+    synth(level);
+  },
+  note(freq, { at = 0, length = 0.12, type = "triangle", gain = 0.2 } = {}, level = 1) {
     const ac = this.audio();
     if (!ac) return;
     const t = ac.currentTime + at;
@@ -205,32 +242,45 @@ const sound = {
     osc.type = type;
     osc.frequency.setValueAtTime(freq, t);
     amp.gain.setValueAtTime(0.0001, t);
-    amp.gain.exponentialRampToValueAtTime(gain * (state.config.overlay.soundVolume / 100), t + 0.008);
+    amp.gain.exponentialRampToValueAtTime(gain * level, t + 0.008);
     amp.gain.exponentialRampToValueAtTime(0.0001, t + length);
     osc.connect(amp).connect(ac.destination);
     osc.start(t);
     osc.stop(t + length + 0.02);
   },
+  // Ticks always use the global tick sound, never a slot's.
   tick(row) {
-    if (!this.on()) return;
-    const now = performance.now();
-    if (now - this.lastTick < tuning.tickThrottleMs) return;
-    this.lastTick = now;
-    this.note(1100 + row * 55 + Math.random() * 90, { length: 0.05, gain: 0.07 });
+    const o = state.config.overlay;
+    this.playKind("tick", o.tickSound, o.tickVolume, (level) => this.note(1100 + row * 55 + Math.random() * 90, { length: 0.05, gain: 0.07 }, level));
   },
-  land(ratio) {
-    if (!this.on()) return;
+  chime(ratio, level) {
     const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
     const step = Math.max(0, Math.min(scale.length - 2, Math.round(Math.log2(Math.max(ratio, 0.25)) * 2 + 2)));
-    this.note(scale[step], { length: 0.22, type: "sine", gain: 0.22 });
-    this.note(scale[step + 1], { at: 0.07, length: 0.3, type: "sine", gain: 0.18 });
+    this.note(scale[step], { length: 0.22, type: "sine", gain: 0.22 }, level);
+    this.note(scale[step + 1], { at: 0.07, length: 0.3, type: "sine", gain: 0.18 }, level);
   },
-  jackpot() {
-    if (!this.on()) return;
-    [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568].forEach((f, i) => this.note(f, { at: i * 0.075, length: 0.35, type: "square", gain: 0.08 }));
-    this.note(2093, { at: 0.48, length: 0.9, type: "sine", gain: 0.16 });
+  fanfare(level) {
+    [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568].forEach((f, i) => this.note(f, { at: i * 0.075, length: 0.35, type: "square", gain: 0.08 }, level));
+    this.note(2093, { at: 0.48, length: 0.9, type: "sine", gain: 0.16 }, level);
   },
 };
+
+// One landing, animated or instant. landingSound lists the files to try (the slot's own first, then
+// the global choice); the first one that is ready plays, otherwise the last choice, which falls to
+// the synthesized note when its file cannot play.
+function playLanding(drop, slot) {
+  const { kind, choices } = landingSound(state.config, drop, slot);
+  const pick = choices.find((c) => c.fileName && soundFiles.isReady(c.fileName)) || choices[choices.length - 1];
+  const ratio = drop.baseMs ? drop.resultMs / drop.baseMs : 1;
+  const synth = kind === "jackpot" ? (level) => sound.fanfare(level) : (level) => sound.chime(ratio, level);
+  sound.playKind(kind, pick.fileName, pick.volumePercent, synth);
+}
+
+// Every sound file the settings name, so they are fetched and decoded before the first ball lands.
+function referencedSounds(config) {
+  const o = config.overlay;
+  return [o.tickSound, o.landSound, o.jackpotSound, ...config.slots.map((slot) => slot.landSound)].filter(Boolean);
+}
 
 // balls
 
@@ -245,6 +295,7 @@ function ballColor(drop) {
 function spawnBall(drop) {
   const g = state.geometry;
   if (!g || els.boardBlock.hidden || !drop.path || drop.path.length !== g.rows) return false;
+  if (!drop.ghost && sound.on()) sound.audio(); // awake before the first peg
   const o = state.config.overlay;
   const grow = o.growBatchBalls && drop.count > 1 ? 1 + Math.min(0.6, Math.log10(drop.count) * 0.38) : 1;
   const radius = Math.min(g.ballR * grow, g.slotW * 0.44);
@@ -268,7 +319,7 @@ function spawnBall(drop) {
     lastSegment: -1, segmentStart: performance.now(),
     trail: [], landedAt: null,
   });
-  keepAnimating(drop.durationMs + 2500);
+  keepAnimating(drop.durationMs + (drop.ghost ? tuning.settleMs + 100 : 2500));
   return true;
 }
 
@@ -289,7 +340,7 @@ function ballPosition(ball, now) {
     ball.segmentStart = now;
     if (a.peg) {
       state.pegs.set(a.peg, { at: now, dir: a.dir });
-      sound.tick(a.row);
+      if (!ball.drop.ghost) sound.tick(a.row);
     }
   }
   const fall = b.y - a.y;
@@ -313,46 +364,79 @@ function ballPosition(ball, now) {
 }
 
 function landBall(ball, now) {
-  const g = state.geometry;
   const drop = ball.drop;
   ball.landedAt = now;
+  if (drop.ghost) return; // a ghost settles into its slot and fades: no pulse, floater, sound or result
   state.buckets.set(drop.slotIndex, now);
-  const ratio = drop.baseMs ? drop.resultMs / drop.baseMs : 1;
-  const shows = state.config.overlay.floaterShows;
-  const text = shows === "label" ? drop.label : shows === "bonus" ? formatDelta(drop.resultMs - drop.baseMs) : formatDelta(drop.resultMs);
-  if (anim().floaterStyle !== "none") {
-    state.floaters.push({ text, color: drop.color, x: slotX(g, drop.slotIndex), y: g.bucketTop - 6, start: now, style: motionOk() ? anim().floaterStyle : "rise" });
-  }
-  if (drop.jackpot) celebrate(drop, now);
-  else sound.land(ratio);
+  landingEffects(drop, now, true);
   keepAnimating(2600);
 }
 
-// jackpot
+// Everything a landing does, animated or instant. The slot's choices are read from the current
+// config here, at landing time, so an edit reaches balls that were queued before it. Instant
+// results have no floater (withFloater is false), as before.
+function landingEffects(drop, now, withFloater) {
+  const g = state.geometry;
+  const slot = slotFor(state.config, drop);
+  if (withFloater && anim().floaterStyle !== "none") {
+    const shows = state.config.overlay.floaterShows;
+    const text = shows === "label" ? drop.label : shows === "bonus" ? formatDelta(drop.resultMs - drop.baseMs) : formatDelta(drop.resultMs);
+    state.floaters.push({ text, color: floaterColorFor(slot, drop), x: slotX(g, drop.slotIndex), y: g.bucketTop - 6, start: now, style: motionOk() ? anim().floaterStyle : "rise" });
+  }
+  if (drop.jackpot) celebrate(drop, now);
+  if (wantsConfetti(state.config, drop, slot)) throwConfetti(drop, now);
+  playLanding(drop, slot);
+}
+
+// confetti: at most confettiAmount pieces per landing, and never more than tuning.maxConfetti on screen
+
+function throwConfetti(drop, now) {
+  const g = state.geometry;
+  const count = Math.min(anim().confettiAmount, tuning.maxConfetti - state.confetti.length);
+  const colors = [drop.color, state.palette.accent, state.palette.peg, state.palette.ball];
+  for (let i = 0; i < count; i += 1) {
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
+    const speed = 4 + Math.random() * 7;
+    state.confetti.push({
+      x: slotX(g, drop.slotIndex), y: g.bucketTop, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      spin: Math.random() * Math.PI, vs: (Math.random() - 0.5) * 0.4, w: 5 + Math.random() * 5, h: 8 + Math.random() * 6,
+      color: colors[i % colors.length], born: now,
+    });
+  }
+  keepAnimating(tuning.confettiMs + 300);
+}
+
+// Zoom the canvas toward a slot and back. The canvas sits inside .boardView, which clips to the board's own box,
+// and the animation runs on the canvas: boardBlock already carries the presence animation and the shake (two
+// transform animations on one element override each other), and a transformed clip box would scale with it.
+function zoomTo(slotIndex) {
+  const g = state.geometry;
+  if (!g) return;
+  // A second jackpot inside the zoom would restart it at full size and move its origin, so the running one finishes first.
+  if (state.zoom && (state.zoom.playState === "running" || state.zoom.playState === "pending")) return;
+  els.canvas.style.transformOrigin = `${slotX(g, slotIndex)}px ${g.bucketTop + g.bucketH / 2}px`;
+  const full = `scale(${tuning.zoomScale})`;
+  state.zoom = els.canvas.animate(
+    [{ transform: "scale(1)" }, { transform: full, offset: 0.25 }, { transform: full, offset: 0.65 }, { transform: "scale(1)" }],
+    { duration: tuning.zoomMs, easing: "ease-in-out" },
+  );
+}
+
+// jackpot: flash, shake, zoom and banner. A raid of instant jackpots would restart them hundreds of times,
+// so one celebration per jackpotGapMs is enough.
 
 function celebrate(drop, now) {
-  const g = state.geometry;
+  if (now - state.lastCelebrateAt < tuning.jackpotGapMs) return;
+  state.lastCelebrateAt = now;
   const a = anim();
-  sound.jackpot();
   if (a.jackpotFlash && motionOk()) state.flashAt = now;
-  if (a.confetti && motionOk()) {
-    const colors = [drop.color, state.palette.accent, state.palette.peg, state.palette.ball];
-    for (let i = 0; i < a.confettiAmount; i += 1) {
-      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
-      const speed = 4 + Math.random() * 7;
-      state.confetti.push({
-        x: slotX(g, drop.slotIndex), y: g.bucketTop, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-        spin: Math.random() * Math.PI, vs: (Math.random() - 0.5) * 0.4, w: 5 + Math.random() * 5, h: 8 + Math.random() * 6,
-        color: colors[i % colors.length], born: now,
-      });
-    }
-  }
   if (a.jackpotShake && motionOk()) {
     els.boardBlock.animate(
       [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ transform: `translate(${(i % 2 ? 1 : -1) * (7 - i)}px, ${(i % 3 - 1) * (6 - i * 0.7)}px)` })).concat({ transform: "none" }),
       { duration: 520, easing: "ease-out" },
     );
   }
+  if (a.jackpotZoom && motionOk()) zoomTo(drop.slotIndex);
   els.banner.textContent = state.config.text.jackpotText;
   els.banner.classList.remove("show");
   void els.banner.offsetWidth;
@@ -473,6 +557,7 @@ function drawBoard(now) {
       if (pos.done) landBall(ball, now);
       pos.alpha = 1;
     }
+    if (ball.drop.ghost) pos.alpha *= tuning.ghostAlpha;
     const r = ball.radius * pos.scale;
     if (a.ballTrail && motionOk()) {
       ball.trail.push({ x: pos.x, y: pos.y });
@@ -603,6 +688,20 @@ function addToFeed(entry) {
   renderFeed(true);
 }
 
+// incoming banner: shown on a moment message, during a big entrance's pause. Plain text only.
+
+function showIncoming(drop, durationMs) {
+  if (!state.config || els.boardBlock.hidden) return;
+  const text = fillIncoming(state.config.text.incomingText, drop);
+  if (!text) return;
+  els.incoming.textContent = text;
+  els.incoming.style.setProperty("--incomingMs", `${Math.max(durationMs || 0, tuning.incomingMinMs)}ms`);
+  els.incoming.classList.toggle("reduced", !motionOk());
+  els.incoming.classList.remove("show");
+  void els.incoming.offsetWidth;
+  els.incoming.classList.add("show");
+}
+
 // presence: the widget's entrance and exit. The server decides when; this decides how.
 
 const easings = {
@@ -647,39 +746,106 @@ function settle(el, visible) {
   el.classList.toggle("ghost", !visible && isGhost);
 }
 
-function playPresence(entering) {
+// How one entrance or exit plays: the effect, length, easing and stagger. Reduce motion forces a short fade
+// and never reads custom keyframes. A custom effect with empty text plays a fade, with no warning.
+function presenceSpec(entering, name) {
   const a = anim();
   const reduce = !motionOk();
-  const effect = reduce ? "fade" : entering ? a.enterEffect : a.exitEffect;
-  const duration = Math.min(entering ? a.enterDurationMs : a.exitDurationMs, reduce ? 300 : 99999);
-  const easing = easings[entering ? a.enterEasing : a.exitEasing] || easings.smooth;
-  parts().forEach((el, index) => {
-    const from = getComputedStyle(el);
-    const current = { opacity: from.opacity, transform: from.transform === "none" ? "none" : from.transform };
-    const midway = el.getAnimations().some((x) => x.playState === "running");
-    el.getAnimations().forEach((x) => x.cancel());
-    el.classList.remove("offstage", "ghost");
-    const [hidden, shown] = frames(effect, el);
-    const delay = reduce ? 0 : index * a.staggerMs;
-    const keyframes = entering ? [midway ? current : hidden, shown] : [current, hidden];
-    if (duration === 0 || effect === "none") return settle(el, entering);
-    const run = el.animate(keyframes, { duration, delay, easing, fill: "both" });
-    run.onfinish = () => settle(el, entering);
-  });
+  const seq = sequenceOf(a, name);
+  const effect = reduce ? "fade" : entering ? seq.effect : a.exitEffect;
+  const length = entering ? seq.durationMs : a.exitDurationMs;
+  const easing = easings[entering ? seq.easing : a.exitEasing] || easings.smooth;
+  const spec = { effect, duration: Math.min(length, reduce ? 300 : 99999), easing, stagger: reduce ? 0 : a.staggerMs, customFrames: null, warned: false };
+  if (effect === "custom") readCustom(spec, (entering ? a.customEnterKeyframes : a.customExitKeyframes) || "");
+  return spec;
 }
 
-function setPresence(next, animate) {
+// Builds the authored frames once per play, so the board and the feed share one result and one warning.
+function readCustom(spec, text) {
+  if (!text) {
+    spec.effect = "fade";
+    return;
+  }
+  try {
+    spec.customFrames = customKeyframes(text, easings);
+  } catch (err) {
+    warnCustom(spec, err);
+    spec.effect = "fade";
+  }
+}
+
+function warnCustom(spec, err) {
+  if (spec.warned) return;
+  spec.warned = true;
+  console.warn(`plinkathon: custom keyframes could not play (${err.message}), playing a fade`);
+}
+
+function runKeyframes(el, keyframes, options, entering) {
+  el.animate(keyframes, options).onfinish = () => settle(el, entering);
+}
+
+// Custom keyframes play as written, with no blend from where the part is now, so an interrupted entrance
+// restarts from its first frame. Any failure plays a fade, and if that fails too the part settles at once:
+// every path ends in settle, so the board is never left offstage while the server counts it shown.
+function playCustom(el, entering, spec, options) {
+  try {
+    runKeyframes(el, spec.customFrames, options, entering);
+  } catch (err) {
+    warnCustom(spec, err);
+    const [hidden, shown] = frames("fade", el);
+    try {
+      runKeyframes(el, entering ? [hidden, shown] : [shown, hidden], options, entering);
+    } catch (fadeErr) {
+      settle(el, entering);
+    }
+  }
+}
+
+function playPart(el, index, entering, spec) {
+  const from = getComputedStyle(el);
+  const current = { opacity: from.opacity, transform: from.transform === "none" ? "none" : from.transform };
+  const midway = el.getAnimations().some((x) => x.playState === "running");
+  el.getAnimations().forEach((x) => x.cancel());
+  el.classList.remove("offstage", "ghost");
+  if (spec.duration === 0 || spec.effect === "none") return settle(el, entering);
+  const options = { duration: spec.duration, delay: index * spec.stagger, easing: spec.easing, fill: "both" };
+  if (spec.effect === "custom") return playCustom(el, entering, spec, options);
+  const [hidden, shown] = frames(spec.effect, el);
+  runKeyframes(el, entering ? [midway ? current : hidden, shown] : [current, hidden], options, entering);
+}
+
+function playPresence(entering, name = "normal") {
+  const spec = presenceSpec(entering, name);
+  parts().forEach((el, index) => playPart(el, index, entering, spec));
+}
+
+// A ghost ball in the air when the widget starts to leave is removed, so none is left floating over a closing board.
+function dropGhosts() {
+  state.balls = state.balls.filter((b) => !b.drop.ghost);
+  redraw();
+}
+
+// A ghost ball: the server sent its path, the overlay only draws it, and only while the widget is on screen.
+function attract(msg) {
+  const visible = state.presence === "shown" || state.presence === "entering";
+  if (document.hidden || els.boardBlock.hidden || !visible) return;
+  spawnBall({ ghost: true, path: msg.path, slotIndex: msg.slotIndex, slotCount: msg.slotCount, durationMs: msg.durationMs });
+}
+
+function setPresence(next, animate, name = "normal") {
   const visible = next === "shown" || next === "entering";
   const wasVisible = state.presence === "shown" || state.presence === "entering";
   state.presence = next;
+  if (next === "exiting") dropGhosts();
   if (!animate) return parts().forEach((el) => settle(el, visible));
-  if (visible !== wasVisible || next === "entering") playPresence(visible);
+  if (visible !== wasVisible || next === "entering") playPresence(visible, name);
 }
 
 // messages
 
 function handle(msg) {
   if (msg.type === "hello") {
+    if (isOutdated(msg.version)) return location.reload();
     applyConfig(msg.config);
     state.feed = (msg.recent || []).slice(0, 12);
     renderFeed(false);
@@ -687,19 +853,29 @@ function handle(msg) {
   } else if (msg.type === "config") {
     applyConfig(msg.config);
   } else if (msg.type === "widget") {
-    if (msg.state === "enter") setPresence("entering", true);
+    if (msg.state === "enter") setPresence("entering", true, msg.sequence === "big" ? "big" : "normal");
     else if (msg.state === "exit") setPresence("exiting", true);
-    else if (msg.state === "shown" && state.presence !== "shown" && state.presence !== "entering") setPresence("shown", true);
+  } else if (msg.type === "moment") {
+    if (msg.kind === "incoming") showIncoming(msg.drop, msg.durationMs);
+  } else if (msg.type === "attract") {
+    attract(msg);
   } else if (msg.type === "drop") {
     spawnBall(msg.drop);
   } else if (msg.type === "landed") {
     const entry = msg.entry;
-    if (entry.instant) {
-      if (entry.jackpot) celebrate(entry, performance.now());
-      else sound.land(entry.baseMs ? entry.resultMs / entry.baseMs : 1);
-    }
+    if (entry.instant) landingEffects(entry, performance.now(), false);
     addToFeed(entry);
   }
+}
+
+// An upgrade restarts the server while this page stays open in OBS, still running the old script. The first hello says
+// which version the page came with, a later one with another version means reload. The preview leaves that to the dashboard.
+let pageVersion = null;
+
+function isOutdated(version) {
+  if (isPreview || !version) return false;
+  pageVersion = pageVersion || version;
+  return version !== pageVersion;
 }
 
 function connect() {
@@ -712,16 +888,34 @@ function connect() {
 
 // dashboard preview: show unsaved settings live, and replay the entrance on request
 
+// Plays an entrance the way the server would wait for it: the entrance, the stagger and the pause pass
+// before the preview counts as shown, and a big entrance shows a sample banner when its pause starts.
+function cancelReplay() {
+  state.replayTimers.forEach(clearTimeout);
+  cancelAnimationFrame(state.replayFrame);
+}
+
+function replayEntrance(sequence) {
+  const name = sequence === "big" ? "big" : "normal";
+  const total = entranceMs(anim(), name);
+  const beatMs = sequenceOf(anim(), name).beatMs;
+  cancelReplay();
+  els.incoming.classList.remove("show");
+  setPresence("hidden", false);
+  state.replayFrame = requestAnimationFrame(() => setPresence("entering", true, name));
+  state.replayTimers = [setTimeout(() => state.presence === "entering" && (state.presence = "shown"), total)];
+  if (name === "big") state.replayTimers.push(setTimeout(() => showIncoming(sampleIncomingDrop(anim()), beatMs), total - beatMs));
+}
+
 if (isPreview) {
   window.addEventListener("message", (event) => {
     if (event.origin !== location.origin || !event.data) return;
     if (event.data.type === "plinkathon:previewConfig") applyConfig(event.data.config);
-    if (event.data.type === "plinkathon:replayEntrance") {
-      setPresence("hidden", false);
-      requestAnimationFrame(() => setPresence("entering", true));
-      setTimeout(() => state.presence === "entering" && (state.presence = "shown"), anim().enterDurationMs + anim().staggerMs);
+    if (event.data.type === "plinkathon:replayEntrance") replayEntrance(event.data.sequence);
+    if (event.data.type === "plinkathon:replayExit") {
+      cancelReplay();
+      setPresence("exiting", true);
     }
-    if (event.data.type === "plinkathon:replayExit") setPresence("exiting", true);
   });
 }
 
@@ -754,14 +948,29 @@ async function startDemo() {
   }, 1900);
 }
 
-// render loop: redraws only while something moves, so an idle widget costs almost nothing in OBS
+// render loop: it runs only while something moves and stops when nothing does, so an idle widget
+// schedules no frames and costs almost nothing in OBS. Anything that changes what the canvas shows calls
+// redraw() (a one-off change) or keepAnimating() (motion that lasts a while); both ask for a frame.
+
+function requestDraw() {
+  if (state.framePending) return;
+  state.framePending = true;
+  requestAnimationFrame(frame);
+}
+
+function redraw() {
+  state.dirty = true;
+  requestDraw();
+}
 
 function frame(now) {
-  if (state.config && state.geometry && !els.boardBlock.hidden && (state.dirty || now < state.animateUntil)) {
+  state.framePending = false; // first, so a keepAnimating called while drawing (a landing) asks for the next frame
+  if (!state.config || !state.geometry || els.boardBlock.hidden) return; // whatever fixes this calls redraw()
+  if (state.dirty || now < state.animateUntil) {
     drawBoard(now);
     state.dirty = false;
   }
-  requestAnimationFrame(frame);
+  if (now < state.animateUntil) requestDraw();
 }
 
 // Canvas text doesn't wait for web fonts, so load them up front and redraw once they arrive.
@@ -769,10 +978,10 @@ function loadFonts() {
   if (!document.fonts || !state.palette.displayFont) return;
   Promise.all([document.fonts.load(`24px ${state.palette.displayFont}`), document.fonts.load(`700 12px ${state.palette.bodyFont}`)])
     .catch(() => {})
-    .then(() => { state.dirty = true; });
+    .then(redraw);
 }
-document.fonts?.ready.then(() => { state.dirty = true; });
-window.addEventListener("resize", () => { state.dirty = true; });
-requestAnimationFrame(frame);
+document.fonts?.ready.then(redraw);
+window.addEventListener("resize", redraw);
+requestDraw();
 if (isDemo) startDemo();
 else connect();
