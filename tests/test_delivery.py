@@ -573,6 +573,18 @@ def testAFileThatIsInUseForAMomentAtTheStartIsStillRead(tmp_path, monkeypatch, n
     assert refused.calls and (len(engine.queue), len(engine.recent)) == (1, 1)
 
 
+def testASettingsFileThatStaysInUseIsNeverReplacedByDefaults(tmp_path, monkeypatch):
+    """Defaults in its place would throw away the outputs and the API token."""
+    stored = Engine(tmp_path).store.path.read_bytes()
+    held, _ = holdFiles(monkeypatch)
+    held.add("settings.json")
+    with pytest.raises(PermissionError):
+        Engine(tmp_path)
+    held.clear()
+    assert (tmp_path / "settings.json").read_bytes() == stored
+    assert not (tmp_path / "settings.broken.json").exists()
+
+
 @pytest.mark.parametrize("isFreed", [True, False])
 def testBallsInAQueueFileThatStaysInUseAreNotOverwritten(tmp_path, monkeypatch, receiver, isFreed):
     engineWith(tmp_path, lambda request: None).handleEvent(InboundEvent(type="sub", user="before"))

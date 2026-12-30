@@ -342,6 +342,17 @@ def testCtrlCAfterStartReturnsQuietlyWithoutWaiting(monkeypatch, freePortStart, 
     assertPortIsFree(port)
 
 
+def testSettingsThatCannotBeOpenedStopTheStartBeforeTheServerRuns(monkeypatch, freePortStart, tmp_path, capsys):
+    """From inside the server's start-up, the message would be lost in a traceback."""
+    (tmp_path / "data" / "settings.json").mkdir(parents=True)  # a folder can't be opened as a file on any system
+    monkeypatch.setattr("uvicorn.Server.run", lambda *args, **kwargs: pytest.fail("the server ran"))
+    with pytest.raises(SystemExit) as stopped:
+        main()
+    assert stopped.value.code == 1
+    assert "[plinkathon] settings.json could not be opened (" in capsys.readouterr().out
+    assertPortIsFree(freePortStart[0])
+
+
 def testStartThatNeverFinishedExitsWithUvicornsFailureCode(monkeypatch, freePortStart):
     port, waits = freePortStart
     monkeypatch.setattr(paths, "isFrozen", lambda: False)

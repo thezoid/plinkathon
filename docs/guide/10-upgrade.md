@@ -86,7 +86,8 @@ A dashboard that was open during the upgrade does not load itself, so nothing yo
 
 * Balls that were waiting when you closed the old copy drop again in the new one, with the same results they had before.
 * New settings that did not exist in your old version take their defaults. A file name, slot number color, keyframe text or Twitch **Client ID** the new version does not accept is cleared, and the window prints a line with `settings.json:` and `was cleared` in it, naming the setting.
-* If `settings.json` cannot be read, or any other value in it is not accepted, Plinkathon moves the file to `settings.broken.json` in the same folder, prints a line with `settings.json was invalid` in it, and starts with defaults and a new API token. The old file is still there to look at, or to copy back after a fix. Keep a second copy of it before you try a fix, because the next file that is not accepted replaces `settings.broken.json`.
+* If another program has `settings.json` open, Plinkathon does not start, prints a line with `settings.json could not be opened` in it, and leaves the file as it is. Start it again when the file is free.
+* If `settings.json` is damaged, or any other value in it is not accepted, Plinkathon moves the file to `settings.broken.json` in the same folder, prints a line with `settings.json was invalid` in it, and starts with defaults and a new API token. The old file is still there to look at, or to copy back after a fix. Keep a second copy of it before you try a fix, because the next file that is not accepted replaces `settings.broken.json`.
 
 ## What was checked
 

@@ -167,7 +167,7 @@ The folder is chosen once by `paths.py` when the app starts, and printed. Order:
 
 | File | Written | Notes |
 | :-- | :-- | :-- |
-| `settings.json` | on save | atomic write. A broken file is moved aside as `settings.broken.json` |
+| `settings.json` | on save | atomic write. In use at the start, Plinkathon says so and stops, so defaults never replace it. A broken file is moved aside as `settings.broken.json` |
 | `queue.json` | on every queue change | atomic write, tried again every second while the file is in use. In use at the start, it is read later and not overwritten before that. A broken file is moved aside as `queue.broken.json`. Balls mid-air at shutdown drop again, except one that `results.jsonl` has as landed. While the file is in use only the retry waits for it, so a raid does not |
 | `results.jsonl` | append only | `landed` lines with the names of the outputs, and for each send a `sending` line and then a `delivery` line. Recent history and stats rebuild from it on start. A line that cannot be read is skipped. Half a line at the end, from a power cut, is ended before the next one is written. Lines that can't be written yet follow once the file is free |
 | `tokens.json` | on login, on every token refresh | the Twitch login, atomic write. Only while Twitch is connected, deleted by Disconnect, a Client ID change, a revoked login or a file that is corrupt or belongs to another Client ID. Never in settings, exports, `/ws`, the log or the zip (decision 21) |

@@ -66,7 +66,12 @@ def serve() -> None:
         raise SystemExit(1)
     try:
         from .app import app  # the object, not a "module:app" string, so a frozen build finds it
+        from .config import settingsProblem
 
+        problem = settingsProblem(folder / "settings.json")
+        if problem:
+            print(f"[plinkathon] {problem}")
+            raise SystemExit(1)
         if os.environ.get("PLINKATHON_OPEN_BROWSER", "1") == "1" and host in ("127.0.0.1", "localhost"):
             threading.Timer(1.5, webbrowser.open, args=[f"http://127.0.0.1:{port}/dashboard"]).start()
         # Proxy header handling stays off: request.client is always the TCP peer, whatever X-Forwarded-For or FORWARDED_ALLOW_IPS say.

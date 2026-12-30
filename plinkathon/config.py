@@ -694,6 +694,19 @@ def whenFree(action, waits=(0.02, 0.05)):
 longWaits = (0.05, 0.15, 0.3)  # for the start and the stop, when nothing moves on stream
 
 
+def settingsProblem(path: Path) -> str | None:
+    """A message when settings.json is there but can't be opened, for the start to print before the server runs."""
+    try:
+        if path.exists():
+            whenFree(lambda: path.open("rb").close(), longWaits)
+    except OSError as err:
+        return (
+            f"settings.json could not be opened ({type(err).__name__}), so Plinkathon did not start. Your settings are as they were. "
+            "Another program, such as a backup or a virus scanner, can have the file open: wait a moment or close that program, then start Plinkathon again."
+        )
+    return None
+
+
 def atomicWriteJson(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
@@ -711,6 +724,8 @@ class SettingsStore:
             try:
                 text = whenFree(lambda: self.path.read_text(encoding="utf-8"), longWaits)
                 return Settings.model_validate_json(text, context={"fromDisk": True})
+            except OSError:  # in use or not allowed: what is in the file can be fine, so defaults must not replace it
+                raise
             except Exception as err:  # bad hand edit: keep a copy, start fresh
                 backup = self.path.with_suffix(".broken.json")
                 os.replace(self.path, backup)
