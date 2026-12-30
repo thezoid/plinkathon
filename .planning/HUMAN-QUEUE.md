@@ -6,9 +6,21 @@ UAT board: https://claude.ai/artifact/1YJiLZbe5F9sRaiuEgcckL#plinkathon
 Autonomous run on branch `worktree-auto-20261220-171904`, checked at `089cd5b`: 700 tests, 16 browser scripts and the smoke test of the Windows zip pass. Everything that can be built without you is built: 36 of 40 requirements are met. The other four need Streamer.bot on your PC, your GitHub files bundle and the first tag.
 Phase 2 is done for OBS: the board runs in real OBS 30.2.3 and 33.0.3. Phase 8 is done up to your part: the README has its clip and picture, and the release workflow builds on GitHub without publishing.
 The reviews found faults a streamer would have met, all fixed: the first ball of a stream could hang on the first peg, a restart during a drop could lose or double its time without a word, a file held by a backup or antivirus could cost results, and `run.bat` never recovered from a first start that was cut off.
-You approved the merge on 2026-12-30, and phases 1 to 8 went to main as one commit. Nothing is tagged or released.
+You approved the merge on 2026-12-30. Pull request 1 is open, checked and ready, and waits only for "8: Your email address on the merge". Nothing is tagged or released.
+After it, branch `fix/faults-after-v1` fixes small faults: a settings file that another program has open, and a sub worth 0 seconds that was called queued.
 Nothing ran in Streamer.bot, against real Twitch or against a live Kick channel. Those checks are below.
-Start with "8: GitHub files bundle for the repo root", because the first release waits for it. Most decisions below are taken and in the build, so they can wait.
+Start with "8: Your email address on the merge": one checkbox, and then the merge can go. The first release waits for "8: GitHub files bundle for the repo root". Most decisions below are taken and in the build, so they can wait.
+
+### 8: Your email address on the merge
+- Type: decision
+- Why it waits for Zoid: GitHub writes the author of a merge itself, and for your account it uses your Gmail address, not the noreply address that every commit in this repo has. The commit would be public on main for good. Your Gmail address is already public in the commits of ShopPyBot and burrow. GitHub refused the noreply address when the agent asked for it. A test commit that GitHub made when the pull request was opened has the Gmail address too, and someone who has its id can read it.
+- Step: Pick one option below. For hide, open your GitHub email settings.
+  - Run: `start https://github.com/settings/emails`
+  - Expect: a page with the checkbox Keep my email addresses private.
+- Step: Tick Keep my email addresses private. The other checkbox, which blocks pushes, can stay as it is. Then say "email hidden, merge" in the session.
+  - Expect: the box is still ticked when you reload the page. The agent checks which address GitHub will use before it merges.
+- Options: hide | merge as it is
+- My recommendation: hide (one checkbox, and it covers every later merge in all your repos. Merging as it is adds nothing new to what is public, but it can't be taken back without rewriting main).
 
 ### 1: Settings import and secrets
 - Type: decision
@@ -342,11 +354,11 @@ Start with "8: GitHub files bundle for the repo root", because the first release
 ### 8: Windows profile name in branch history
 - Type: decision
 - Why it waits for Zoid: five old versions of planning notes (phases 3 and 6) contain your Windows profile folder name. `main` is clean, and so is the pull request: it was made from a fresh branch with one commit, because GitHub keeps every commit of a pull request for good, also after its branch is deleted. The old notes can still be read in five pushed branches. Deleting a pushed branch or changing its history needs your yes.
-- Step: Pick one option below. For delete, say "delete the old branches" in the session, or run this yourself.
+- Step: Wait until pull request 1 is merged. Then pick one option below. For delete, say "delete the old branches" in the session, or run this yourself.
   - Run: `git -C E:\repos\plinkathon push origin --delete gsd/phase-03-slot-effects-and-sound-packs gsd/phase-04-bigger-moments gsd/phase-05-timer-presets gsd/phase-06-native-twitch-intake worktree-auto-20261220-171904`
   - Expect: five lines that say deleted. Your local copies of the branches stay.
 - Options: delete | rewrite | leave
-- My recommendation: delete (every file in them is on main. The cost: the notes name commits by their short id, and those then open only in your local copy. GitHub can still show a commit to someone who has its id until it cleans up. A rewrite needs a force push of every branch and gains nothing over deleting them).
+- My recommendation: delete (once pull request 1 is merged, every file in them is on main. The cost: the notes name commits by their short id, and those then open only in your local copy. GitHub can still show a commit to someone who has its id until it cleans up. A rewrite needs a force push of every branch and gains nothing over deleting them).
 
 ### 8: GitHub files bundle for the repo root
 - Type: dependency
