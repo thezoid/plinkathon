@@ -206,7 +206,7 @@ class EventIntake:
         return False
 
     def receive(self, event: InboundEvent, cfg: EventSettings, now: int) -> tuple[str, list[dict]]:
-        """Returns (status, ready units). status is accepted, batched, duplicate, ignored or suppressed."""
+        """Returns (status, ready units). status is accepted, batched, duplicate, ignored, suppressed, or zero when it is worth no time."""
         if self.isDuplicate(event.id):
             return "duplicate", []
         if event.type == "resub" and not cfg.resubsCount:
@@ -238,6 +238,8 @@ class EventIntake:
         status, ready = self.route(unit, event.count > 1, key, cfg, now)
         if ledgerKey is not None and status in ("accepted", "batched"):
             self.ledger.credit(ledgerKey, side, counted, now)
+        if status in ("accepted", "batched") and baseMsFor(unit, cfg) <= 0:
+            status = "zero"  # planDrops makes no ball for it
         return status, ready
 
     def absorbEarlyRecipients(self, unit: dict, key: tuple[str, str, str], cfg: EventSettings) -> int:

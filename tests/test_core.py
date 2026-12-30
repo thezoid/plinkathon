@@ -96,6 +96,17 @@ def testDedupe():
     assert intake.receive(InboundEvent(id="abc"), cfg, 1)[0] == "duplicate"
 
 
+@pytest.mark.parametrize("event, cfg", [
+    ({"type": "sub"}, {"secondsPerSub": 0}),
+    ({"type": "sub"}, {"globalMultiplier": 0}),
+    ({"type": "sub", "tier": "2000"}, {"tier2Multiplier": 0}),
+    ({"type": "gift"}, {"secondsPerSub": 0}),  # one gift, which would wait in a batch and then drop nothing
+    ({"type": "custom"}, {}),
+])
+def testAnEventWorthZeroSecondsIsNotCalledAccepted(event, cfg):
+    assert EventIntake().receive(InboundEvent(**event), EventSettings(**cfg), now=0)[0] == "zero"
+
+
 def testPlanDropsGroupedVsSplit():
     unit = {"type": "gift", "tier": "1", "count": 50, "seconds": None}
     assert planDrops(unit, EventSettings(secondsPerSub=60), True) == (True, [3_000_000])

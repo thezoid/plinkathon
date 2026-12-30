@@ -110,8 +110,6 @@ What is left needs the owner: the bundle and the first tag. Until then nothing h
 
 Things the phase left. The app was not changed, so each of the first four is a finding about behavior the pages now describe.
 
-* **A base time or a multiplier of 0 drops nothing and says nothing.** A **Base time per tier 1 sub** of 0, a **Happy hour multiplier** of 0, or a tier multiplier of 0 with a sub of that tier: the API answers `accepted`, the dashboard says "Queued. Watch the preview.", and no ball, row, output call or OBS call follows (`planDrops` in `plinkathon/events.py` returns no balls when the base is 0 or less). Refuse the value on save, or answer with a visible message.
-* **"About 1 in never drops is a jackpot".** `updateEv` in `plinkathon/static/dashboard.js` prints it when **Jackpot at** is set but no slot reaches it.
 * **An import file can set Trust this PC.** An export carries `access.allowLocalWithoutToken`, so **Import** puts it in the form (nothing is saved until **Save changes**). Since `8330dd3` an import can no longer change the API token, the signing secret or the OBS password, and since phase 2 not the OBS address or a Twitch Client ID that is already there (decision 27). Whether it may change this switch is a security decision for the owner.
 * **Send test uses the output card as it is on screen, but the saved base time and board** (`Engine.testOutput`). The page says it once, in the troubleshooting table.
 * **The dashboard preview plays no landing sound.** The pages send the reader to **Play sound** to hear a file.
@@ -203,7 +201,7 @@ Small things the phase left. None changes behavior.
 
 * An overlay that connects while a ball is mid-air won't animate that ball (it still gets the result in the list).
 * Changing the slot count while balls are queued: queued balls keep their rolled result, and overlays skip animating any whose path no longer fits the board.
-* When another program holds `settings.json` for more than half a second at the start, `SettingsStore.load` (`config.py`) takes it for a broken file, can't move it, and Plinkathon stops with a traceback. Nothing is lost, and the next start works. It should say that the file is in use.
+* When `queue.json` can't be written at a stop, the printed number of lost balls includes a falling ball whose **When the ball drops** output already got its time (`Engine.stop`), and the line says the file is in use for any other reason too, such as a full disk.
 * `results.jsonl` is replayed fully on start. Fine for a long time, see P2.
 * A tunnel that sends `localhost` as the host and adds no forwarded or proxy header looks the same as this PC, so the token is skipped. Turn **Trust this PC** off before using one (README, `SECURITY.md`, decision 14).
 * A source ZIP downloaded in a browser needs `run.bat`: Windows marks its files and refuses `run.ps1` under the default policy unless `Unblock-File` is run first.

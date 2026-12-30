@@ -10,8 +10,8 @@ It starts its own server on a scratch data folder and a free port and always sto
 Checks: "Show effects" opens a detail row under a slot, a landing sound, confetti choice and number
 color set there are saved on the slot, Discard undoes them, Add slot and Mirror left half keep open
 rows (and carry the effects) while Remove and Load a preset close them and give preset slots the
-default effects, a file with no effect keys shows the defaults and never the text undefined, and
-the hint is shown. Screenshots for the owner's visual check go in the shots folder.
+default effects, a file with no effect keys shows the defaults and never the text undefined, the
+hint is shown, and a jackpot no slot reaches or a sub worth 0 seconds is said in words. Screenshots for the owner's visual check go in the shots folder.
 """
 
 import argparse
@@ -191,6 +191,23 @@ def checkHint(page):
     report("the detail row shows the hint", hint == hintText, f"hint: {hint!r}")
 
 
+def checkWorth(page, port):
+    """What the page says about odds and events that can never pay out."""
+    before = call(port, "GET", "/api/settings")
+    call(port, "PUT", "/api/settings", {"board": {"jackpotAt": 100}})
+    openBoard(page, port)
+    text = page.inner_text("#evBox")
+    report("with no slot at the jackpot, the odds line says so", text.endswith("No slot reaches the jackpot.") and "never" not in text, text)
+    call(port, "PUT", "/api/settings", {"events": {"secondsPerSub": 0}})
+    openBoard(page, port)
+    text = page.inner_text("#evBox")
+    report("a base time of 0 is named under the slots", text == "A tier 1 sub is worth 0 seconds, so it drops nothing. Check the base time and the multipliers on the Subs and gifts tab.", text)
+    page.click("[data-test='{\"type\":\"sub\"}']")
+    said = waitFor(page, "document.getElementById('testResult').textContent.startsWith('Worth 0 seconds, so nothing drops.')")
+    report("a test sub worth 0 seconds is not called queued", said, page.inner_text("#testResult"))
+    call(port, "PUT", "/api/settings", {"board": {"jackpotAt": before["board"]["jackpotAt"]}, "events": {"secondsPerSub": before["events"]["secondsPerSub"]}})
+
+
 def takeShots(page, shotsDir):
     page.click("#discardBtn")
     page.wait_for_selector(".slotTable")
@@ -224,6 +241,7 @@ def runChecks(port, folder, shotsDir):
         checkImportedDefaults(page, folder)
         checkHint(page)
         takeShots(page, shotsDir)
+        checkWorth(page, port)
         browser.close()
     report("no page errors", not pageErrors, "; ".join(pageErrors))
 

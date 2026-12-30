@@ -197,7 +197,7 @@ def checkInstant(page, port):
 
 def checkFlood(page, port):
     configure(port, board={"maxQueuedBalls": 0})
-    zooms = dropAndZoom(page, port, 6)
+    dropAndZoom(page, port, 6)
     time.sleep(0.3)
     report("a flood of 6 instant jackpots inside one gap zooms once", len(zoomsOf(page)) == 1, f"zooms: {len(zoomsOf(page))}")
     waitFor(page, "els.canvas.getAnimations().length === 0", timeout=4000)

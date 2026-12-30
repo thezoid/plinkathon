@@ -658,16 +658,21 @@ function updateEv() {
   const ev = ui.draft.events;
   const slots = ui.draft.board.slots;
   const baseMs = ev.secondsPerSub * ev.tier1Multiplier * ev.globalMultiplier * 1000;
+  if (!baseMs) {
+    box.replaceChildren("A tier 1 sub is worth 0 seconds, so it drops nothing. Check the base time and the multipliers on the Subs and gifts tab.");
+    return;
+  }
   const odds = slotOdds(slots);
   const results = slots.map((s) => applySlot(s, baseMs));
   const avg = results.reduce((acc, r, i) => acc + r * odds[i], 0);
-  const ratio = baseMs ? (avg / baseMs).toFixed(2) : "0";
+  const ratio = (avg / baseMs).toFixed(2);
   const jackpotAt = ui.draft.board.jackpotAt;
-  const jackpotOdds = jackpotAt > 0 && baseMs ? results.reduce((acc, r, i) => acc + (r / baseMs >= jackpotAt ? odds[i] : 0), 0) : 0;
+  const jackpotOdds = results.reduce((acc, r, i) => acc + (r / baseMs >= jackpotAt ? odds[i] : 0), 0);
+  const jackpotText = jackpotOdds ? ` About 1 in ${Math.round(1 / jackpotOdds)} drops is a jackpot.` : " No slot reaches the jackpot.";
   box.replaceChildren(
     "A tier 1 sub is worth ", el("strong", { text: formatClock(baseMs) }), " before the board and lands at ",
     el("strong", { text: formatClock(avg) }), ` on average (${ratio}x). Best ${formatClock(Math.max(...results))}, worst ${formatClock(Math.min(...results))}.`,
-    jackpotAt > 0 ? ` About 1 in ${jackpotOdds ? Math.round(1 / jackpotOdds) : "never"} drops is a jackpot.` : "",
+    jackpotAt > 0 ? jackpotText : "",
   );
 }
 
@@ -942,6 +947,7 @@ function wire() {
         suppressed: "Ignored as part of an earlier gift bomb.",
         ignored: "Ignored by your settings (resubs are off).",
         duplicate: "Ignored as a duplicate.",
+        zero: "Worth 0 seconds, so nothing drops. Check the base time and the multipliers on the Subs and gifts tab.",
       }[results[0]] || results[0];
     } catch (err) { toast(err.message, true); }
   }));
