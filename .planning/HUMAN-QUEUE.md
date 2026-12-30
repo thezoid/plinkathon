@@ -382,6 +382,14 @@ Start with "8: Your email address on the merge": one checkbox, and then the merg
 - My recommendation: v0.3.0 (the app calls itself 0.2.0 today and its notes call this work v0.3. Streamer.bot, Twitch and Kick have not run for real yet, and 1.0 should mean they have).
 - Status: blocked
 
+### After v1: What to build next
+- Type: next
+- Why it waits for Zoid: everything the roadmap planned is built up to your part, and what comes next is a product choice.
+- Step: Pick one option below. The agent plans and builds it after the merge.
+- Options: release first | sound upload | YouTube memberships | several boards
+- My recommendation: release first (Streamer.bot, Twitch and Kick have not run for real yet, and what those runs show matters more than a new feature. After that sound upload from the dashboard, the smallest of the three. YouTube needs a new sign-in with Google, and several boards touch the settings, the overlay and the API).
+- Status: later
+
 ### Signing after v1
 - Type: next
 - Why it waits for Zoid: v1 ships unsigned; signing later costs money or adds a vendor.

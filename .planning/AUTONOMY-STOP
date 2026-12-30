@@ -1,0 +1,1 @@
+2026-12-30: waits for Zoid. Pull request 1 is approved, checked and a draft; it needs his choice on "8: Your email address on the merge". After it: check which address GitHub's merge commit would use, mark it ready, squash merge, then run git merge -s ours origin/main on fix/faults-after-v1 (same files) and open its draft pull request. Everything else waits on the queue.
