@@ -4,16 +4,16 @@ milestone: v1.0
 current_phase: 8
 current_phase_name: Public repo and release
 status: executing
-stopped_at: Plan 08-04 waits for the owner, see .planning/HUMAN-QUEUE.md
-last_updated: "2026-12-28T19:24:35.000Z"
-last_activity: 2026-12-30
-last_activity_desc: Pull request 1 open for phases 1 to 8, two faults fixed after it
-state_head: 089cd5b4820189b9d18c00449aabdd3318b2f5ee
+stopped_at: "Paused at 08-04, 44/45 plans: pull request 1 waits for the owner's choice about the email address on the merge"
+last_updated: "2026-12-31T00:11:27.727Z"
+last_activity: 2026-12-30, pull request 1 opened for phases 1 to 8, and branch `fix/faults-after-v1` on top of it. 36 of 40 requirements met, the other 4 wait for the owner
+state_head: a57a379416be7b5b88ae1520184cab9e076223cf
 progress:
   total_phases: 9
   completed_phases: 0
   total_plans: 45
   completed_plans: 44
+last_activity_desc: Pull request 1 open for phases 1 to 8, two faults fixed after it
 ---
 
 # Project State
@@ -208,6 +208,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-21T11:23:46.666Z
-Stopped at: Phase 07.1 verified (human_needed), phase 02 planned
+Last session: 2026-12-31T00:09:49.176Z
+Stopped at: Paused at 08-04, 44/45 plans: pull request 1 waits for the owner's choice about the email address on the merge
 Resume file: None

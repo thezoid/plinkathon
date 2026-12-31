@@ -1,0 +1,122 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-12-31T00:09:07.835Z",
+  "session_id": "835817cd-7ee4-4901-b48b-f6e5844cd780",
+  "role": null,
+  "role_id": null,
+  "phase": "08",
+  "phase_name": "Public repo and release",
+  "phase_dir": ".planning/phases/08-public-repo-and-release",
+  "plan": 4,
+  "task": 2,
+  "total_tasks": 4,
+  "status": "paused",
+  "completed_tasks": [
+    {
+      "id": "PR",
+      "name": "Open pull request 1 for phases 1 to 8 (draft, one commit, tests and the GitHub dry run pass)",
+      "status": "done",
+      "commit": "67d6e82"
+    },
+    {
+      "id": "fix-1",
+      "name": "Keep settings.json and say so when another program has it open",
+      "status": "done",
+      "commit": "66fdddd"
+    },
+    {
+      "id": "fix-2",
+      "name": "Answer zero for an event worth no time, and fix the odds line",
+      "status": "done",
+      "commit": "bd52fd6"
+    },
+    {
+      "id": "records",
+      "name": "Queue, state and board say that the merge waits",
+      "status": "done",
+      "commit": "a57a379"
+    }
+  ],
+  "remaining_tasks": [
+    {
+      "id": "merge",
+      "name": "Squash merge pull request 1 after Zoid's choice about the email address",
+      "status": "blocked"
+    },
+    {
+      "id": "after-merge",
+      "name": "Join fix/faults-after-v1 with main and open its draft pull request",
+      "status": "not_started"
+    },
+    {
+      "id": "08-04-1",
+      "name": "Unpack plinkathon-github-files.zip and get CI green",
+      "status": "blocked"
+    },
+    {
+      "id": "08-04-2",
+      "name": "Check the links that waited for main, and give two board cards their main links",
+      "status": "not_started"
+    },
+    {
+      "id": "08-04-3",
+      "name": "Set the version, tag and check the first release",
+      "status": "blocked"
+    },
+    {
+      "id": "08-04-4",
+      "name": "Move the zip section to the top of docs/guide/01-install.md",
+      "status": "not_started"
+    }
+  ],
+  "blockers": [
+    {
+      "description": "GitHub writes the merge commit's author itself and would use Zoid's Gmail address instead of the noreply address",
+      "type": "human_action",
+      "workaround": "he ticks Keep my email addresses private, or says to merge as it is"
+    },
+    {
+      "description": "plinkathon-github-files.zip is not in the main checkout",
+      "type": "human_action",
+      "workaround": "none, it must not be recreated"
+    }
+  ],
+  "async_jobs": [],
+  "human_actions_pending": [
+    {
+      "action": "Choose hide or merge as it is on the card '8: Your email address on the merge', and say it in the session",
+      "context": "the address on main can't be taken back without rewriting main",
+      "blocking": true
+    },
+    {
+      "action": "Put plinkathon-github-files.zip in the main checkout and say bundle ready",
+      "context": "CI and the first release wait for it",
+      "blocking": true
+    },
+    {
+      "action": "The live checks in .planning/HUMAN-QUEUE.md (Streamer.bot, Twitch, Kick, timers)",
+      "context": "4 of 40 requirements need them, the bundle or the tag",
+      "blocking": false
+    }
+  ],
+  "decisions": [
+    {
+      "decision": "Pull request 1 comes from the fresh one-commit branch feat/phases-1-to-8",
+      "rationale": "GitHub keeps every commit of a pull request, and old planning notes hold a private folder name",
+      "phase": "08"
+    },
+    {
+      "decision": "No pull request for fix/faults-after-v1 yet",
+      "rationale": "each pull request makes GitHub write another test commit with the Gmail address",
+      "phase": "08"
+    },
+    {
+      "decision": "An event worth 0 seconds answers zero instead of accepted",
+      "rationale": "reversible, and the old answer said queued for a ball that never came",
+      "phase": "08"
+    }
+  ],
+  "uncommitted_files": [],
+  "next_action": "Read the project board and this session's messages for Zoid's choice on '8: Your email address on the merge'. With no answer, stop again. With a yes typed in the session: check which address GitHub would use, then merge pull request 1 (steps in .continue-here.md).",
+  "context_notes": "Everything that can be built without Zoid is built. .planning/AUTONOMY-STOP stays: it was written before the pause because all that is left waits for him."
+}
