@@ -3,8 +3,13 @@ import json
 import random
 from collections import Counter
 
-from plinkathon.config import EventSettings, OutputSettings, OutputTarget, PlinkoSlot, Settings, defaultSlots
+import pytest
+from conftest import FakeClock
+from pydantic import ValidationError
+
+from plinkathon.config import EventSettings, LookSettings, OutputSettings, OutputTarget, PlinkoSlot, Settings, defaultSlots
 from plinkathon.engine import Engine
+from plinkathon.filenames import problemMessage
 from plinkathon.events import EventIntake, InboundEvent, baseMsFor, normalizeTier, planDrops
 from plinkathon.outputs import buildRequest, sign
 from plinkathon.plinko import applySlot, buildPath, expectedMs, passThrough, pickSlot, rollDrop
@@ -156,23 +161,21 @@ def testFormatClock():
 
 
 def testThemeFileMustBePlainName():
-    for bad in ("../x.css", "a/b.css", "x.js"):
-        try:
+    messages = {
+        "../x.css": "use a plain file name ending in .css, like neon.css",
+        "a/b.css": "use a plain file name ending in .css, like neon.css",
+        "x.js": "use a plain file name ending in .css, like neon.css",
+        "NUL.css": "Windows reserves that name, so rename the file, like neon.css",
+        "a" * 61 + ".css": "keep the file name to 64 characters or fewer",
+    }
+    for bad, message in messages.items():
+        with pytest.raises(ValidationError) as caught:
             Settings.model_validate({"overlay": {"themeFile": bad}})
-        except Exception:
-            continue
-        raise AssertionError(f"accepted {bad}")
+        assert caught.value.errors()[0]["msg"] == message, bad
+    assert Settings.model_validate({"overlay": {"themeFile": " neon.css "}}).overlay.themeFile == "neon.css"
 
 
 # widget presence
-
-
-class FakeClock:
-    def __init__(self):
-        self.now = 1_000_000
-
-    def __call__(self):
-        return self.now
 
 
 def testEntranceGatesTheFirstBall(tmp_path):
@@ -215,6 +218,24 @@ def testNewEventDuringExitComesBack(tmp_path):
     assert engine.presence == "entering"
 
 
+def testTurningAutoHideOffStillWaitsForTheEntrance(tmp_path):
+    clock = FakeClock()
+    engine = Engine(tmp_path, clock=clock)
+    engine.settings.animation.autoHide = False  # saved while the widget is hidden
+    engine.handleEvent(InboundEvent(type="sub", user="a"))
+    engine.updatePresence()
+    assert engine.presence == "entering"
+    engine.launchReady()
+    assert engine.queue[0]["state"] == "queued"  # viewers have not seen the board yet
+    clock.now += engine.settings.animation.entranceTotalMs()
+    engine.updatePresence()
+    assert engine.presence == "shown"
+    clock.now += engine.settings.animation.holdAfterMs * 10
+    engine.queue.clear()
+    engine.updatePresence()
+    assert engine.presence == "shown"
+
+
 def testQueueSurvivesRestart(tmp_path):
     engine = Engine(tmp_path)
     engine.handleEvent(InboundEvent(type="sub", user="a"))
@@ -225,7 +246,85 @@ def testQueueSurvivesRestart(tmp_path):
     assert revived.queue[0]["resultMs"] == engine.queue[0]["resultMs"]  # same result after a restart
 
 
+def testBallsFromBeforeARestartWaitForTheEntranceOnAnAlwaysVisibleBoard(tmp_path):
+    engine = Engine(tmp_path)
+    engine.settings.animation.autoHide = False
+    engine.updateSettings(engine.settings)
+    assert Engine(tmp_path).presence == "shown"  # nothing waits, so nothing has to come in
+    engine.handleEvent(InboundEvent(type="sub", user="a"))
+    clock = FakeClock()
+    revived = Engine(tmp_path, clock=clock)
+    revived.tickOnce()
+    assert revived.presence == "entering" and revived.queue[0]["state"] == "queued"
+
+
 def testSchemaHasWidgetHints():
     defs = Settings.model_json_schema()["$defs"]
     assert defs["BoardSettings"]["properties"]["slots"]["widget"] == "slots"
     assert defs["OutputSettings"]["properties"]["targets"]["widget"] == "objectList"
+    look = defs["LookSettings"]["properties"]
+    for name in ("tickSound", "landSound", "jackpotSound"):
+        assert look[name]["widget"] == "soundFile"
+
+
+def testSoundFieldsFollowSoundVolumeInPairs():
+    look = Settings.model_json_schema()["$defs"]["LookSettings"]["properties"]
+    names = list(look)
+    start = names.index("soundVolume")
+    assert names[start + 1 : start + 7] == ["tickSound", "tickVolume", "landSound", "landVolume", "jackpotSound", "jackpotVolume"]
+    assert look["tickSound"]["title"] == "Peg tick sound"
+    assert look["landVolume"]["title"] == "Landing volume"
+    assert look["jackpotSound"]["title"] == "Jackpot sound"
+    assert "Share of Sound volume" in look["jackpotVolume"]["description"]
+
+
+def testSoundDefaultsAndVolumeBounds():
+    look = LookSettings()
+    assert (look.tickSound, look.landSound, look.jackpotSound) == ("", "", "")
+    assert (look.tickVolume, look.landVolume, look.jackpotVolume) == (100, 100, 100)
+    for field in ("tickVolume", "landVolume", "jackpotVolume"):
+        for bad in (101, -1):
+            with pytest.raises(ValidationError):
+                LookSettings(**{field: bad})
+        assert getattr(LookSettings(**{field: 0}), field) == 0
+
+
+def testSlotEffectDefaults():
+    slot = PlinkoSlot()
+    assert (slot.landSound, slot.confetti, slot.floaterColor) == ("", "auto", "")
+    assert all(s.landSound == "" and s.confetti == "auto" and s.floaterColor == "" for s in defaultSlots())
+    assert len(defaultSlots()) == 9 and defaultSlots()[0].label == "5x"
+
+
+def testSlotConfettiChoicesAndLabels():
+    for choice in ("auto", "on", "off"):
+        assert PlinkoSlot(confetti=choice).confetti == choice
+    with pytest.raises(ValidationError):
+        PlinkoSlot(confetti="maybe")
+    props = Settings.model_json_schema()["$defs"]["PlinkoSlot"]["properties"]
+    assert props["confetti"]["enumLabels"] == {"auto": "Auto (jackpots only)", "on": "Always", "off": "Never"}
+    assert props["landSound"]["widget"] == "soundFile"
+    assert props["floaterColor"]["widget"] == "color"
+
+
+@pytest.mark.parametrize("good", ["", "#FFF", "#abcd", "#ff5d8f", "#FF5D8F80", "red", "rebeccapurple", "  red  "])
+def testFloaterColorAcceptsHexAndWords(good):
+    assert PlinkoSlot(floaterColor=good).floaterColor == good.strip()
+
+
+@pytest.mark.parametrize("bad", ["url(x)", "#12", "#12345", "rgb(1,2,3)", "red;x", "a" * 21, "#gggggg", "re d"])
+def testFloaterColorRefusesEverythingElse(bad):
+    with pytest.raises(ValidationError) as caught:
+        PlinkoSlot(floaterColor=bad)
+    assert caught.value.errors()[0]["msg"] == "use a color like #FF5D8F or a color name, or leave it empty"
+
+
+def testConfettiToggleNotesTheSlotOverride():
+    props = Settings.model_json_schema()["$defs"]["AnimationSettings"]["properties"]
+    assert props["confetti"]["description"] == "Slots set to Always or Never in the slot table override this."
+
+
+def testProblemMessageNamesWhatToChange():
+    assert problemMessage("plain", ".css", "neon.css") == "use a plain file name ending in .css, like neon.css"
+    assert problemMessage("reserved", ".css", "neon.css") == "Windows reserves that name, so rename the file, like neon.css"
+    assert problemMessage("long", ".css", "neon.css") == "keep the file name to 64 characters or fewer"

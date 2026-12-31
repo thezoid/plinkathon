@@ -12,10 +12,14 @@ from __future__ import annotations
 
 import json
 import re
+import uuid
 from datetime import datetime, timezone
 from urllib.parse import quote
 
 placeholder = re.compile(r"\{([a-zA-Z][a-zA-Z0-9]*)\}")
+
+# Namespace of {dropGuid}. Changing it changes every id ever sent to a timer, so it is set once.
+dropGuidNamespace = uuid.UUID("e59b4424-4cf6-4f8a-a10a-66ec3d7aeb0b")
 
 
 def formatClock(ms: float) -> str:
@@ -85,6 +89,7 @@ def templateValues(payload: dict) -> dict:
         "bonus": formatClock(payload["bonusSeconds"] * 1000),
         "jackpot": "true" if payload["jackpot"] else "false",
         "dropId": payload["dropId"],
+        "dropGuid": str(uuid.uuid5(dropGuidNamespace, payload["dropId"])),
         "eventId": payload["eventId"] or "",
         "source": payload["source"] or "",
         "timestamp": payload["timestamp"],
@@ -138,6 +143,7 @@ templateVariables = [
     ("bonus", "Board bonus, formatted"),
     ("jackpot", "true or false"),
     ("dropId", "Unique id for this ball"),
+    ("dropGuid", "Unique id for this ball, as a GUID"),
     ("eventId", "The id you sent with the event, if any"),
     ("timestamp", "ISO 8601 time, UTC"),
     ("json", "Everything above as a JSON object"),

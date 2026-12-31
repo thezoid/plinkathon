@@ -1,0 +1,13 @@
+{
+  "preset": "mixItUp",
+  "source": "https://mixitup.bot/docs/reference/developer-api (POST /commands/{commandId}, RunCommandParameters) and https://mixitup.bot/docs/reference/special-identifiers ($arg1text)",
+  "version": "Developer API v2.0.0",
+  "checkedOn": "2026-12-09",
+  "how": "documentation only",
+  "request": {
+    "method": "POST",
+    "url": "http://localhost:8911/api/v2/commands/PASTE_COMMAND_ID",
+    "headers": {"Content-Type": "application/json"},
+    "json": {"Platform": "Twitch", "Arguments": "90 fixture_viewer", "IgnoreRequirements": false}
+  }
+}

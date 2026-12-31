@@ -8,6 +8,7 @@
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/fonts.css">
   <link rel="stylesheet" href="/static/dashboard.css">
+  <link rel="stylesheet" href="/static/twitchcard.css">
 </head>
 <body>
   <header class="topBar">
@@ -15,6 +16,7 @@
     <div class="statusRow" aria-live="polite">
       <span class="pill" id="outputsPill"><span class="dot"></span><span class="pillText">No outputs yet</span></span>
       <span class="pill" id="obsPill"><span class="dot"></span><span class="pillText">OBS off</span></span>
+      <span class="pill" id="twitchPill"><span class="dot"></span><span class="pillText">Twitch off</span></span>
       <span class="pill" id="overlayPill"><span class="dot"></span><span class="pillText">No overlay open</span></span>
       <span class="pill brass" id="queuePill" hidden></span>
     </div>
@@ -74,6 +76,7 @@
         <div class="buttonRow wrap">
           <button type="button" class="small" id="replayEnter">Play entrance</button>
           <button type="button" class="small" id="replayExit">Play exit</button>
+          <button type="button" class="small" id="replayBig">Play big entrance</button>
           <button type="button" class="small" id="peekBtn" title="Brings the widget up in OBS too, so you can position it">Show on stream for 10 s</button>
         </div>
         <p class="hint">Add a Browser source in OBS with one of these links. 640 by 900 fits the default board with the list below it.</p>
@@ -104,16 +107,17 @@
   <footer class="footer">
     Plinkathon <span id="version"></span> is free software under the GNU AGPL v3 or later.
     <a id="sourceLink" href="#" target="_blank" rel="noopener">Source code</a>
-    <a href="/docs" target="_blank" rel="noopener">API docs</a>
+    <a id="apiLink" href="#" target="_blank" rel="noopener">API docs</a>
   </footer>
 
   <datalist id="obsInputs"></datalist>
   <datalist id="themeFiles"></datalist>
+  <datalist id="soundFiles"></datalist>
 
   <dialog id="tokenDialog">
     <form method="dialog">
       <h2>Paste your API token</h2>
-      <p>This browser isn't on the PC running Plinkathon, so it needs the token. Find it in <code>data/settings.json</code> under <code>apiToken</code>.</p>
+      <p>Plinkathon skips the token only for a page opened as 127.0.0.1 or localhost on its own PC. Paste the token from <code>settings.json</code> in the data folder, under <code>apiToken</code>.</p>
       <input id="tokenInput" autocomplete="off" spellcheck="false" aria-label="API token">
       <div class="buttonRow end"><button class="primary" value="save">Use token</button></div>
     </form>
@@ -124,13 +128,22 @@
       <h2 id="confirmTitle">Are you sure?</h2>
       <p id="confirmText"></p>
       <div class="buttonRow end">
-        <button value="cancel" class="ghost">Cancel</button>
+        <button value="cancel" class="ghost" id="confirmCancel">Cancel</button>
         <button value="ok" class="primary" id="confirmOk">Confirm</button>
       </div>
     </form>
   </dialog>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite" title="Click to dismiss"></div>
+  <script src="/static/sound.js"></script>
+  <script src="/static/soundfield.js"></script>
+  <script src="/static/slotdetail.js"></script>
+  <script src="/static/keyframefield.js"></script>
+  <script src="/static/timeline.js"></script>
+  <script src="/static/presets.js"></script>
+  <script src="/static/resend.js"></script>
+  <script src="/static/twitchcopy.js"></script>
+  <script src="/static/twitchcard.js"></script>
   <script src="/static/dashboard.js"></script>
 </body>
 </html>

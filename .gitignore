@@ -1,5 +1,6 @@
 data/
 .venv/
+.venv.lock
 __pycache__/
 *.pyc
 .pytest_cache/
@@ -7,3 +8,6 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+
+# Local tools and scratch (portable apps, downloads); never committed
+local/

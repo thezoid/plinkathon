@@ -4,24 +4,39 @@
 from __future__ import annotations
 
 import json
-import re
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from . import __version__, sourceUrl
-from .config import OutputTarget, Settings, withoutSecrets
+from .config import OutputTarget, Settings
 from .engine import Engine
 from .events import InboundEvent
+from .filenames import fileNameProblem
+from .keyframes import problem as keyframeProblem
+from .redact import withoutSecrets
 from .security import requireAuth, requireToken
+from .sounds import findSound, listSounds, soundHeaders, soundTypes
 from .templates import templateVariables
+from .twitchapi import router as twitchRouter
 
 staticDir = Path(__file__).parent / "static"
-themeName = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.-]{0,60}\.css$")
+
+# Browsers, OBS's included, otherwise guess how long a file stays fresh, and an upgraded overlay would run the old script.
+# With this they ask each time. An unchanged file under /static costs one short 304 answer. The two pages are sent whole, and they are small.
+alwaysAsk = {"Cache-Control": "no-cache"}
+
+
+class FreshStaticFiles(StaticFiles):
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers.update(alwaysAsk)
+        return response
 
 
 @asynccontextmanager
@@ -38,9 +53,12 @@ app = FastAPI(
     title="Plinkathon",
     version=__version__,
     lifespan=lifespan,
+    docs_url=None,  # FastAPI's two pages run a script from a CDN on this address, where Trust this PC lets it read the token
+    redoc_url=None,
     description="A plinko board for subathons. Send sub events in, get modified time out.",
 )
-app.mount("/static", StaticFiles(directory=staticDir), name="static")
+app.mount("/static", FreshStaticFiles(directory=staticDir), name="static")
+app.include_router(twitchRouter)
 
 
 def getEngine(request: Request) -> Engine:
@@ -66,22 +84,30 @@ async def favicon():
 
 @app.get("/dashboard", include_in_schema=False)
 async def dashboardPage():
-    return FileResponse(staticDir / "dashboard.html")
+    return FileResponse(staticDir / "dashboard.html", headers=alwaysAsk)
 
 
 @app.get("/overlay", include_in_schema=False)
 async def overlayPage():
-    return FileResponse(staticDir / "overlay.html")
+    return FileResponse(staticDir / "overlay.html", headers=alwaysAsk)
 
 
 @app.get("/themes/{name}", include_in_schema=False)
 async def themeFile(name: str, engine: Engine = Depends(getEngine)):
-    if not themeName.match(name):
+    if fileNameProblem(name, (".css",)):
         raise HTTPException(404)
     path = engine.themesDir / name
     if not path.is_file():
         raise HTTPException(404)
-    return FileResponse(path, media_type="text/css")
+    return FileResponse(path, media_type="text/css", headers=alwaysAsk)
+
+
+@app.get("/sounds/{name}", include_in_schema=False)
+async def soundFile(name: str, engine: Engine = Depends(getEngine)):
+    path = findSound(engine.soundsDir, name)
+    if path is None:
+        raise HTTPException(404)
+    return FileResponse(path, media_type=soundTypes[path.suffix.lower()], headers=soundHeaders)
 
 
 # public reads
@@ -106,7 +132,13 @@ async def getSchema():
 @app.get("/api/settings/defaults", tags=["settings"])
 async def getDefaults():
     """Factory settings, minus generated secrets. Used by Reset tab to defaults."""
-    return withoutSecrets(Settings().model_dump())
+    return withoutSecrets(Settings().model_dump(), Settings)
+
+
+@app.post("/api/settings/export", dependencies=[Depends(requireAuth)], tags=["settings"])
+async def exportSettings(draft: dict = Body(...)):
+    """The settings as typed (saved or not), minus secrets and output header values. Nothing is validated or saved."""
+    return withoutSecrets(draft, Settings)
 
 
 @app.get("/api/templates/variables", tags=["outputs"])
@@ -114,9 +146,15 @@ async def getTemplateVariables():
     return [{"name": name, "description": text} for name, text in templateVariables]
 
 
-@app.get("/api/themes", tags=["settings"])
+@app.get("/api/themes", dependencies=[Depends(requireAuth)], tags=["settings"])
 async def getThemes(engine: Engine = Depends(getEngine)):
     return {"folder": str(engine.themesDir), "files": engine.listThemes()}
+
+
+@app.get("/api/sounds", dependencies=[Depends(requireAuth)], tags=["settings"])
+async def getSounds(engine: Engine = Depends(getEngine)):
+    """Files in data/sounds with a status each: ok, tooBig, notAudio, tooLong or badName."""
+    return listSounds(engine.soundsDir)
 
 
 # events in
@@ -209,6 +247,18 @@ async def putSettings(patch: dict = Body(...), engine: Engine = Depends(getEngin
     return newSettings.model_dump()
 
 
+class KeyframeCheck(BaseModel):
+    kind: Literal["enter", "exit"]
+    text: str = Field("", max_length=65536)
+
+
+@app.post("/api/keyframes/check", dependencies=[Depends(requireAuth)], tags=["settings"])
+async def postKeyframeCheck(body: KeyframeCheck):
+    """Ask the validator about keyframe text as typed (saved or not). A refusal is a normal answer, not a 422."""
+    message = keyframeProblem(body.text, body.kind)
+    return {"ok": message is None, "message": message or ""}
+
+
 @app.post("/api/widget/peek", dependencies=[Depends(requireAuth)], tags=["status"])
 async def peekWidget(seconds: float = Query(5, ge=0.5, le=600), engine: Engine = Depends(getEngine)):
     """Bring the widget on screen with no event: for placing it in OBS or previewing the entrance and exit."""
@@ -216,9 +266,18 @@ async def peekWidget(seconds: float = Query(5, ge=0.5, le=600), engine: Engine =
     return {"presence": engine.presence}
 
 
-@app.get("/api/obs/sources", dependencies=[Depends(requireAuth)], tags=["obs"])
+@app.post("/api/obs/sources", dependencies=[Depends(requireAuth)], tags=["obs"])
 async def obsSources(engine: Engine = Depends(getEngine)):
-    return {"status": engine.obs.status, "obsVersion": engine.obs.obsVersion, "inputs": await engine.obs.listInputs()}
+    """The source names in OBS. A POST because it does something: with no connection it logs in again, also after a refused password."""
+    await engine.obs.retry()
+    inputs = await engine.obs.checkSources()
+    return {"status": engine.obs.status, "obsVersion": engine.obs.obsVersion, "inputs": inputs}
+
+
+@app.get("/api/obs/problems", dependencies=[Depends(requireAuth)], tags=["obs"])
+async def obsProblems(engine: Engine = Depends(getEngine)):
+    """Sources in the settings that OBS doesn't have or refused to change. The names never go over /ws."""
+    return {"problems": list(engine.obs.sourceProblems.values())}
 
 
 # live updates
